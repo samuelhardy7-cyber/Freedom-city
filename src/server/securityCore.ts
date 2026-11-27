@@ -333,9 +333,9 @@ export function validatePlayerTransformUpdate(
   dtSec: number,
   nextMovementState?: PlayerMovementState,
 ): { x: number; y: number; z: number; clamped: boolean } {
-  const safeX = Number.isFinite(nextPos.x) ? Math.max(-240, Math.min(520, nextPos.x)) : prev.position.x;
+  const safeX = Number.isFinite(nextPos.x) ? Math.max(-525, Math.min(525, nextPos.x)) : prev.position.x;
   const safeY = Number.isFinite(nextPos.y) ? Math.max(-20, Math.min(110, nextPos.y)) : prev.position.y;
-  const safeZ = Number.isFinite(nextPos.z) ? Math.max(-380, Math.min(380, nextPos.z)) : prev.position.z;
+  const safeZ = Number.isFinite(nextPos.z) ? Math.max(-385, Math.min(645, nextPos.z)) : prev.position.z;
 
   // Switching between exterior city and building interior legitimately swaps coordinate space
   if (prev.currentBuilding !== nextBuilding) {

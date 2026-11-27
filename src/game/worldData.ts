@@ -32,6 +32,10 @@ export const DISTRICT_LABELS: Record<DistrictId, string> = {
   bay_marina: 'Emerald Marina Bay',
   highland_tech: 'Aero Highland Campus',
   suncrest_bay: 'Golden Sunset Coast',
+  jayakarta_nusantara: 'Alun-Alun Jayakarta',
+  mataram_heritage: 'Kawasan Keraton Mataram',
+  dewata_bali: 'Pesisir Pura Dewata',
+  minang_raya: 'Lembah Minang Raya',
   airport: 'International Airport',
   bridge: 'Grand Skyway Crossing',
 };
@@ -751,8 +755,10 @@ function createCityLayout(): CityLayout {
           accentColor: 0x2c7f8c,
         });
 
-        benches.push({ x: bx + 6.5, y: SIDEWALK_HEIGHT, z: bz + 6.0, rotY: 0 });
-        pushCollider(colliders, `res_bench_${ix}_${iz}`, bx + 6.5, bz + 6.0, 2.1, 0.75, 0, 0.9, 'prop', false);
+        const benchX = isSpawnBlock ? bx - 1.5 : bx + 6.5;
+        const benchZ = isSpawnBlock ? bz + 5.8 : bz + 6.0;
+        benches.push({ x: benchX, y: SIDEWALK_HEIGHT, z: benchZ, rotY: 0 });
+        pushCollider(colliders, `res_bench_${ix}_${iz}`, benchX, benchZ, 2.1, 0.75, 0, 0.9, 'prop', false);
 
         const palmAx = bx + 7.5;
         const palmAz = isSpawnBlock ? bz - 12.5 : bz - 7.5;
@@ -1439,6 +1445,66 @@ function createCityLayout(): CityLayout {
       roadCentersZ: [220, 262, 304, 346],
       accentColor: '#eab308',
     },
+    {
+      id: 'jayakarta',
+      name: 'Kota Jayakarta',
+      shortName: 'Jayakarta',
+      tagline: 'Tugu Monas Nusantara, Pasar Batik & Pelabuhan Barat',
+      centerX: -312,
+      centerZ: 0,
+      landMinX: -390,
+      landMaxX: -235,
+      landMinZ: -95,
+      landMaxZ: 95,
+      roadCentersX: [-368, -326, -284, -242],
+      roadCentersZ: [-84, -42, 0, 42, 84],
+      accentColor: '#ef4444',
+    },
+    {
+      id: 'mataram_heritage',
+      name: 'Kota Mataram',
+      shortName: 'Mataram',
+      tagline: 'Candi Agung Nusantara, Keraton Batik & Taman Sari',
+      centerX: 305,
+      centerZ: -283,
+      landMinX: 233,
+      landMaxX: 382,
+      landMinZ: -358,
+      landMaxZ: -210,
+      roadCentersX: [242, 284, 326, 368],
+      roadCentersZ: [-346, -304, -262, -220],
+      accentColor: '#a855f7',
+    },
+    {
+      id: 'dewata_bali',
+      name: 'Kota Dewata',
+      shortName: 'Dewata',
+      tagline: 'Pura Candi Bentar, Meru Garuda & Pantai Selatan',
+      centerX: 305,
+      centerZ: 283,
+      landMinX: 233,
+      landMaxX: 382,
+      landMinZ: 210,
+      landMaxZ: 358,
+      roadCentersX: [242, 284, 326, 368],
+      roadCentersZ: [220, 262, 304, 346],
+      accentColor: '#ec4899',
+    },
+    {
+      id: 'minang_raya',
+      name: 'Kota Minang',
+      shortName: 'Minang',
+      tagline: 'Istana Rumah Gadang, Jam Gadang & Ngarai Selatan',
+      centerX: 0,
+      centerZ: 544,
+      landMinX: -95,
+      landMaxX: 95,
+      landMinZ: 470,
+      landMaxZ: 618,
+      roadCentersX: [-84, -42, 0, 42, 84],
+      roadCentersZ: [480, 522, 564, 606],
+      accentColor: '#f97316',
+    },
   ];
 
   const bridges: BridgeSpec[] = [
@@ -1484,31 +1550,115 @@ function createCityLayout(): CityLayout {
       towerPositions: [128, 182],
       cableColor: 0xf97316,
     },
+    {
+      id: 'bridge_west_nusantara',
+      name: 'Jembatan Merah Putih Barat',
+      axis: 'x',
+      start: -235,
+      end: -95,
+      crossCenter: 0,
+      roadWidth: 10,
+      sidewalkWidth: 2,
+      rampLength: 28,
+      deckHeight: 5.5,
+      towerPositions: [-202, -128],
+      cableColor: 0xef4444,
+    },
+    {
+      id: 'bridge_ne_highland',
+      name: 'Jembatan Mataram–Highland',
+      axis: 'x',
+      start: 95,
+      end: 235,
+      crossCenter: -262,
+      roadWidth: 10,
+      sidewalkWidth: 2,
+      rampLength: 28,
+      deckHeight: 5.0,
+      towerPositions: [128, 202],
+      cableColor: 0xa855f7,
+    },
+    {
+      id: 'bridge_ne_emerald',
+      name: 'Jembatan Selat Mataram',
+      axis: 'z',
+      start: -210,
+      end: -95,
+      crossCenter: 284,
+      roadWidth: 10,
+      sidewalkWidth: 2,
+      rampLength: 25,
+      deckHeight: 5.0,
+      towerPositions: [-180, -125],
+      cableColor: 0x10b981,
+    },
+    {
+      id: 'bridge_se_golden',
+      name: 'Jembatan Dewata–Horizon',
+      axis: 'x',
+      start: 95,
+      end: 235,
+      crossCenter: 262,
+      roadWidth: 10,
+      sidewalkWidth: 2,
+      rampLength: 28,
+      deckHeight: 5.0,
+      towerPositions: [128, 202],
+      cableColor: 0xec4899,
+    },
+    {
+      id: 'bridge_se_emerald',
+      name: 'Jembatan Nusa Dewata',
+      axis: 'z',
+      start: 95,
+      end: 210,
+      crossCenter: 284,
+      roadWidth: 10,
+      sidewalkWidth: 2,
+      rampLength: 25,
+      deckHeight: 5.0,
+      towerPositions: [125, 180],
+      cableColor: 0x14b8a6,
+    },
+    {
+      id: 'bridge_south_minang',
+      name: 'Jembatan Sutan Minang',
+      axis: 'z',
+      start: 358,
+      end: 470,
+      crossCenter: 0,
+      roadWidth: 10,
+      sidewalkWidth: 2,
+      rampLength: 26,
+      deckHeight: 5.5,
+      towerPositions: [388, 440],
+      cableColor: 0xf97316,
+    },
   ];
 
-  // Bridge side guardrails so players & vehicles cross safely above the sea
-  pushCollider(colliders, 'bridge_eh_rail_n', 165, -7.25, 140, 0.5, 0, 9.5, 'barrier', false);
-  pushCollider(colliders, 'bridge_eh_rail_s', 165, 7.25, 140, 0.5, 0, 9.5, 'barrier', false);
-  pushCollider(colliders, 'bridge_ns_rail_w', -7.25, -155, 0.5, 120, 0, 8.5, 'barrier', false);
-  pushCollider(colliders, 'bridge_ns_rail_e', 7.25, -155, 0.5, 120, 0, 8.5, 'barrier', false);
-  pushCollider(colliders, 'bridge_ls_rail_w', -7.25, 155, 0.5, 120, 0, 9.0, 'barrier', false);
-  pushCollider(colliders, 'bridge_ls_rail_e', 7.25, 155, 0.5, 120, 0, 9.0, 'barrier', false);
-
-  // Bridge streetlamps
-  for (let bx = 104; bx <= 226; bx += 24) {
-    const by = getSingleBridgeHeight(bx, bridges[0]) + SIDEWALK_HEIGHT;
-    lamps.push({ x: bx, y: by, z: -6.1, rotY: 0 });
-    lamps.push({ x: bx, y: by, z: 6.1, rotY: Math.PI });
-  }
-  for (let bz = -205; bz <= -105; bz += 24) {
-    const by = getSingleBridgeHeight(bz, bridges[1]) + SIDEWALK_HEIGHT;
-    lamps.push({ x: -6.1, y: by, z: bz, rotY: Math.PI * 0.5 });
-    lamps.push({ x: 6.1, y: by, z: bz, rotY: -Math.PI * 0.5 });
-  }
-  for (let bz = 105; bz <= 205; bz += 24) {
-    const by = getSingleBridgeHeight(bz, bridges[2]) + SIDEWALK_HEIGHT;
-    lamps.push({ x: -6.1, y: by, z: bz, rotY: Math.PI * 0.5 });
-    lamps.push({ x: 6.1, y: by, z: bz, rotY: -Math.PI * 0.5 });
+  // Bridge side guardrails & lamps for all bridges
+  for (const br of bridges) {
+    const span = br.end - br.start;
+    const mid = (br.start + br.end) * 0.5;
+    const railH = br.deckHeight + 4.0;
+    const halfRailOffset = br.roadWidth * 0.5 + br.sidewalkWidth + 0.25;
+    if (br.axis === 'x') {
+      pushCollider(colliders, `${br.id}_rail_n`, mid, br.crossCenter - halfRailOffset, span, 0.5, 0, railH, 'barrier', false);
+      pushCollider(colliders, `${br.id}_rail_s`, mid, br.crossCenter + halfRailOffset, span, 0.5, 0, railH, 'barrier', false);
+      for (let bx = br.start + 9; bx <= br.end - 9; bx += 24) {
+        const by = getSingleBridgeHeight(bx, br) + SIDEWALK_HEIGHT;
+        lamps.push({ x: bx, y: by, z: br.crossCenter - 6.1, rotY: 0 });
+        lamps.push({ x: bx, y: by, z: br.crossCenter + 6.1, rotY: Math.PI });
+      }
+    } else {
+      pushCollider(colliders, `${br.id}_rail_w`, br.crossCenter - halfRailOffset, mid, 0.5, span, 0, railH, 'barrier', false);
+      pushCollider(colliders, `${br.id}_rail_e`, br.crossCenter + halfRailOffset, mid, 0.5, span, 0, railH, 'barrier', false);
+      for (let bz = br.start + 9; bz <= br.end - 9; bz += 24) {
+        const by = getSingleBridgeHeight(bz, br) + SIDEWALK_HEIGHT;
+        lamps.push({ x: br.crossCenter - 6.1, y: by, z: bz, rotY: Math.PI * 0.5 });
+        lamps.push({ x: br.crossCenter + 6.1, y: by, z: bz, rotY: -Math.PI * 0.5 });
+      }
+    }
   }
 
   // Shared helper to add a 100%-enterable building in any city
@@ -2599,7 +2749,940 @@ function createCityLayout(): CityLayout {
   }
 
   // =========================================================================
-  // 4 INTERNATIONAL AIRPORTS (100% ENTERABLE TERMINALS + BOARDABLE JETS)
+  // CITY 5: KOTA JAYAKARTA (X: -368..-242, Z: -84..84)
+  // =========================================================================
+  const c5BlockX = [-347, -305, -263];
+  const c5BlockZ = [-63, -21, 21, 63];
+  for (let ix = 0; ix < c5BlockX.length; ix++) {
+    for (let iz = 0; iz < c5BlockZ.length; iz++) {
+      const bx = c5BlockX[ix];
+      const bz = c5BlockZ[iz];
+      let bType: BlockZone['type'] = 'residential_houses';
+      let dist: DistrictId = 'jayakarta_nusantara';
+      if (bx === -305 && bz === -21) bType = 'residential_park'; // Monas Nusantara Grand Plaza
+      else if (bx === -263 && bz === -21) bType = 'downtown_mall';
+      else if (bx === -305 && bz === 21) bType = 'downtown_tower';
+      else if (bx === -263 && bz === 21) bType = 'coastal_restaurants';
+      else if (bx === -347 && bz === -21) bType = 'downtown_parking';
+      else if (bx === -347 && bz === 21) bType = 'residential_apartments';
+      else if (bx === -347 && bz === -63) {
+        bType = 'industrial_factory';
+        dist = 'industrial';
+      } else if (bx === -263 && bz === -63) {
+        bType = 'industrial_port';
+        dist = 'industrial';
+      }
+
+      blocks.push({
+        id: `c5_blk_${ix}_${iz}`,
+        cx: bx,
+        cz: bz,
+        size: BLOCK_OUTER_SIZE,
+        type: bType,
+        district: dist,
+        label: DISTRICT_LABELS[dist],
+        cityId: 'jayakarta',
+      });
+
+      const lampOff = BLOCK_OUTER_SIZE * 0.5 - 1.1;
+      for (const [lx, lz, rY] of [
+        [bx - lampOff, bz - lampOff, Math.PI * 0.25],
+        [bx + lampOff, bz + lampOff, -Math.PI * 0.75],
+      ] as Array<[number, number, number]>) {
+        lamps.push({ x: lx, y: SIDEWALK_HEIGHT, z: lz, rotY: rY });
+        pushCollider(colliders, `c5_lamp_${lx}_${lz}`, lx, lz, 0.4, 0.4, 0, 5.0, 'prop', false);
+      }
+
+      if (bx === -305 && bz === -21) {
+        // Dedicated Merdeka Nusantara Plaza around Monas
+        benches.push({ x: bx - 5.2, y: SIDEWALK_HEIGHT, z: bz + 10.5, rotY: Math.PI });
+        benches.push({ x: bx + 5.2, y: SIDEWALK_HEIGHT, z: bz + 10.5, rotY: Math.PI });
+        pushCollider(colliders, 'c5_monas_b1', bx - 5.2, bz + 10.5, 2.1, 0.75, 0, 0.9, 'prop', false);
+        pushCollider(colliders, 'c5_monas_b2', bx + 5.2, bz + 10.5, 2.1, 0.75, 0, 0.9, 'prop', false);
+        for (const [tx, tz] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) {
+          trees.push({ x: bx + tx, y: SIDEWALK_HEIGHT, z: bz + tz, scale: 1.08, tint: 0x3f844c, kind: 'palm' });
+          pushCollider(colliders, `c5_pt_${tx}_${tz}`, bx + tx, bz + tz, 0.85, 0.85, 0, 5.0, 'prop', false);
+        }
+      } else if (bx === -263 && bz === -21) {
+        addCityBuilding(
+          {
+            id: 'c5_pasar_batik_mall',
+            x: bx,
+            z: bz - 3.5,
+            width: 21,
+            depth: 13.5,
+            height: 11.2,
+            style: 'mall',
+            primaryColor: 0xf4ece1,
+            accentColor: 0xb91c1c,
+            hasAwning: true,
+          },
+          { name: 'Galeri Batik Nusantara Mall', category: 'commercial', subtype: 'mall', doorStyle: 'glass_double' },
+        );
+        addParkedVehicle(parkedVehicles, colliders, 'c5_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0xef4444);
+        addParkedVehicle(parkedVehicles, colliders, 'c5_mall_car2', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'suv', 0x1e3a5f);
+      } else if (bx === -305 && bz === 21) {
+        addCityBuilding(
+          {
+            id: 'c5_menara_garuda',
+            x: bx - 4.2,
+            z: bz - 3.5,
+            width: 13.0,
+            depth: 13.0,
+            height: 36,
+            style: 'skyscraper',
+            primaryColor: 0xe6e0d6,
+            accentColor: 0xdc2626,
+            hasSetback: true,
+            hasSpire: true,
+          },
+          { name: 'Menara Garuda Jayakarta', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c5_balai_kota_office',
+            x: bx + 8.0,
+            z: bz + 3.5,
+            width: 8.8,
+            depth: 11.0,
+            height: 18,
+            style: 'office',
+            primaryColor: 0xd8dfe8,
+            accentColor: 0x991b1b,
+          },
+          { name: 'Balai Niaga Nusantara', category: 'business', subtype: 'office', doorStyle: 'glass_double' },
+        );
+      } else if (bx === -263 && bz === 21) {
+        addCityBuilding(
+          {
+            id: 'c5_kopi_betawi',
+            x: bx - 5.8,
+            z: bz - 3.5,
+            width: 9.4,
+            depth: 10.2,
+            height: 5.6,
+            style: 'restaurant',
+            primaryColor: 0xf4e4d1,
+            accentColor: 0xb91c1c,
+            hasAwning: true,
+          },
+          { name: 'Kedai Kopi Sunda Kelapa', category: 'commercial', subtype: 'cafe', doorStyle: 'storefront' },
+        );
+        addCityBuilding(
+          {
+            id: 'c5_sate_nusantara',
+            x: bx + 5.8,
+            z: bz + 4.0,
+            width: 10.8,
+            depth: 10.8,
+            height: 6.4,
+            style: 'restaurant',
+            primaryColor: 0xefe1cc,
+            accentColor: 0xd97706,
+            hasAwning: true,
+          },
+          { name: 'Restoran Sate Nusantara', category: 'commercial', subtype: 'restaurant', doorStyle: 'glass_double' },
+        );
+      } else if (bx === -347 && bz === -21) {
+        addCityBuilding(
+          {
+            id: 'c5_wisma_merdeka',
+            x: bx - 5.4,
+            z: bz - 2.5,
+            width: 12.2,
+            depth: 14.2,
+            height: 24,
+            style: 'office',
+            primaryColor: 0xe3e7ed,
+            accentColor: 0xb91c1c,
+            hasSetback: true,
+          },
+          { name: 'Wisma Nusantara Center', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c5_pasar_mart',
+            x: bx + 6.8,
+            z: bz + 4.5,
+            width: 8.8,
+            depth: 9.5,
+            height: 5.0,
+            style: 'store',
+            primaryColor: 0xf6f1e8,
+            accentColor: 0xdc2626,
+            hasAwning: true,
+          },
+          { name: 'Pasar Raya Mart', category: 'commercial', subtype: 'convenience_store', doorStyle: 'storefront' },
+        );
+      } else if (bx === -347 && bz === 21) {
+        addCityBuilding(
+          {
+            id: 'c5_apt_kemayoran',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 11.2,
+            depth: 13.0,
+            height: 15.0,
+            style: 'apartment',
+            primaryColor: 0xebe3d8,
+            accentColor: 0x991b1b,
+            hasAwning: true,
+          },
+          { name: 'Apartemen Kemayoran Indah', category: 'residential', subtype: 'apartment', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c5_apt_menteng',
+            x: bx + 6.5,
+            z: bz + 4.5,
+            width: 9.8,
+            depth: 11.2,
+            height: 12.6,
+            style: 'apartment',
+            primaryColor: 0xe2dfd8,
+            accentColor: 0xb45309,
+          },
+          { name: 'Hunian Taman Menteng', category: 'residential', subtype: 'apartment', doorStyle: 'glass_double' },
+        );
+      } else if (bx === -347 && bz === -63) {
+        addCityBuilding(
+          {
+            id: 'c5_pabrik_tenun',
+            x: bx - 4.8,
+            z: bz - 3.5,
+            width: 13.0,
+            depth: 14.5,
+            height: 9.4,
+            style: 'factory',
+            primaryColor: 0x8d8880,
+            accentColor: 0xb91c1c,
+          },
+          { name: 'Sentra Industri Nusantara', category: 'industrial', subtype: 'factory', doorStyle: 'industrial' },
+        );
+        addCityBuilding(
+          {
+            id: 'c5_gudang_barat',
+            x: bx + 6.8,
+            z: bz + 3.5,
+            width: 9.4,
+            depth: 13.5,
+            height: 7.4,
+            style: 'warehouse',
+            primaryColor: 0x717880,
+            accentColor: 0x454f59,
+          },
+          { name: 'Gudang Pelabuhan Barat', category: 'industrial', subtype: 'warehouse', doorStyle: 'industrial' },
+        );
+      } else if (bx === -263 && bz === -63) {
+        addCityBuilding(
+          {
+            id: 'c5_bengkel_jaya',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 10.8,
+            depth: 12.8,
+            height: 8.0,
+            style: 'workshop',
+            primaryColor: 0x767c84,
+            accentColor: 0xd97706,
+          },
+          { name: 'Bengkel Otomotif Jayakarta', category: 'industrial', subtype: 'workshop', doorStyle: 'industrial' },
+        );
+        containers.push({ id: 'c5_cont_1', x: bx + 6.2, y: SIDEWALK_HEIGHT, z: bz - 4.0, rotY: 0, color: 0xb91c1c });
+        pushCollider(colliders, 'c5_cont_1', bx + 6.2, bz - 4.0, 2.5, 6.0, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 2.6, 'container', true);
+      } else {
+        addResidentialHouseQuad(
+          `c5_${ix}_${iz}`,
+          bx,
+          bz,
+          'Jayakarta',
+          [0xf4eee4, 0xeadbc8, 0xe8e2d8, 0xf2e6d8],
+          [0x991b1b, 0x7c2d12, 0x475569, 0x166534],
+        );
+      }
+    }
+  }
+
+  // =========================================================================
+  // CITY 6: KOTA MATARAM (X: 242..368, Z: -346..-220)
+  // =========================================================================
+  const c6BlockX = [263, 305, 347];
+  const c6BlockZ = [-325, -283, -241];
+  for (let ix = 0; ix < c6BlockX.length; ix++) {
+    for (let iz = 0; iz < c6BlockZ.length; iz++) {
+      const bx = c6BlockX[ix];
+      const bz = c6BlockZ[iz];
+      let bType: BlockZone['type'] = 'residential_houses';
+      let dist: DistrictId = 'mataram_heritage';
+      if (bx === 305 && bz === -283) bType = 'residential_park'; // Candi Agung Heritage Plaza
+      else if (bx === 263 && bz === -283) bType = 'downtown_mall';
+      else if (bx === 305 && bz === -241) bType = 'downtown_tower';
+      else if (bx === 263 && bz === -241) bType = 'coastal_restaurants';
+      else if (bx === 305 && bz === -325) bType = 'residential_apartments';
+      else if (bx === 347 && bz === -325) {
+        bType = 'industrial_factory';
+        dist = 'industrial';
+      } else if (bx === 347 && bz === -241) {
+        bType = 'industrial_port';
+        dist = 'industrial';
+      }
+
+      blocks.push({
+        id: `c6_blk_${ix}_${iz}`,
+        cx: bx,
+        cz: bz,
+        size: BLOCK_OUTER_SIZE,
+        type: bType,
+        district: dist,
+        label: DISTRICT_LABELS[dist],
+        cityId: 'mataram_heritage',
+      });
+
+      const lampOff = BLOCK_OUTER_SIZE * 0.5 - 1.1;
+      for (const [lx, lz, rY] of [
+        [bx - lampOff, bz - lampOff, Math.PI * 0.25],
+        [bx + lampOff, bz + lampOff, -Math.PI * 0.75],
+      ] as Array<[number, number, number]>) {
+        lamps.push({ x: lx, y: SIDEWALK_HEIGHT, z: lz, rotY: rY });
+        pushCollider(colliders, `c6_lamp_${lx}_${lz}`, lx, lz, 0.4, 0.4, 0, 5.0, 'prop', false);
+      }
+
+      if (bx === 305 && bz === -283) {
+        // Candi Agung Courtyard Plaza (centered at 305, -283)
+        benches.push({ x: bx - 5.4, y: SIDEWALK_HEIGHT, z: bz + 11.2, rotY: Math.PI });
+        benches.push({ x: bx + 5.4, y: SIDEWALK_HEIGHT, z: bz + 11.2, rotY: Math.PI });
+        pushCollider(colliders, 'c6_candi_b1', bx - 5.4, bz + 11.2, 2.1, 0.75, 0, 0.9, 'prop', false);
+        pushCollider(colliders, 'c6_candi_b2', bx + 5.4, bz + 11.2, 2.1, 0.75, 0, 0.9, 'prop', false);
+        for (const [tx, tz] of [[-11.5, -11.5], [11.5, -11.5], [-11.5, 11.5], [11.5, 11.5]]) {
+          trees.push({ x: bx + tx, y: SIDEWALK_HEIGHT, z: bz + tz, scale: 1.05, tint: 0x3b7a45, kind: 'deciduous' });
+          pushCollider(colliders, `c6_pt_${tx}_${tz}`, bx + tx, bz + tz, 0.85, 0.85, 0, 4.8, 'prop', false);
+        }
+      } else if (bx === 263 && bz === -283) {
+        addCityBuilding(
+          {
+            id: 'c6_keraton_mall',
+            x: bx,
+            z: bz - 3.5,
+            width: 21,
+            depth: 13.5,
+            height: 11.0,
+            style: 'mall',
+            primaryColor: 0xf1e8dc,
+            accentColor: 0x9333ea,
+            hasAwning: true,
+          },
+          { name: 'Pasar Seni Keraton Mall', category: 'commercial', subtype: 'mall', doorStyle: 'glass_double' },
+        );
+        addParkedVehicle(parkedVehicles, colliders, 'c6_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0xa855f7);
+      } else if (bx === 305 && bz === -241) {
+        addCityBuilding(
+          {
+            id: 'c6_menara_mataram',
+            x: bx - 4.2,
+            z: bz - 3.5,
+            width: 12.8,
+            depth: 12.8,
+            height: 30,
+            style: 'skyscraper',
+            primaryColor: 0xe6e0ea,
+            accentColor: 0x7e22ce,
+            hasSetback: true,
+          },
+          { name: 'Menara Budaya Mataram', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c6_galeri_wayang',
+            x: bx + 8.0,
+            z: bz + 3.5,
+            width: 8.8,
+            depth: 10.5,
+            height: 16,
+            style: 'office',
+            primaryColor: 0xdfd8e6,
+            accentColor: 0x6b21a8,
+          },
+          { name: 'Balai Pustaka Mataram', category: 'business', subtype: 'office', doorStyle: 'glass_double' },
+        );
+      } else if (bx === 263 && bz === -241) {
+        addCityBuilding(
+          {
+            id: 'c6_bistro_gudeg',
+            x: bx - 5.8,
+            z: bz - 3.5,
+            width: 10.6,
+            depth: 10.5,
+            height: 6.2,
+            style: 'restaurant',
+            primaryColor: 0xf4e6d4,
+            accentColor: 0x9333ea,
+            hasAwning: true,
+          },
+          { name: 'Pendopo Kuliner Mataram', category: 'commercial', subtype: 'restaurant', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c6_kopi_malioboro',
+            x: bx + 6.0,
+            z: bz + 4.2,
+            width: 9.2,
+            depth: 9.4,
+            height: 5.4,
+            style: 'restaurant',
+            primaryColor: 0xf0e5d8,
+            accentColor: 0xd97706,
+            hasAwning: true,
+          },
+          { name: 'Kopi Malioboro Terrace', category: 'commercial', subtype: 'cafe', doorStyle: 'storefront' },
+        );
+      } else if (bx === 305 && bz === -325) {
+        addCityBuilding(
+          {
+            id: 'c6_tamansari_apt',
+            x: bx - 5.2,
+            z: bz - 3.0,
+            width: 11.2,
+            depth: 13.0,
+            height: 14.5,
+            style: 'apartment',
+            primaryColor: 0xe9e1ea,
+            accentColor: 0x7e22ce,
+            hasAwning: true,
+          },
+          { name: 'Apartemen Taman Sari', category: 'residential', subtype: 'apartment', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c6_mataram_mart',
+            x: bx + 6.5,
+            z: bz + 4.5,
+            width: 8.8,
+            depth: 9.5,
+            height: 5.0,
+            style: 'store',
+            primaryColor: 0xf4f0e8,
+            accentColor: 0x9333ea,
+            hasAwning: true,
+          },
+          { name: 'Mataram Craft Mart', category: 'commercial', subtype: 'convenience_store', doorStyle: 'storefront' },
+        );
+      } else if (bx === 347 && bz === -325) {
+        addCityBuilding(
+          {
+            id: 'c6_kriya_factory',
+            x: bx - 4.8,
+            z: bz - 3.5,
+            width: 12.6,
+            depth: 14.0,
+            height: 9.0,
+            style: 'factory',
+            primaryColor: 0x8b868e,
+            accentColor: 0x7e22ce,
+          },
+          { name: 'Sentra Kerajinan Logam', category: 'industrial', subtype: 'factory', doorStyle: 'industrial' },
+        );
+        addCityBuilding(
+          {
+            id: 'c6_gudang_mataram',
+            x: bx + 6.6,
+            z: bz + 3.5,
+            width: 9.2,
+            depth: 13.0,
+            height: 7.4,
+            style: 'warehouse',
+            primaryColor: 0x737580,
+            accentColor: 0x4c1d95,
+          },
+          { name: 'Gudang Logistik Mataram', category: 'industrial', subtype: 'warehouse', doorStyle: 'industrial' },
+        );
+      } else if (bx === 347 && bz === -241) {
+        addCityBuilding(
+          {
+            id: 'c6_workshop_mataram',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 10.8,
+            depth: 12.5,
+            height: 8.0,
+            style: 'workshop',
+            primaryColor: 0x787d85,
+            accentColor: 0x9333ea,
+          },
+          { name: 'Bengkel Keraton Motor', category: 'industrial', subtype: 'workshop', doorStyle: 'industrial' },
+        );
+      } else {
+        addResidentialHouseQuad(
+          `c6_${ix}_${iz}`,
+          bx,
+          bz,
+          'Mataram',
+          [0xf4ede4, 0xe8dfd5, 0xede6ea, 0xe5dfd6],
+          [0x6b21a8, 0x7c2d12, 0x475569, 0x92400e],
+        );
+      }
+    }
+  }
+
+  // =========================================================================
+  // CITY 7: KOTA DEWATA (X: 242..368, Z: 220..346)
+  // =========================================================================
+  const c7BlockX = [263, 305, 347];
+  const c7BlockZ = [241, 283, 325];
+  for (let ix = 0; ix < c7BlockX.length; ix++) {
+    for (let iz = 0; iz < c7BlockZ.length; iz++) {
+      const bx = c7BlockX[ix];
+      const bz = c7BlockZ[iz];
+      let bType: BlockZone['type'] = 'residential_houses';
+      let dist: DistrictId = 'dewata_bali';
+      if (bx === 305 && bz === 283) bType = 'residential_park'; // Pura Candi Bentar Plaza
+      else if (bx === 263 && bz === 283) bType = 'downtown_mall';
+      else if (bx === 305 && bz === 241) bType = 'downtown_tower';
+      else if (bx === 263 && bz === 241) bType = 'coastal_restaurants';
+      else if (bx === 305 && bz === 325) bType = 'residential_apartments';
+      else if (bx === 347 && bz === 325) {
+        bType = 'industrial_factory';
+        dist = 'industrial';
+      } else if (bx === 347 && bz === 241) {
+        bType = 'industrial_port';
+        dist = 'industrial';
+      }
+
+      blocks.push({
+        id: `c7_blk_${ix}_${iz}`,
+        cx: bx,
+        cz: bz,
+        size: BLOCK_OUTER_SIZE,
+        type: bType,
+        district: dist,
+        label: DISTRICT_LABELS[dist],
+        cityId: 'dewata_bali',
+      });
+
+      const lampOff = BLOCK_OUTER_SIZE * 0.5 - 1.1;
+      for (const [lx, lz, rY] of [
+        [bx - lampOff, bz - lampOff, Math.PI * 0.25],
+        [bx + lampOff, bz + lampOff, -Math.PI * 0.75],
+      ] as Array<[number, number, number]>) {
+        lamps.push({ x: lx, y: SIDEWALK_HEIGHT, z: lz, rotY: rY });
+        pushCollider(colliders, `c7_lamp_${lx}_${lz}`, lx, lz, 0.4, 0.4, 0, 5.0, 'prop', false);
+      }
+
+      if (bx === 305 && bz === 283) {
+        // Dedicated Pura Candi Bentar & Meru Garuda Plaza
+        benches.push({ x: bx - 5.4, y: SIDEWALK_HEIGHT, z: bz + 11.4, rotY: Math.PI });
+        benches.push({ x: bx + 5.4, y: SIDEWALK_HEIGHT, z: bz + 11.4, rotY: Math.PI });
+        pushCollider(colliders, 'c7_pura_b1', bx - 5.4, bz + 11.4, 2.1, 0.75, 0, 0.9, 'prop', false);
+        pushCollider(colliders, 'c7_pura_b2', bx + 5.4, bz + 11.4, 2.1, 0.75, 0, 0.9, 'prop', false);
+        for (const [tx, tz] of [[-11.5, -11.5], [11.5, -11.5], [-11.5, 11.5], [11.5, 11.5]]) {
+          trees.push({ x: bx + tx, y: SIDEWALK_HEIGHT, z: bz + tz, scale: 1.08, tint: 0x4a9452, kind: 'palm' });
+          pushCollider(colliders, `c7_pt_${tx}_${tz}`, bx + tx, bz + tz, 0.8, 0.8, 0, 5.0, 'prop', false);
+        }
+      } else if (bx === 263 && bz === 283) {
+        addCityBuilding(
+          {
+            id: 'c7_ubud_mall',
+            x: bx,
+            z: bz - 3.5,
+            width: 21,
+            depth: 13.5,
+            height: 11.0,
+            style: 'mall',
+            primaryColor: 0xf5ebe2,
+            accentColor: 0xdb2777,
+            hasAwning: true,
+          },
+          { name: 'Galeri Seni Ubud Mall', category: 'commercial', subtype: 'mall', doorStyle: 'glass_double' },
+        );
+        addParkedVehicle(parkedVehicles, colliders, 'c7_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0xec4899);
+      } else if (bx === 305 && bz === 241) {
+        addCityBuilding(
+          {
+            id: 'c7_sanur_tower',
+            x: bx - 4.2,
+            z: bz - 3.5,
+            width: 12.8,
+            depth: 12.8,
+            height: 28,
+            style: 'skyscraper',
+            primaryColor: 0xf4e8ec,
+            accentColor: 0xdb2777,
+            hasSetback: true,
+          },
+          { name: 'Menara Sanur Dewata', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c7_dewata_offices',
+            x: bx + 8.0,
+            z: bz + 3.5,
+            width: 8.8,
+            depth: 10.5,
+            height: 16,
+            style: 'office',
+            primaryColor: 0xebe0e4,
+            accentColor: 0x9d174d,
+          },
+          { name: 'Kantor Pariwisata Dewata', category: 'business', subtype: 'office', doorStyle: 'glass_double' },
+        );
+      } else if (bx === 263 && bz === 241) {
+        addCityBuilding(
+          {
+            id: 'c7_jimbaran_bistro',
+            x: bx - 5.8,
+            z: bz - 3.5,
+            width: 10.8,
+            depth: 10.6,
+            height: 6.2,
+            style: 'restaurant',
+            primaryColor: 0xf5e5d5,
+            accentColor: 0xe11d48,
+            hasAwning: true,
+          },
+          { name: 'Warung Laut Jimbaran', category: 'commercial', subtype: 'restaurant', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c7_kintamani_cafe',
+            x: bx + 6.0,
+            z: bz + 4.2,
+            width: 9.2,
+            depth: 9.4,
+            height: 5.4,
+            style: 'restaurant',
+            primaryColor: 0xf2e4d8,
+            accentColor: 0xf59e0b,
+            hasAwning: true,
+          },
+          { name: 'Kopi Kintamani Roastery', category: 'commercial', subtype: 'cafe', doorStyle: 'storefront' },
+        );
+      } else if (bx === 305 && bz === 325) {
+        addCityBuilding(
+          {
+            id: 'c7_seminyak_apt',
+            x: bx - 5.2,
+            z: bz - 3.0,
+            width: 11.2,
+            depth: 13.0,
+            height: 14.5,
+            style: 'apartment',
+            primaryColor: 0xf4e8eb,
+            accentColor: 0xbe185d,
+            hasAwning: true,
+          },
+          { name: 'Vila Seminyak Residence', category: 'residential', subtype: 'apartment', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c7_dewata_mart',
+            x: bx + 6.5,
+            z: bz + 4.5,
+            width: 8.8,
+            depth: 9.5,
+            height: 5.0,
+            style: 'store',
+            primaryColor: 0xf7f1e8,
+            accentColor: 0xdb2777,
+            hasAwning: true,
+          },
+          { name: 'Pasar Dewata Mart', category: 'commercial', subtype: 'convenience_store', doorStyle: 'storefront' },
+        );
+      } else if (bx === 347 && bz === 325) {
+        addCityBuilding(
+          {
+            id: 'c7_bali_factory',
+            x: bx - 4.8,
+            z: bz - 3.5,
+            width: 12.6,
+            depth: 14.0,
+            height: 9.0,
+            style: 'factory',
+            primaryColor: 0x8c878a,
+            accentColor: 0xdb2777,
+          },
+          { name: 'Pabrik Tenun Dewata', category: 'industrial', subtype: 'factory', doorStyle: 'industrial' },
+        );
+        addCityBuilding(
+          {
+            id: 'c7_dewata_warehouse',
+            x: bx + 6.6,
+            z: bz + 3.5,
+            width: 9.2,
+            depth: 13.0,
+            height: 7.4,
+            style: 'warehouse',
+            primaryColor: 0x747780,
+            accentColor: 0x831843,
+          },
+          { name: 'Depo Pelabuhan Selatan', category: 'industrial', subtype: 'warehouse', doorStyle: 'industrial' },
+        );
+      } else if (bx === 347 && bz === 241) {
+        addCityBuilding(
+          {
+            id: 'c7_dewata_workshop',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 10.8,
+            depth: 12.5,
+            height: 8.0,
+            style: 'workshop',
+            primaryColor: 0x7c7f86,
+            accentColor: 0xe11d48,
+          },
+          { name: 'Bengkel Nusa Dewata', category: 'industrial', subtype: 'workshop', doorStyle: 'industrial' },
+        );
+      } else {
+        addResidentialHouseQuad(
+          `c7_${ix}_${iz}`,
+          bx,
+          bz,
+          'Dewata',
+          [0xf8efe8, 0xf2e4dc, 0xefe7e2, 0xeae4dc],
+          [0x9d174d, 0x9a3412, 0x0f766e, 0xb45309],
+        );
+      }
+    }
+  }
+
+  // =========================================================================
+  // CITY 8: KOTA MINANG (X: -84..84, Z: 480..606)
+  // =========================================================================
+  const c8BlockX = [-63, -21, 21, 63];
+  const c8BlockZ = [501, 543, 585];
+  for (let ix = 0; ix < c8BlockX.length; ix++) {
+    for (let iz = 0; iz < c8BlockZ.length; iz++) {
+      const bx = c8BlockX[ix];
+      const bz = c8BlockZ[iz];
+      let bType: BlockZone['type'] = 'residential_houses';
+      let dist: DistrictId = 'minang_raya';
+      if (bx === -21 && bz === 543) bType = 'residential_park'; // Istana Rumah Gadang & Jam Gadang Plaza
+      else if (bx === 21 && bz === 543) bType = 'downtown_mall';
+      else if (bx === -21 && bz === 501) bType = 'downtown_tower';
+      else if (bx === 21 && bz === 501) bType = 'coastal_restaurants';
+      else if (bx === -63 && bz === 543) bType = 'residential_apartments';
+      else if (bx === -21 && bz === 585) bType = 'downtown_parking';
+      else if (bx === 63 && bz === 501) {
+        bType = 'industrial_factory';
+        dist = 'industrial';
+      } else if (bx === 63 && bz === 585) {
+        bType = 'industrial_port';
+        dist = 'industrial';
+      }
+
+      blocks.push({
+        id: `c8_blk_${ix}_${iz}`,
+        cx: bx,
+        cz: bz,
+        size: BLOCK_OUTER_SIZE,
+        type: bType,
+        district: dist,
+        label: DISTRICT_LABELS[dist],
+        cityId: 'minang_raya',
+      });
+
+      const lampOff = BLOCK_OUTER_SIZE * 0.5 - 1.1;
+      for (const [lx, lz, rY] of [
+        [bx - lampOff, bz - lampOff, Math.PI * 0.25],
+        [bx + lampOff, bz + lampOff, -Math.PI * 0.75],
+      ] as Array<[number, number, number]>) {
+        lamps.push({ x: lx, y: SIDEWALK_HEIGHT, z: lz, rotY: rY });
+        pushCollider(colliders, `c8_lamp_${lx}_${lz}`, lx, lz, 0.4, 0.4, 0, 5.0, 'prop', false);
+      }
+
+      if (bx === -21 && bz === 543) {
+        // Dedicated Istana Rumah Gadang & Jam Gadang Heritage Park
+        benches.push({ x: bx - 6.2, y: SIDEWALK_HEIGHT, z: bz + 11.4, rotY: Math.PI });
+        benches.push({ x: bx + 6.2, y: SIDEWALK_HEIGHT, z: bz + 11.4, rotY: Math.PI });
+        pushCollider(colliders, 'c8_gadang_b1', bx - 6.2, bz + 11.4, 2.1, 0.75, 0, 0.9, 'prop', false);
+        pushCollider(colliders, 'c8_gadang_b2', bx + 6.2, bz + 11.4, 2.1, 0.75, 0, 0.9, 'prop', false);
+        for (const [tx, tz] of [[-11.5, -11.5], [11.5, -11.5], [-11.5, 11.5], [11.5, 11.5]]) {
+          trees.push({ x: bx + tx, y: SIDEWALK_HEIGHT, z: bz + tz, scale: 1.06, tint: 0x3b7a45, kind: 'deciduous' });
+          pushCollider(colliders, `c8_pt_${tx}_${tz}`, bx + tx, bz + tz, 0.85, 0.85, 0, 4.8, 'prop', false);
+        }
+      } else if (bx === 21 && bz === 543) {
+        addCityBuilding(
+          {
+            id: 'c8_pasar_ateh_mall',
+            x: bx,
+            z: bz - 3.5,
+            width: 21,
+            depth: 13.5,
+            height: 11.2,
+            style: 'mall',
+            primaryColor: 0xf4ebe0,
+            accentColor: 0xea580c,
+            hasAwning: true,
+          },
+          { name: 'Pasar Ateh Minang Mall', category: 'commercial', subtype: 'mall', doorStyle: 'glass_double' },
+        );
+        addParkedVehicle(parkedVehicles, colliders, 'c8_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0xf97316);
+      } else if (bx === -21 && bz === 501) {
+        addCityBuilding(
+          {
+            id: 'c8_menara_bundo',
+            x: bx - 4.2,
+            z: bz - 3.5,
+            width: 12.8,
+            depth: 12.8,
+            height: 30,
+            style: 'skyscraper',
+            primaryColor: 0xf0e6d8,
+            accentColor: 0xc2410c,
+            hasSetback: true,
+          },
+          { name: 'Menara Bundo Kanduang', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c8_minang_offices',
+            x: bx + 8.0,
+            z: bz + 3.5,
+            width: 8.8,
+            depth: 10.5,
+            height: 17,
+            style: 'office',
+            primaryColor: 0xe6ddd0,
+            accentColor: 0x9a3412,
+          },
+          { name: 'Kantor Perdagangan Ranah Minang', category: 'business', subtype: 'office', doorStyle: 'glass_double' },
+        );
+      } else if (bx === 21 && bz === 501) {
+        addCityBuilding(
+          {
+            id: 'c8_restoran_rendang',
+            x: bx - 5.8,
+            z: bz - 3.5,
+            width: 10.8,
+            depth: 10.6,
+            height: 6.2,
+            style: 'restaurant',
+            primaryColor: 0xf5e5d2,
+            accentColor: 0xea580c,
+            hasAwning: true,
+          },
+          { name: 'Rumah Makan Ranah Minang', category: 'commercial', subtype: 'restaurant', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c8_kopi_padang',
+            x: bx + 6.0,
+            z: bz + 4.2,
+            width: 9.2,
+            depth: 9.4,
+            height: 5.4,
+            style: 'restaurant',
+            primaryColor: 0xf2e4d5,
+            accentColor: 0xb45309,
+            hasAwning: true,
+          },
+          { name: 'Kedai Kopi Ngarai Sianok', category: 'commercial', subtype: 'cafe', doorStyle: 'storefront' },
+        );
+      } else if (bx === -63 && bz === 543) {
+        addCityBuilding(
+          {
+            id: 'c8_bukittinggi_apt',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 11.2,
+            depth: 13.0,
+            height: 14.8,
+            style: 'apartment',
+            primaryColor: 0xeee4d8,
+            accentColor: 0xc2410c,
+            hasAwning: true,
+          },
+          { name: 'Apartemen Bukittinggi Asri', category: 'residential', subtype: 'apartment', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c8_minang_mart',
+            x: bx + 6.5,
+            z: bz + 4.5,
+            width: 8.8,
+            depth: 9.5,
+            height: 5.0,
+            style: 'store',
+            primaryColor: 0xf7f1e7,
+            accentColor: 0xea580c,
+            hasAwning: true,
+          },
+          { name: 'Toko Minang Sejati', category: 'commercial', subtype: 'convenience_store', doorStyle: 'storefront' },
+        );
+      } else if (bx === -21 && bz === 585) {
+        addCityBuilding(
+          {
+            id: 'c8_pusat_songket',
+            x: bx - 5.4,
+            z: bz - 2.5,
+            width: 12.2,
+            depth: 14.0,
+            height: 20,
+            style: 'office',
+            primaryColor: 0xebe2d5,
+            accentColor: 0xb45309,
+            hasSetback: true,
+          },
+          { name: 'Pusat Tenun Songket Minang', category: 'business', subtype: 'office', doorStyle: 'glass_double' },
+        );
+        addParkedVehicle(parkedVehicles, colliders, 'c8_lot_car1', bx + 6.5, SIDEWALK_HEIGHT, bz - 4.0, Math.PI * 0.5, 'suv', 0xc2410c);
+      } else if (bx === 63 && bz === 501) {
+        addCityBuilding(
+          {
+            id: 'c8_minang_factory',
+            x: bx - 4.8,
+            z: bz - 3.5,
+            width: 12.8,
+            depth: 14.2,
+            height: 9.2,
+            style: 'factory',
+            primaryColor: 0x8c8780,
+            accentColor: 0xea580c,
+          },
+          { name: 'Pabrik Kopi & Rempah Minang', category: 'industrial', subtype: 'factory', doorStyle: 'industrial' },
+        );
+        addCityBuilding(
+          {
+            id: 'c8_minang_warehouse',
+            x: bx + 6.6,
+            z: bz + 3.5,
+            width: 9.2,
+            depth: 13.0,
+            height: 7.4,
+            style: 'warehouse',
+            primaryColor: 0x747780,
+            accentColor: 0x7c2d12,
+          },
+          { name: 'Gudang Ekspedisi Minang', category: 'industrial', subtype: 'warehouse', doorStyle: 'industrial' },
+        );
+      } else if (bx === 63 && bz === 585) {
+        addCityBuilding(
+          {
+            id: 'c8_minang_workshop',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 10.8,
+            depth: 12.5,
+            height: 8.0,
+            style: 'workshop',
+            primaryColor: 0x7a7e86,
+            accentColor: 0xf97316,
+          },
+          { name: 'Bengkel Otomotif Ranah Minang', category: 'industrial', subtype: 'workshop', doorStyle: 'industrial' },
+        );
+      } else {
+        addResidentialHouseQuad(
+          `c8_${ix}_${iz}`,
+          bx,
+          bz,
+          'Minang',
+          [0xf7efe4, 0xede2d3, 0xf2e8d8, 0xe8dfd3],
+          [0xc2410c, 0x9a3412, 0x475569, 0xb45309],
+        );
+      }
+    }
+  }
+
+  // =========================================================================
+  // 8 INTERNATIONAL AIRPORTS (100% ENTERABLE TERMINALS + BOARDABLE JETS)
   // =========================================================================
   const airports: AirportSpec[] = [
     {
@@ -2696,6 +3779,98 @@ function createCityLayout(): CityLayout {
       arrivalSpawnZ: 260,
       arrivalSpawnYaw: Math.PI,
       connectorRects: [{ minX: -115, maxX: -84, minZ: 257, maxZ: 267 }],
+    },
+    {
+      id: 'airport_jayakarta',
+      cityId: 'jayakarta',
+      name: 'Bandara Internasional Nusantara',
+      code: 'JKT',
+      terminalBuildingId: 'airport_jayakarta_terminal',
+      centerX: -440,
+      centerZ: -20,
+      apronMinX: -498,
+      apronMaxX: -384,
+      apronMinZ: -64,
+      apronMaxZ: 14,
+      runwayStartX: -490,
+      runwayEndX: -394,
+      runwayZ: -2,
+      gateJetX: -440,
+      gateJetZ: -20,
+      gateJetYaw: 0.22,
+      arrivalSpawnX: -434,
+      arrivalSpawnZ: -31,
+      arrivalSpawnYaw: Math.PI,
+      connectorRects: [{ minX: -395, maxX: -368, minZ: -5, maxZ: 5 }],
+    },
+    {
+      id: 'airport_mataram',
+      cityId: 'mataram_heritage',
+      name: 'Bandara Internasional Mataram',
+      code: 'MTR',
+      terminalBuildingId: 'airport_mataram_terminal',
+      centerX: 438,
+      centerZ: -284,
+      apronMinX: 382,
+      apronMaxX: 496,
+      apronMinZ: -324,
+      apronMaxZ: -244,
+      runwayStartX: 392,
+      runwayEndX: 488,
+      runwayZ: -262,
+      gateJetX: 438,
+      gateJetZ: -280,
+      gateJetYaw: 0.2,
+      arrivalSpawnX: 432,
+      arrivalSpawnZ: -292,
+      arrivalSpawnYaw: Math.PI,
+      connectorRects: [{ minX: 368, maxX: 395, minZ: -267, maxZ: -257 }],
+    },
+    {
+      id: 'airport_dewata',
+      cityId: 'dewata_bali',
+      name: 'Bandara Internasional Dewata',
+      code: 'DWT',
+      terminalBuildingId: 'airport_dewata_terminal',
+      centerX: 438,
+      centerZ: 284,
+      apronMinX: 382,
+      apronMaxX: 496,
+      apronMinZ: 244,
+      apronMaxZ: 324,
+      runwayStartX: 392,
+      runwayEndX: 488,
+      runwayZ: 306,
+      gateJetX: 438,
+      gateJetZ: 286,
+      gateJetYaw: 0.2,
+      arrivalSpawnX: 432,
+      arrivalSpawnZ: 274,
+      arrivalSpawnYaw: Math.PI,
+      connectorRects: [{ minX: 368, maxX: 395, minZ: 257, maxZ: 267 }],
+    },
+    {
+      id: 'airport_minang',
+      cityId: 'minang_raya',
+      name: 'Bandara Internasional Minang',
+      code: 'MNG',
+      terminalBuildingId: 'airport_minang_terminal',
+      centerX: -152,
+      centerZ: 540,
+      apronMinX: -214,
+      apronMaxX: -94,
+      apronMinZ: 500,
+      apronMaxZ: 580,
+      runwayStartX: -204,
+      runwayEndX: -102,
+      runwayZ: 562,
+      gateJetX: -150,
+      gateJetZ: 542,
+      gateJetYaw: 0.22,
+      arrivalSpawnX: -152,
+      arrivalSpawnZ: 528,
+      arrivalSpawnYaw: Math.PI,
+      connectorRects: [{ minX: -115, maxX: -84, minZ: 517, maxZ: 527 }],
     },
   ];
 
@@ -2796,6 +3971,102 @@ function createCityLayout(): CityLayout {
   pushCollider(colliders, 'ap_gzh_atc', -180, 242, 6.2, 6.2, 0, 26, 'building', true);
   pushCollider(colliders, 'ap_gzh_hangar', -112, 244, 22, 18, 0, 10, 'building', true);
 
+  addCityBuilding(
+    {
+      id: 'airport_jayakarta_terminal',
+      x: -436,
+      z: -48,
+      width: 36,
+      depth: 14,
+      height: 9,
+      style: 'airport_terminal',
+      primaryColor: 0xf0ebe4,
+      accentColor: 0xef4444,
+      hasAwning: true,
+    },
+    {
+      name: 'Terminal Nusantara Jayakarta',
+      category: 'business',
+      subtype: 'airport_terminal',
+      doorSide: 'south',
+      doorStyle: 'glass_double',
+    },
+  );
+  pushCollider(colliders, 'ap_jkt_atc', -464, -48, 6.2, 6.2, 0, 26, 'building', true);
+  pushCollider(colliders, 'ap_jkt_hangar', -404, -46, 22, 18, 0, 10, 'building', true);
+
+  addCityBuilding(
+    {
+      id: 'airport_mataram_terminal',
+      x: 436,
+      z: -308,
+      width: 36,
+      depth: 14,
+      height: 9,
+      style: 'airport_terminal',
+      primaryColor: 0xede6f2,
+      accentColor: 0x9333ea,
+      hasAwning: true,
+    },
+    {
+      name: 'Terminal Internasional Mataram',
+      category: 'business',
+      subtype: 'airport_terminal',
+      doorSide: 'south',
+      doorStyle: 'glass_double',
+    },
+  );
+  pushCollider(colliders, 'ap_mtr_atc', 404, -308, 6.2, 6.2, 0, 26, 'building', true);
+  pushCollider(colliders, 'ap_mtr_hangar', 472, -306, 22, 18, 0, 10, 'building', true);
+
+  addCityBuilding(
+    {
+      id: 'airport_dewata_terminal',
+      x: 436,
+      z: 258,
+      width: 36,
+      depth: 14,
+      height: 9,
+      style: 'airport_terminal',
+      primaryColor: 0xf4e8ec,
+      accentColor: 0xdb2777,
+      hasAwning: true,
+    },
+    {
+      name: 'Terminal Internasional Dewata',
+      category: 'business',
+      subtype: 'airport_terminal',
+      doorSide: 'south',
+      doorStyle: 'glass_double',
+    },
+  );
+  pushCollider(colliders, 'ap_dwt_atc', 404, 258, 6.2, 6.2, 0, 26, 'building', true);
+  pushCollider(colliders, 'ap_dwt_hangar', 472, 260, 22, 18, 0, 10, 'building', true);
+
+  addCityBuilding(
+    {
+      id: 'airport_minang_terminal',
+      x: -152,
+      z: 514,
+      width: 36,
+      depth: 14,
+      height: 9,
+      style: 'airport_terminal',
+      primaryColor: 0xf5ece0,
+      accentColor: 0xea580c,
+      hasAwning: true,
+    },
+    {
+      name: 'Terminal Internasional Minang',
+      category: 'business',
+      subtype: 'airport_terminal',
+      doorSide: 'south',
+      doorStyle: 'glass_double',
+    },
+  );
+  pushCollider(colliders, 'ap_mng_atc', -180, 514, 6.2, 6.2, 0, 26, 'building', true);
+  pushCollider(colliders, 'ap_mng_hangar', -112, 516, 22, 18, 0, 10, 'building', true);
+
   // Coastline & Outer Water Barriers (bridges, beach, coastal pier & marina boat ramps stay open!)
   // City 1 East coast: wharf (z -85..-14), East bridge opening (z -7..7), open ocean beach & pier (z 7..94)
   pushCollider(colliders, 'sea_c1_e_top', 95.3, -90.5, 0.8, 9.0, 0, 4, 'barrier', false);
@@ -2805,51 +4076,213 @@ function createCityLayout(): CityLayout {
   pushCollider(colliders, 'sea_c1_n_e', 51.0, -95.2, 87.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_n_w1', -43.0, -95.2, 71.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_n_w2', -92.0, -95.2, 6.0, 0.8, 0, 4, 'barrier', false);
-  // City 1 West & South coast (South coast split cleanly around x -7..7 for Golden Sunset Bridge)
-  pushCollider(colliders, 'sea_c1_w', -95.5, 0, 0.8, 191, 0, 4, 'barrier', false);
+  // City 1 West & South coast (West split around z=-7..7 for West Nusantara Bridge; South split around x=-7..7)
+  pushCollider(colliders, 'sea_c1_w_n', -95.5, -51.25, 0.8, 88.5, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c1_w_s', -95.5, 51.25, 0.8, 88.5, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_s_w', -51.25, 95.2, 88.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_s_e', 57.5, 95.2, 101.0, 0.8, 0, 4, 'barrier', false);
 
-  // City 2 (Emerald Bay) perimeter seawalls (open at East Bridge z=-7..7, Marina Ramp z=22..44, & East Airport x=382 z=-5..5)
+  // City 2 (Emerald Bay) perimeter seawalls (open at East Bridge z=-7..7, Marina Ramp z=22..44, East Airport x=382 z=-5..5, North & South Bridges x=277..291)
   pushCollider(colliders, 'sea_c2_w_n', 233.0, -51.0, 0.8, 87.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c2_w_s1', 233.0, 14.5, 0.8, 15.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c2_w_s2', 233.0, 69.5, 0.8, 51.0, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c2_n', 307.5, -95.2, 150.0, 0.8, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c2_s', 307.5, 95.2, 150.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c2_n_w', 255.0, -95.2, 44.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c2_n_e', 337.0, -95.2, 91.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c2_s_w', 255.0, 95.2, 44.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c2_s_e', 337.0, 95.2, 91.0, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c2_e_n', 382.0, -50.5, 0.8, 89.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c2_e_s', 382.0, 50.5, 0.8, 89.0, 0, 4, 'barrier', false);
 
-  // City 3 (Aero Highland) perimeter seawalls (open at South z=-210 x=-7..7 for North Bridge & West x=-95 z=-309..-299 for Airport)
+  // City 3 (Aero Highland) perimeter seawalls (open at South z=-210 x=-7..7, West Airport x=-95 z=-309..-299, East Bridge z=-269..-255)
   pushCollider(colliders, 'sea_c3_s_w', -51.0, -210.0, 87.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c3_s_e', 51.0, -210.0, 87.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c3_n', 0.0, -358.0, 191.0, 0.8, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c3_e', 95.5, -284.0, 0.8, 149.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c3_e_n', 95.5, -313.5, 0.8, 89.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c3_e_s', 95.5, -232.5, 0.8, 45.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c3_w_s', -95.5, -254.0, 0.8, 89.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c3_w_n', -95.5, -334.0, 0.8, 49.0, 0, 4, 'barrier', false);
 
-  // City 4 (Golden Horizon) perimeter seawalls (open at North z=210 x=-7..7 for South Bridge & West x=-95.5 z=257..267 for Airport)
+  // City 4 (Golden Horizon) perimeter seawalls (open at North z=210 x=-7..7, West Airport x=-95.5 z=257..267, East Bridge z=255..269, South Minang Bridge x=-7..7)
   pushCollider(colliders, 'sea_c4_n_w', -51.25, 210.0, 88.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c4_n_e', 51.25, 210.0, 88.5, 0.8, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c4_s', 0.0, 358.0, 191.0, 0.8, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c4_e', 95.5, 284.0, 0.8, 149.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c4_s_w', -51.25, 358.0, 88.5, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c4_s_e', 51.25, 358.0, 88.5, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c4_e_n', 95.5, 232.5, 0.8, 45.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c4_e_s', 95.5, 313.5, 0.8, 89.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c4_w_n', -95.5, 233.5, 0.8, 47.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c4_w_s', -95.5, 312.5, 0.8, 91.0, 0, 4, 'barrier', false);
 
-  // Landmarks for City 2, City 3, City 4, Bridges, Airports & Coral Reef Dive Site
+  // City 5 (Kota Jayakarta) perimeter seawalls (open at East z=-7..7 for bridge_west_nusantara & West x=-390 z=-5..5 for JKT Airport)
+  pushCollider(colliders, 'sea_c5_e_n', -235.0, -51.25, 0.8, 88.5, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c5_e_s', -235.0, 51.25, 0.8, 88.5, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c5_n', -312.5, -95.2, 155.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c5_s', -312.5, 95.2, 155.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c5_w_n', -390.0, -50.5, 0.8, 89.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c5_w_s', -390.0, 50.5, 0.8, 89.0, 0, 4, 'barrier', false);
+
+  // City 6 (Kota Mataram) perimeter seawalls (open at West z=-269..-255, South x=277..291, East Airport z=-267..-257)
+  pushCollider(colliders, 'sea_c6_w_n', 233.0, -313.5, 0.8, 89.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c6_w_s', 233.0, -232.5, 0.8, 45.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c6_n', 307.5, -358.0, 150.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c6_s_w', 255.0, -210.0, 44.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c6_s_e', 337.0, -210.0, 91.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c6_e_n', 382.0, -312.5, 0.8, 91.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c6_e_s', 382.0, -233.5, 0.8, 47.0, 0, 4, 'barrier', false);
+
+  // City 7 (Kota Dewata) perimeter seawalls (open at West z=255..269, North x=277..291, East Airport z=257..267)
+  pushCollider(colliders, 'sea_c7_w_n', 233.0, 232.5, 0.8, 45.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c7_w_s', 233.0, 313.5, 0.8, 89.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c7_s', 307.5, 358.0, 150.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c7_n_w', 255.0, 210.0, 44.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c7_n_e', 337.0, 210.0, 91.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c7_e_n', 382.0, 233.5, 0.8, 47.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c7_e_s', 382.0, 312.5, 0.8, 91.0, 0, 4, 'barrier', false);
+
+  // City 8 (Kota Minang) perimeter seawalls (open at North z=470 x=-7..7 & West Airport x=-95.5 z=517..527)
+  pushCollider(colliders, 'sea_c8_n_w', -51.25, 470.0, 88.5, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c8_n_e', 51.25, 470.0, 88.5, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c8_s', 0.0, 618.0, 191.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c8_e', 95.5, 544.0, 0.8, 149.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c8_w_n', -95.5, 493.5, 0.8, 47.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c8_w_s', -95.5, 572.5, 0.8, 91.0, 0, 4, 'barrier', false);
+
+  // =========================================================================
+  // NUSANTARA LANDMARKS (ONE DEDICATED ARCHITECTURAL MONUMENT PER CITY!)
+  // =========================================================================
+  const monuments: CityLayout['monuments'] = [
+    {
+      id: 'nusa_liberty_joglo',
+      cityId: 'liberty_metro',
+      kind: 'pendopo_joglo',
+      name: 'Pendopo Joglo Nusantara',
+      x: 27.2,
+      y: SIDEWALK_HEIGHT,
+      z: 29.8,
+      rotY: -Math.PI * 0.5,
+      scale: 1.0,
+    },
+    {
+      id: 'nusa_emerald_pinisi',
+      cityId: 'emerald_bay',
+      kind: 'kapal_pinisi',
+      name: 'Kapal Pinisi Nusantara',
+      x: 215.0,
+      y: WATER_SURFACE_Y,
+      z: 34.0,
+      rotY: 0.25,
+      scale: 1.0,
+    },
+    {
+      id: 'nusa_highland_tongkonan',
+      cityId: 'aero_highland',
+      kind: 'rumah_tongkonan',
+      name: 'Rumah Tongkonan Nusantara',
+      x: -13.0,
+      y: SIDEWALK_HEIGHT,
+      z: -275.5,
+      rotY: 0,
+      scale: 1.0,
+    },
+    {
+      id: 'nusa_golden_siger',
+      cityId: 'golden_horizon',
+      kind: 'tugu_siger',
+      name: 'Tugu Siger Agung Nusantara',
+      x: -56.2,
+      y: SIDEWALK_HEIGHT,
+      z: 276.0,
+      rotY: 0,
+      scale: 1.0,
+    },
+    {
+      id: 'nusa_jayakarta_monas',
+      cityId: 'jayakarta',
+      kind: 'monas_nusantara',
+      name: 'Monumen Tugu Nusantara (Monas)',
+      x: -305.0,
+      y: SIDEWALK_HEIGHT,
+      z: -21.0,
+      rotY: 0,
+      scale: 1.0,
+    },
+    {
+      id: 'nusa_mataram_candi',
+      cityId: 'mataram_heritage',
+      kind: 'candi_agung',
+      name: 'Candi Agung Nusantara',
+      x: 305.0,
+      y: SIDEWALK_HEIGHT,
+      z: -283.0,
+      rotY: 0,
+      scale: 1.0,
+    },
+    {
+      id: 'nusa_dewata_pura',
+      cityId: 'dewata_bali',
+      kind: 'pura_garuda',
+      name: 'Pura Candi Bentar & Meru Garuda',
+      x: 305.0,
+      y: SIDEWALK_HEIGHT,
+      z: 283.0,
+      rotY: 0,
+      scale: 1.0,
+    },
+    {
+      id: 'nusa_minang_gadang',
+      cityId: 'minang_raya',
+      kind: 'rumah_gadang',
+      name: 'Istana Rumah Gadang & Jam Gadang',
+      x: -21.0,
+      y: SIDEWALK_HEIGHT,
+      z: 543.0,
+      rotY: 0,
+      scale: 1.0,
+    },
+  ];
+
+  // Physical Colliders for each Nusantara Monument
+  pushCollider(colliders, 'nusa_liberty_joglo_col', 27.2, 29.8, 5.8, 5.4, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 6.5, 'building', true);
+  pushCollider(colliders, 'nusa_emerald_pinisi_col', 215.0, 34.0, 4.2, 13.0, -1.5, 9.0, 'building', true);
+  pushCollider(colliders, 'nusa_highland_tongkonan_col', -13.0, -275.5, 6.0, 7.6, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 7.5, 'building', true);
+  pushCollider(colliders, 'nusa_golden_siger_col', -56.2, 276.0, 5.8, 4.6, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 8.5, 'building', true);
+  pushCollider(colliders, 'nusa_jayakarta_monas_col', -305.0, -21.0, 11.2, 11.2, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 38.0, 'building', true);
+  pushCollider(colliders, 'nusa_mataram_candi_col', 305.0, -283.0, 13.6, 13.6, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 18.0, 'building', true);
+  pushCollider(colliders, 'nusa_dewata_pura_col', 305.0, 283.0, 13.2, 13.2, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 16.5, 'building', true);
+  pushCollider(colliders, 'nusa_minang_gadang_col', -21.0, 543.0, 14.5, 11.2, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 14.0, 'building', true);
+
+  // Landmarks for all 8 cities (including Nusantara heritage pins), Bridges, Airports & Coral Reef Dive Site
   landmarks.push(
     { id: 'lm_underwater_reef', label: 'Coral Reef & Shipwreck', shortCode: 'UW', district: 'coastal', x: 165, z: 58, color: '#06b6d4' },
     { id: 'lm_bridge_eh', label: 'Grand Harbor Bridge', shortCode: 'BR', district: 'bridge', x: 165, z: 0, color: '#38bdf8' },
     { id: 'lm_bridge_ns', label: 'Northern Skyway Bridge', shortCode: 'BR', district: 'bridge', x: 0, z: -155, color: '#f59e0b' },
     { id: 'lm_bridge_ls', label: 'Golden Sunset Bridge', shortCode: 'BR', district: 'bridge', x: 0, z: 155, color: '#f97316' },
+    { id: 'lm_bridge_wn', label: 'Jembatan Merah Putih Barat', shortCode: 'BR', district: 'bridge', x: -165, z: 0, color: '#ef4444' },
+    { id: 'lm_bridge_neh', label: 'Jembatan Mataram–Highland', shortCode: 'BR', district: 'bridge', x: 165, z: -262, color: '#a855f7' },
+    { id: 'lm_bridge_nee', label: 'Jembatan Selat Mataram', shortCode: 'BR', district: 'bridge', x: 284, z: -152, color: '#10b981' },
+    { id: 'lm_bridge_seg', label: 'Jembatan Dewata–Horizon', shortCode: 'BR', district: 'bridge', x: 165, z: 262, color: '#ec4899' },
+    { id: 'lm_bridge_see', label: 'Jembatan Nusa Dewata', shortCode: 'BR', district: 'bridge', x: 284, z: 152, color: '#14b8a6' },
+    { id: 'lm_bridge_sm', label: 'Jembatan Sutan Minang', shortCode: 'BR', district: 'bridge', x: 0, z: 414, color: '#f97316' },
+    { id: 'lm_nusa_joglo', label: 'Pendopo Joglo Nusantara', shortCode: 'JG', district: 'coastal', x: 27.2, z: 29.8, color: '#f59e0b' },
     { id: 'lm_c2_tower', label: 'Emerald Sky Tower', shortCode: 'ET', district: 'bay_marina', x: 301, z: -25, color: '#10b981' },
+    { id: 'lm_nusa_pinisi', label: 'Kapal Pinisi Nusantara', shortCode: 'PN', district: 'bay_marina', x: 215, z: 34, color: '#34d399' },
     { id: 'lm_c2_mall', label: 'Marina Harbor Mall', shortCode: 'MM', district: 'bay_marina', x: 263, z: -21, color: '#22d3ee' },
     { id: 'lm_c2_airport', label: 'Emerald Bay Airport', shortCode: 'AP', district: 'airport', x: 432, z: -20, color: '#a78bfa' },
     { id: 'lm_c3_obs', label: 'Aero Observatory', shortCode: 'AO', district: 'highland_tech', x: -25, z: -287, color: '#38bdf8' },
+    { id: 'lm_nusa_tongkonan', label: 'Rumah Tongkonan Nusantara', shortCode: 'TK', district: 'highland_tech', x: -13, z: -275.5, color: '#38bdf8' },
     { id: 'lm_c3_mall', label: 'Skyline Atrium Mall', shortCode: 'SM', district: 'highland_tech', x: 21, z: -283, color: '#60a5fa' },
     { id: 'lm_c3_airport', label: 'Highland Aero Airport', shortCode: 'AP', district: 'airport', x: -152, z: -306, color: '#a78bfa' },
     { id: 'lm_c4_spire', label: 'Golden Horizon Spire', shortCode: 'GS', district: 'suncrest_bay', x: -25, z: 279, color: '#eab308' },
-    { id: 'lm_c4_mall', label: 'Suncrest Galleria Mall', shortCode: 'SG', district: 'suncrest_bay', x: 21, z: 280, color: '#f97316' },
+    { id: 'lm_nusa_siger', label: 'Tugu Siger Agung Nusantara', shortCode: 'SG', district: 'suncrest_bay', x: -56.2, z: 276, color: '#fbbf24' },
+    { id: 'lm_c4_mall', label: 'Suncrest Galleria Mall', shortCode: 'GM', district: 'suncrest_bay', x: 21, z: 280, color: '#f97316' },
     { id: 'lm_c4_airport', label: 'Golden Horizon Airport', shortCode: 'AP', district: 'airport', x: -152, z: 276, color: '#a78bfa' },
+    { id: 'lm_c5_monas', label: 'Monumen Tugu Nusantara (Monas)', shortCode: 'MN', district: 'jayakarta_nusantara', x: -305, z: -21, color: '#ef4444' },
+    { id: 'lm_c5_airport', label: 'Bandara Nusantara (JKT)', shortCode: 'AP', district: 'airport', x: -440, z: -20, color: '#a78bfa' },
+    { id: 'lm_c6_candi', label: 'Candi Agung Nusantara', shortCode: 'CN', district: 'mataram_heritage', x: 305, z: -283, color: '#a855f7' },
+    { id: 'lm_c6_airport', label: 'Bandara Mataram (MTR)', shortCode: 'AP', district: 'airport', x: 438, z: -284, color: '#a78bfa' },
+    { id: 'lm_c7_pura', label: 'Pura Candi Bentar & Garuda', shortCode: 'PR', district: 'dewata_bali', x: 305, z: 283, color: '#ec4899' },
+    { id: 'lm_c7_airport', label: 'Bandara Dewata (DWT)', shortCode: 'AP', district: 'airport', x: 438, z: 284, color: '#a78bfa' },
+    { id: 'lm_c8_gadang', label: 'Rumah Gadang & Jam Gadang', shortCode: 'RG', district: 'minang_raya', x: -21, z: 543, color: '#f97316' },
+    { id: 'lm_c8_airport', label: 'Bandara Minang (MNG)', shortCode: 'AP', district: 'airport', x: -152, z: 540, color: '#a78bfa' },
   );
 
   // Additional Rooftops for City 2, City 3 & City 4 iconic towers
@@ -2993,10 +4426,122 @@ function createCityLayout(): CityLayout {
         { x: 7.2, z: 296.8 },
       ],
     },
+    // City 5: Kota Jayakarta NPC loops
+    {
+      id: 'loop_c5_monas',
+      points: [
+        { x: -318.8, z: -7.2 },
+        { x: -291.2, z: -7.2 },
+        { x: -291.2, z: -34.8 },
+        { x: -318.8, z: -34.8 },
+      ],
+    },
+    {
+      id: 'loop_c5_pasar',
+      points: [
+        { x: -276.8, z: -7.2 },
+        { x: -249.2, z: -7.2 },
+        { x: -249.2, z: -34.8 },
+        { x: -276.8, z: -34.8 },
+      ],
+    },
+    {
+      id: 'loop_c5_kuliner',
+      points: [
+        { x: -276.8, z: 7.2 },
+        { x: -249.2, z: 7.2 },
+        { x: -249.2, z: 34.8 },
+        { x: -276.8, z: 34.8 },
+      ],
+    },
+    // City 6: Kota Mataram NPC loops
+    {
+      id: 'loop_c6_candi',
+      points: [
+        { x: 291.2, z: -269.2 },
+        { x: 318.8, z: -269.2 },
+        { x: 318.8, z: -296.8 },
+        { x: 291.2, z: -296.8 },
+      ],
+    },
+    {
+      id: 'loop_c6_keraton',
+      points: [
+        { x: 249.2, z: -269.2 },
+        { x: 276.8, z: -269.2 },
+        { x: 276.8, z: -296.8 },
+        { x: 249.2, z: -296.8 },
+      ],
+    },
+    {
+      id: 'loop_c6_kuliner',
+      points: [
+        { x: 249.2, z: -227.2 },
+        { x: 276.8, z: -227.2 },
+        { x: 276.8, z: -254.8 },
+        { x: 249.2, z: -254.8 },
+      ],
+    },
+    // City 7: Kota Dewata NPC loops
+    {
+      id: 'loop_c7_pura',
+      points: [
+        { x: 291.2, z: 269.2 },
+        { x: 318.8, z: 269.2 },
+        { x: 318.8, z: 296.8 },
+        { x: 291.2, z: 296.8 },
+      ],
+    },
+    {
+      id: 'loop_c7_ubud',
+      points: [
+        { x: 249.2, z: 269.2 },
+        { x: 276.8, z: 269.2 },
+        { x: 276.8, z: 296.8 },
+        { x: 249.2, z: 296.8 },
+      ],
+    },
+    {
+      id: 'loop_c7_pantai',
+      points: [
+        { x: 249.2, z: 227.2 },
+        { x: 276.8, z: 227.2 },
+        { x: 276.8, z: 254.8 },
+        { x: 249.2, z: 254.8 },
+      ],
+    },
+    // City 8: Kota Minang NPC loops
+    {
+      id: 'loop_c8_gadang',
+      points: [
+        { x: -34.8, z: 529.2 },
+        { x: -7.2, z: 529.2 },
+        { x: -7.2, z: 556.8 },
+        { x: -34.8, z: 556.8 },
+      ],
+    },
+    {
+      id: 'loop_c8_pasar',
+      points: [
+        { x: 7.2, z: 529.2 },
+        { x: 34.8, z: 529.2 },
+        { x: 34.8, z: 556.8 },
+        { x: 7.2, z: 556.8 },
+      ],
+    },
+    {
+      id: 'loop_c8_kuliner',
+      points: [
+        { x: 7.2, z: 487.2 },
+        { x: 34.8, z: 487.2 },
+        { x: 34.8, z: 514.8 },
+        { x: 7.2, z: 514.8 },
+      ],
+    },
   );
 
   return {
-    bounds: { minX: -240, maxX: 520, minZ: -380, maxZ: 380 },
+    bounds: { minX: -520, maxX: 520, minZ: -380, maxZ: 640 },
     spawn: { x: 0, y: 0, z: 16, yaw: 0 },
     roadCenters: ROAD_CENTERS,
     roadWidth: ROAD_WIDTH,
@@ -3017,6 +4562,7 @@ function createCityLayout(): CityLayout {
     benches,
     fountains,
     landmarks,
+    monuments,
     npcLoops,
     ladders,
     rooftops,
@@ -3046,6 +4592,18 @@ export function getCityAt(
   z: number,
   layout: CityLayout = CITY_LAYOUT,
 ): CityZoneSpec {
+  if (z >= 415) {
+    return layout.cities.find((c) => c.id === 'minang_raya') || layout.cities[0];
+  }
+  if (x <= -175) {
+    return layout.cities.find((c) => c.id === 'jayakarta') || layout.cities[0];
+  }
+  if (x >= 185 && z <= -150) {
+    return layout.cities.find((c) => c.id === 'mataram_heritage') || layout.cities[0];
+  }
+  if (x >= 185 && z >= 150) {
+    return layout.cities.find((c) => c.id === 'dewata_bali') || layout.cities[0];
+  }
   if (x >= 185) {
     return layout.cities.find((c) => c.id === 'emerald_bay') || layout.cities[0];
   }

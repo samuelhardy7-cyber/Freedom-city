@@ -183,11 +183,11 @@ export function buildCityScene(
   };
   const waterSegs = enableShadows ? 64 : 24;
   const bayWater = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(2200, 2200, waterSegs, waterSegs)),
+    trackGeo(new THREE.PlaneGeometry(2600, 2600, waterSegs, waterSegs)),
     bayMat,
   );
   bayWater.rotation.x = -Math.PI / 2;
-  bayWater.position.set(140, WATER_SURFACE_Y, 0);
+  bayWater.position.set(0, WATER_SURFACE_Y, 0);
   bayWater.receiveShadow = enableShadows;
   group.add(bayWater);
 
@@ -263,11 +263,11 @@ export function buildCityScene(
     new THREE.MeshStandardMaterial({ color: 0xb9a882, roughness: 0.96, metalness: 0.0 }),
   );
   const seabedFloor = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(1400, 1400, 1, 1)),
+    trackGeo(new THREE.PlaneGeometry(2600, 2600, 1, 1)),
     seabedSandMat,
   );
   seabedFloor.rotation.x = -Math.PI / 2;
-  seabedFloor.position.set(140, OCEAN_SEABED_Y - 0.18, 0);
+  seabedFloor.position.set(0, OCEAN_SEABED_Y - 0.18, 0);
   seabedFloor.receiveShadow = enableShadows;
   group.add(seabedFloor);
 
@@ -284,7 +284,7 @@ export function buildCityScene(
   // Island embankments under each city (extending down to seabed so underwater views look solid)
   for (const city of layout.cities) {
     const cw = city.landMaxX - city.landMinX + 4;
-    const cd = city.landMaxZ - city.landMaxZ === 0 ? city.landMaxZ - city.landMinZ + 4 : city.landMaxZ - city.landMinZ + 4;
+    const cd = city.landMaxZ - city.landMinZ + 4;
     const cx = (city.landMinX + city.landMaxX) * 0.5;
     const cz = (city.landMinZ + city.landMaxZ) * 0.5;
     const islandSlab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(cw, 0.9, cd)), seawallEdgeMat);
@@ -306,10 +306,10 @@ export function buildCityScene(
     group.add(grassCap);
   }
 
-  // Far-West, Far-North & Far-South Horizon Parkland + Rolling Hills (clear of channels, bridges & airports)
-  const westParkland = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(260, 1300)), outerLandMat);
+  // Far-West, Far-North & Far-South Horizon Parkland + Rolling Hills (clear of all 8 cities, bridges & airports)
+  const westParkland = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(260, 1800)), outerLandMat);
   westParkland.rotation.x = -Math.PI / 2;
-  westParkland.position.set(-360, -0.1, 0);
+  westParkland.position.set(-760, -0.1, 120);
   group.add(westParkland);
 
   const hillMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x42663f, roughness: 0.94 }));
@@ -317,15 +317,17 @@ export function buildCityScene(
     new THREE.SphereGeometry(48, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
   );
   const hillCoords: Array<[number, number, number, number]> = [
-    [-295, -240, 1.5, 0.46],
-    [-310, -80, 1.8, 0.52],
-    [-285, 65, 1.6, 0.48],
-    [-295, 290, 1.6, 0.44],
-    [-95, -455, 1.7, 0.44],
-    [45, -460, 1.5, 0.38],
-    [-65, 455, 1.6, 0.42],
-    [55, 460, 1.5, 0.38],
-    [310, -210, 1.4, 0.36],
+    [-660, -280, 1.8, 0.5],
+    [-680, -60, 1.9, 0.56],
+    [-655, 140, 1.7, 0.48],
+    [-670, 380, 1.8, 0.5],
+    [-120, -475, 1.7, 0.44],
+    [85, -480, 1.6, 0.42],
+    [320, -475, 1.6, 0.4],
+    [590, -140, 1.7, 0.44],
+    [595, 150, 1.6, 0.42],
+    [-110, 725, 1.7, 0.45],
+    [105, 730, 1.6, 0.42],
   ];
   for (const [hx, hz, sx, sy] of hillCoords) {
     const hill = new THREE.Mesh(hillGeo, hillMat);
@@ -381,16 +383,16 @@ export function buildCityScene(
   buildingWindowMats.push(distBuildingMat);
 
   const outerTowers: Array<[number, number, number, number, number]> = [
-    [-250, -52, 14, 14, 42],
-    [-260, -10, 16, 16, 56],
-    [-248, 36, 14, 14, 34],
-    [-262, 76, 15, 15, 28],
-    [-42, -412, 16, 16, 48],
-    [12, -418, 18, 16, 62],
-    [66, -412, 14, 14, 36],
-    [-40, 412, 16, 15, 44],
-    [14, 418, 18, 16, 54],
-    [64, 410, 14, 14, 38],
+    [-610, -160, 16, 16, 44],
+    [-620, -40, 18, 18, 58],
+    [-612, 85, 16, 16, 38],
+    [-618, 220, 16, 16, 34],
+    [-62, -445, 16, 16, 48],
+    [18, -450, 18, 16, 62],
+    [96, -445, 14, 14, 38],
+    [-58, 700, 16, 15, 44],
+    [28, 706, 18, 16, 54],
+    [92, 698, 14, 14, 38],
   ];
   for (const [ox, oz, ow, od, oh] of outerTowers) {
     const tMesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(ow, oh, od)), distBuildingMat);
@@ -1546,7 +1548,15 @@ export function buildCityScene(
             ? 'HLD · HIGHLAND AERO'
             : b.id.includes('golden')
               ? 'GZH · GOLDEN HORIZON'
-              : 'LBY · LIBERTY INTL';
+              : b.id.includes('jayakarta')
+                ? 'JKT · KOTA JAYAKARTA'
+                : b.id.includes('mataram')
+                  ? 'MTR · KOTA MATARAM'
+                  : b.id.includes('dewata')
+                    ? 'DWT · KOTA DEWATA'
+                    : b.id.includes('minang')
+                      ? 'MNG · KOTA MINANG'
+                      : 'LBY · LIBERTY INTL';
       const apCanvas = document.createElement('canvas');
       apCanvas.width = 512;
       apCanvas.height = 128;
@@ -3292,6 +3302,772 @@ export function buildCityScene(
     lg.add(marker);
 
     group.add(lg);
+  }
+
+  // 18. Nusantara Cultural Landmarks Across All 8 Cities
+  const nusaAndesiteMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88, metalness: 0.08 }),
+  );
+  const nusaBasaltMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9, metalness: 0.08 }),
+  );
+  const nusaMarbleMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.36, metalness: 0.12 }),
+  );
+  const nusaGoldMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.42,
+      roughness: 0.24,
+      metalness: 0.78,
+    }),
+  );
+  const nusaTeakMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x6b3a1d, roughness: 0.78, metalness: 0.05 }),
+  );
+  const nusaDarkIjukMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92, metalness: 0.04 }),
+  );
+  const nusaTerracottaMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.78, metalness: 0.06 }),
+  );
+  const nusaCrimsonMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x881337, roughness: 0.68, metalness: 0.1 }),
+  );
+  const nusaSandstoneMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe5d5bd, roughness: 0.82, metalness: 0.04 }),
+  );
+  const nusaSailMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.75, side: THREE.DoubleSide }),
+  );
+  const nusaRedFlagMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6, side: THREE.DoubleSide }),
+  );
+  const nusaClockGlowMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      emissive: 0xfde68a,
+      emissiveIntensity: 0.55,
+      roughness: 0.3,
+    }),
+  );
+  const nusaWarmGlowMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfde68a,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.72,
+      roughness: 0.3,
+    }),
+  );
+
+  // Reusable sculpted Minang / Toraja sweeping buffalo-horn (gonjong) roof extrude helper
+  const makeCurvedGonjongGeo = (spanX: number, archH: number, widthZ: number) => {
+    const sh = new THREE.Shape();
+    const halfX = spanX * 0.5;
+    sh.moveTo(-halfX, archH);
+    sh.quadraticCurveTo(0, archH * 0.12, halfX, archH);
+    sh.lineTo(halfX * 0.88, archH * 0.62);
+    // Control point at -archH * 0.62 ensures the quadratic midpoint sits strictly at y = 0 (zero air gap!)
+    sh.quadraticCurveTo(0, -archH * 0.62, -halfX * 0.88, archH * 0.62);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: widthZ,
+      bevelEnabled: true,
+      bevelThickness: 0.08,
+      bevelSize: 0.08,
+      bevelSegments: 2,
+      curveSegments: 14,
+    });
+    geo.translate(0, 0, -widthZ * 0.5);
+    return trackGeo(geo);
+  };
+
+  for (const m of layout.monuments) {
+    const mg = new THREE.Group();
+    const monY = m.y ?? 0.14;
+    mg.position.set(m.x, monY, m.z);
+    mg.rotation.y = m.rotY ?? 0;
+    mg.scale.setScalar(m.scale ?? 1.0);
+
+    if (m.kind === 'monas_nusantara') {
+      // 1. Monumen Tugu Nusantara (Monas): stepped ceremonial podium, flared Cawan goblet, tapered obelisk shaft & glowing gold Lidah Api
+      const plinthOuter = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(10.8, 0.56, 10.8)),
+        nusaTerracottaMat,
+      );
+      plinthOuter.position.y = 0.28;
+      plinthOuter.receiveShadow = enableShadows;
+
+      const plinthInner = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(8.2, 0.85, 8.2)),
+        nusaMarbleMat,
+      );
+      plinthInner.position.y = 0.98;
+      plinthInner.castShadow = enableShadows;
+      plinthInner.receiveShadow = enableShadows;
+
+      // Flared goblet (Cawan)
+      const cawan = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(4.6, 2.25, 3.1, 4)),
+        nusaMarbleMat,
+      );
+      cawan.rotation.y = Math.PI * 0.25;
+      cawan.position.y = 2.95;
+      cawan.castShadow = enableShadows;
+
+      const cawanRim = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(6.7, 0.34, 6.7)),
+        nusaGoldMat,
+      );
+      cawanRim.position.y = 4.55;
+
+      // Tapered white obelisk shaft
+      const shaft = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.92, 1.62, 18.5, 4)),
+        nusaMarbleMat,
+      );
+      shaft.rotation.y = Math.PI * 0.25;
+      shaft.position.y = 13.75;
+      shaft.castShadow = enableShadows;
+
+      // Pelataran Puncak balcony
+      const peakBalcony = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.75, 0.85, 2.75)),
+        nusaMarbleMat,
+      );
+      peakBalcony.position.y = 23.3;
+      const peakRim = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.95, 0.24, 2.95)),
+        nusaGoldMat,
+      );
+      peakRim.position.y = 23.8;
+
+      // Sculpted Golden Flame (Lidah Api)
+      const flameGroup = new THREE.Group();
+      flameGroup.position.y = 24.0;
+      const flameBase = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.7, 1.05, 1.1, 8)),
+        nusaGoldMat,
+      );
+      flameBase.position.y = 0.55;
+      const flameCore = new THREE.Mesh(
+        trackGeo(new THREE.ConeGeometry(0.95, 3.8, 7)),
+        nusaGoldMat,
+      );
+      flameCore.position.y = 2.9;
+      const flameHalo = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(1.2, 0.085, 6, 16)),
+        nusaWarmGlowMat,
+      );
+      flameHalo.rotation.x = Math.PI * 0.5;
+      flameHalo.position.y = 2.1;
+      flameGroup.add(flameBase, flameCore, flameHalo);
+      landmarkSpinners.push({ obj: flameGroup, speed: 0.45 });
+
+      mg.add(plinthOuter, plinthInner, cawan, cawanRim, shaft, peakBalcony, peakRim, flameGroup);
+    } else if (m.kind === 'candi_agung') {
+      // 2. Candi Agung Nusantara: 3-tier volcanic andesite temple pyramid, 4 stairways, Kala-Makara shrine portal & Prambanan-style Ratna spire
+      const tier1 = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(13.2, 0.85, 13.2)),
+        nusaBasaltMat,
+      );
+      tier1.position.y = 0.42;
+      tier1.receiveShadow = enableShadows;
+
+      const tier2 = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(9.6, 1.9, 9.6)),
+        nusaAndesiteMat,
+      );
+      tier2.position.y = 1.8;
+      tier2.castShadow = enableShadows;
+      tier2.receiveShadow = enableShadows;
+
+      const tier3 = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(6.4, 2.5, 6.4)),
+        nusaBasaltMat,
+      );
+      tier3.position.y = 4.0;
+      tier3.castShadow = enableShadows;
+
+      // 4 cardinal entrance staircases + gate frames
+      const stairGeo = trackGeo(new THREE.BoxGeometry(2.3, 1.45, 2.2));
+      const stupaBaseGeo = trackGeo(new THREE.CylinderGeometry(0.42, 0.58, 0.9, 8));
+      const stupaBellGeo = trackGeo(new THREE.ConeGeometry(0.45, 1.25, 8));
+      const corners: Array<[number, number]> = [
+        [-4.0, -4.0],
+        [4.0, -4.0],
+        [-4.0, 4.0],
+        [4.0, 4.0],
+      ];
+      for (const [cx, cz] of corners) {
+        const sb = new THREE.Mesh(stupaBaseGeo, nusaBasaltMat);
+        sb.position.set(cx, 3.2, cz);
+        const st = new THREE.Mesh(stupaBellGeo, nusaAndesiteMat);
+        st.position.set(cx, 4.25, cz);
+        mg.add(sb, st);
+      }
+
+      const cardinals: Array<[number, number, number]> = [
+        [0, 5.6, 0],
+        [0, -5.6, Math.PI],
+        [5.6, 0, Math.PI * 0.5],
+        [-5.6, 0, -Math.PI * 0.5],
+      ];
+      for (const [sx, sz, sRot] of cardinals) {
+        const stair = new THREE.Mesh(stairGeo, nusaAndesiteMat);
+        stair.position.set(sx, 1.0, sz);
+        stair.rotation.y = sRot;
+        mg.add(stair);
+      }
+
+      // Warm sanctuary portal alcove glow facing front (+Z)
+      const portalFrame = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.4, 2.3, 0.7)),
+        nusaAndesiteMat,
+      );
+      portalFrame.position.set(0, 3.9, 3.35);
+      const portalGlow = new THREE.Mesh(
+        trackGeo(new THREE.PlaneGeometry(1.3, 1.65)),
+        nusaWarmGlowMat,
+      );
+      portalGlow.position.set(0, 3.85, 3.72);
+
+      // Stepped Prambanan-style tower tiers with crisp carved stone cornice belts
+      const spireLevels: Array<[number, number, number]> = [
+        [4.8, 2.0, 6.25],
+        [3.6, 1.9, 8.2],
+        [2.5, 1.8, 10.05],
+        [1.55, 1.65, 11.75],
+      ];
+      for (const [sw, sh, sy] of spireLevels) {
+        const sp = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(sw, sh, sw)),
+          nusaAndesiteMat,
+        );
+        sp.position.y = sy;
+        sp.castShadow = enableShadows;
+        const cornice = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(sw + 0.34, 0.22, sw + 0.34)),
+          nusaBasaltMat,
+        );
+        cornice.position.y = sy + sh * 0.5 - 0.08;
+        mg.add(sp, cornice);
+      }
+
+      const ratnaCrown = new THREE.Mesh(
+        trackGeo(new THREE.ConeGeometry(0.82, 2.5, 8)),
+        nusaGoldMat,
+      );
+      ratnaCrown.position.y = 13.85;
+      ratnaCrown.castShadow = enableShadows;
+
+      mg.add(tier1, tier2, tier3, portalFrame, portalGlow, ratnaCrown);
+    } else if (m.kind === 'pura_garuda') {
+      // 3. Pura Candi Bentar & Meru Garuda: Turquoise reflection pond, split Candi Bentar twin gate, 7-tier Pura Meru & golden Garuda emblem
+      const pondRim = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(12.8, 0.44, 12.8)),
+        nusaTerracottaMat,
+      );
+      pondRim.position.y = 0.22;
+      pondRim.receiveShadow = enableShadows;
+
+      const pondWater = new THREE.Mesh(
+        trackGeo(new THREE.PlaneGeometry(11.6, 11.6)),
+        trackMat(
+          new THREE.MeshStandardMaterial({
+            color: 0x0284c7,
+            emissive: 0x075985,
+            emissiveIntensity: 0.34,
+            roughness: 0.22,
+            metalness: 0.16,
+          }),
+        ),
+      );
+      pondWater.rotation.x = -Math.PI * 0.5;
+      pondWater.position.y = 0.455;
+
+      const causeway = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(3.2, 0.52, 12.4)),
+        nusaSandstoneMat,
+      );
+      causeway.position.y = 0.26;
+
+      // Twin Candi Bentar Split Gateways at front (z = +4.4)
+      for (const side of [-1, 1]) {
+        for (let step = 0; step < 5; step++) {
+          const w = 1.65 - step * 0.22;
+          const h = 1.25 - step * 0.1;
+          const block = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(w, h, 1.5 - step * 0.16)),
+            step % 2 === 0 ? nusaTerracottaMat : nusaSandstoneMat,
+          );
+          block.position.set(side * (2.25 + step * 0.08), 0.9 + step * 0.95, 4.35);
+          block.castShadow = enableShadows;
+          mg.add(block);
+        }
+      }
+
+      // Main Pura Meru Pavilion Base (z = -2.0)
+      const meruPlinth = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(6.8, 1.6, 6.4)),
+        nusaTerracottaMat,
+      );
+      meruPlinth.position.set(0, 1.2, -2.0);
+      meruPlinth.castShadow = enableShadows;
+
+      const meruSanctuary = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(4.2, 2.4, 4.0)),
+        nusaSandstoneMat,
+      );
+      meruSanctuary.position.set(0, 3.2, -2.0);
+      meruSanctuary.castShadow = enableShadows;
+
+      // Golden Garuda Wing Crest above sanctuary doorway
+      const garudaWingGeo = trackGeo(new THREE.BoxGeometry(2.4, 0.68, 0.22));
+      const garudaCrest = new THREE.Mesh(garudaWingGeo, nusaGoldMat);
+      garudaCrest.position.set(0, 4.05, 0.14);
+      const garudaHead = new THREE.Mesh(
+        trackGeo(new THREE.OctahedronGeometry(0.42, 0)),
+        nusaGoldMat,
+      );
+      garudaHead.position.set(0, 4.35, 0.22);
+
+      // 7 Stacked Black Ijuk Meru Pagoda Roofs
+      for (let tier = 0; tier < 7; tier++) {
+        const radius = 3.2 - tier * 0.36;
+        const roof = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(radius * 0.56, radius, 0.85, 4)),
+          nusaDarkIjukMat,
+        );
+        roof.rotation.y = Math.PI * 0.25;
+        roof.position.set(0, 4.85 + tier * 1.05, -2.0);
+        roof.castShadow = enableShadows;
+        mg.add(roof);
+      }
+
+      const meruFinial = new THREE.Mesh(
+        trackGeo(new THREE.ConeGeometry(0.26, 1.55, 8)),
+        nusaGoldMat,
+      );
+      meruFinial.position.set(0, 12.6, -2.0);
+
+      mg.add(
+        pondRim,
+        pondWater,
+        causeway,
+        meruPlinth,
+        meruSanctuary,
+        garudaCrest,
+        garudaHead,
+        meruFinial,
+      );
+    } else if (m.kind === 'rumah_gadang') {
+      // 4. Istana Rumah Gadang & Jam Gadang Minangkabau
+      const plinth = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(14.0, 0.52, 10.6)),
+        nusaAndesiteMat,
+      );
+      plinth.position.y = 0.26;
+      plinth.receiveShadow = enableShadows;
+
+      // Left-Center: Istana Rumah Gadang
+      const stiltBase = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(8.2, 1.05, 4.2)),
+        nusaTeakMat,
+      );
+      stiltBase.position.set(-2.2, 1.02, -0.4);
+      stiltBase.castShadow = enableShadows;
+
+      const hallBody = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(8.6, 2.45, 4.5)),
+        nusaCrimsonMat,
+      );
+      hallBody.position.set(-2.2, 2.75, -0.4);
+      hallBody.castShadow = enableShadows;
+
+      // Golden horizontal Minangkabau carvings band + front porch stairs
+      const goldTrim = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(8.75, 0.28, 4.65)),
+        nusaGoldMat,
+      );
+      goldTrim.position.set(-2.2, 3.85, -0.4);
+
+      const frontStair = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.2, 1.15, 1.6)),
+        nusaTeakMat,
+      );
+      frontStair.position.set(-2.2, 1.05, 2.5);
+
+      // 3 Sweeping Buffalo-Horn Gonjong Roofs seated flush onto golden cornice
+      const mainGonjongGeo = makeCurvedGonjongGeo(10.8, 3.2, 4.8);
+      const mainGonjong = new THREE.Mesh(mainGonjongGeo, nusaDarkIjukMat);
+      mainGonjong.position.set(-2.2, 3.92, -0.4);
+      mainGonjong.castShadow = enableShadows;
+
+      const innerGonjongGeo = makeCurvedGonjongGeo(6.4, 2.7, 3.2);
+      const innerGonjong = new THREE.Mesh(innerGonjongGeo, nusaTerracottaMat);
+      innerGonjong.position.set(-2.2, 4.55, -0.4);
+      innerGonjong.castShadow = enableShadows;
+
+      const frontPorchGonjong = new THREE.Mesh(
+        makeCurvedGonjongGeo(3.6, 1.65, 2.2),
+        nusaDarkIjukMat,
+      );
+      frontPorchGonjong.rotation.y = Math.PI * 0.5;
+      frontPorchGonjong.position.set(-2.2, 3.65, 1.9);
+
+      // Right Side: Iconic Jam Gadang Clock Tower (at x = +4.5)
+      const clockPlinth = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(3.2, 1.4, 3.2)),
+        nusaAndesiteMat,
+      );
+      clockPlinth.position.set(4.5, 1.2, 0.2);
+
+      const clockShaft = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.35, 6.8, 2.35)),
+        nusaMarbleMat,
+      );
+      clockShaft.position.set(4.5, 5.2, 0.2);
+      clockShaft.castShadow = enableShadows;
+
+      const clockBezelGeo = trackGeo(new THREE.CylinderGeometry(0.76, 0.76, 0.1, 18));
+      const clockDialGeo = trackGeo(new THREE.CylinderGeometry(0.64, 0.64, 0.14, 18));
+      const clockHandGeo = trackGeo(new THREE.BoxGeometry(0.08, 0.42, 0.06));
+      for (const [dx, dz, rotX, rotZ, isXFace] of [
+        [0, 1.2, Math.PI * 0.5, 0, false],
+        [0, -1.2, Math.PI * 0.5, 0, false],
+        [1.2, 0, 0, Math.PI * 0.5, true],
+        [-1.2, 0, 0, Math.PI * 0.5, true],
+      ] as Array<[number, number, number, number, boolean]>) {
+        const bezel = new THREE.Mesh(clockBezelGeo, nusaDarkIjukMat);
+        bezel.position.set(4.5 + dx, 7.2, 0.2 + dz);
+        bezel.rotation.set(rotX, 0, rotZ);
+        const dial = new THREE.Mesh(clockDialGeo, nusaClockGlowMat);
+        dial.position.set(4.5 + dx, 7.2, 0.2 + dz);
+        dial.rotation.set(rotX, 0, rotZ);
+        const hourHand = new THREE.Mesh(clockHandGeo, nusaDarkIjukMat);
+        hourHand.position.set(
+          4.5 + dx + (isXFace ? Math.sign(dx) * 0.08 : 0),
+          7.36,
+          0.2 + dz + (isXFace ? 0 : Math.sign(dz) * 0.08),
+        );
+        const minHand = new THREE.Mesh(clockHandGeo, nusaTerracottaMat);
+        minHand.rotation.z = isXFace ? 0 : Math.PI * 0.35;
+        minHand.rotation.x = isXFace ? Math.PI * 0.35 : 0;
+        minHand.position.set(
+          4.5 + dx + (isXFace ? Math.sign(dx) * 0.09 : 0.12),
+          7.22,
+          0.2 + dz + (isXFace ? 0.12 : Math.sign(dz) * 0.09),
+        );
+        mg.add(bezel, dial, hourHand, minHand);
+      }
+
+      const jamCornice = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.65, 0.3, 2.65)),
+        nusaGoldMat,
+      );
+      jamCornice.position.set(4.5, 8.65, 0.2);
+
+      const jamGonjong = new THREE.Mesh(
+        makeCurvedGonjongGeo(3.6, 1.85, 2.8),
+        nusaDarkIjukMat,
+      );
+      jamGonjong.position.set(4.5, 8.75, 0.2);
+      jamGonjong.castShadow = enableShadows;
+
+      mg.add(
+        plinth,
+        stiltBase,
+        hallBody,
+        goldTrim,
+        frontStair,
+        mainGonjong,
+        innerGonjong,
+        frontPorchGonjong,
+        clockPlinth,
+        clockShaft,
+        jamCornice,
+        jamGonjong,
+      );
+    } else if (m.kind === 'pendopo_joglo') {
+      // 5. Pendopo Joglo Nusantara: stepped stone terrace, 4 carved teak Soko Guru columns, steep Brunjungan Joglo pyramid roof
+      const stoneBase = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(5.6, 0.42, 5.2)),
+        nusaAndesiteMat,
+      );
+      stoneBase.position.y = 0.21;
+      stoneBase.receiveShadow = enableShadows;
+
+      const floorTile = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(5.1, 0.12, 4.7)),
+        nusaTerracottaMat,
+      );
+      floorTile.position.y = 0.46;
+
+      // 4 Soko Guru inner pillars + 4 corner verandah columns
+      const pillarGeo = trackGeo(new THREE.BoxGeometry(0.22, 2.55, 0.22));
+      for (const px of [-1.15, 1.15]) {
+        for (const pz of [-1.0, 1.0]) {
+          const p = new THREE.Mesh(pillarGeo, nusaTeakMat);
+          p.position.set(px, 1.75, pz);
+          p.castShadow = enableShadows;
+          mg.add(p);
+        }
+      }
+      const outerColGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.13, 2.3, 8));
+      for (const px of [-2.25, 2.25]) {
+        for (const pz of [-2.05, 2.05]) {
+          const c = new THREE.Mesh(outerColGeo, nusaTeakMat);
+          c.position.set(px, 1.62, pz);
+          c.castShadow = enableShadows;
+          mg.add(c);
+        }
+      }
+
+      // Warm central Joglo lantern glow
+      const lantern = new THREE.Mesh(
+        trackGeo(new THREE.SphereGeometry(0.26, 8, 8)),
+        nusaWarmGlowMat,
+      );
+      lantern.position.y = 2.6;
+
+      // Wide flared lower eaves + steep pyramidal upper Brunjungan Joglo crown
+      const lowerRoof = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(1.9, 3.65, 1.25, 4)),
+        nusaTerracottaMat,
+      );
+      lowerRoof.rotation.y = Math.PI * 0.25;
+      lowerRoof.position.y = 3.2;
+      lowerRoof.castShadow = enableShadows;
+
+      const upperRoof = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.18, 1.65, 2.2, 4)),
+        nusaTeakMat,
+      );
+      upperRoof.rotation.y = Math.PI * 0.25;
+      upperRoof.position.y = 4.75;
+      upperRoof.castShadow = enableShadows;
+
+      const crown = new THREE.Mesh(
+        trackGeo(new THREE.OctahedronGeometry(0.28, 0)),
+        nusaGoldMat,
+      );
+      crown.position.y = 6.0;
+
+      mg.add(stoneBase, floorTile, lantern, lowerRoof, upperRoof, crown);
+    } else if (m.kind === 'kapal_pinisi') {
+      // 6. Kapal Pinisi Nusantara: Wooden Bugis schooner moored in harbor with twin masts, 5 billowing sails & Merah Putih pennant
+      const hullShape = new THREE.Shape();
+      hullShape.moveTo(-6.2, 1.35);
+      hullShape.lineTo(-4.8, -0.45);
+      hullShape.lineTo(4.6, -0.45);
+      hullShape.lineTo(6.4, 1.45);
+      hullShape.lineTo(4.2, 1.15);
+      hullShape.lineTo(-4.5, 1.15);
+      hullShape.closePath();
+      const hullGeo = trackGeo(
+        new THREE.ExtrudeGeometry(hullShape, {
+          depth: 2.8,
+          bevelEnabled: true,
+          bevelThickness: 0.28,
+          bevelSize: 0.2,
+          bevelSegments: 2,
+        }),
+      );
+      hullGeo.translate(0, 0, -1.4);
+      hullGeo.rotateY(Math.PI * 0.5);
+      const hullMesh = new THREE.Mesh(hullGeo, nusaTeakMat);
+      hullMesh.castShadow = enableShadows;
+
+      const deckPlank = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.6, 0.18, 9.2)),
+        nusaSandstoneMat,
+      );
+      deckPlank.position.set(0, 1.18, 0);
+
+      const poopCabin = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.1, 0.95, 2.5)),
+        nusaCrimsonMat,
+      );
+      poopCabin.position.set(0, 1.65, 2.8);
+
+      // Forward bowsprit + twin masts
+      const bowsprit = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.06, 0.11, 3.2, 8)),
+        nusaTeakMat,
+      );
+      bowsprit.rotation.x = -Math.PI * 0.36;
+      bowsprit.position.set(0, 1.9, -6.2);
+
+      const mainMast = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.09, 0.15, 8.6, 8)),
+        nusaTeakMat,
+      );
+      mainMast.position.set(0, 5.2, -1.5);
+      const aftMast = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.08, 0.13, 7.2, 8)),
+        nusaTeakMat,
+      );
+      aftMast.position.set(0, 4.5, 2.1);
+
+      // Main & Aft Gaff Sails + Fore Jib Sails
+      const mainSail = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.08, 4.6, 3.1)),
+        nusaSailMat,
+      );
+      mainSail.position.set(0.15, 5.2, 0.2);
+      mainSail.rotation.y = 0.08;
+
+      const aftSail = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.08, 3.8, 2.5)),
+        nusaSailMat,
+      );
+      aftSail.position.set(-0.14, 4.7, 3.5);
+      aftSail.rotation.y = -0.07;
+
+      const jibShape = new THREE.Shape();
+      jibShape.moveTo(0, 0);
+      jibShape.lineTo(3.5, 0.5);
+      jibShape.lineTo(0.2, 4.4);
+      jibShape.closePath();
+      const jibGeo = trackGeo(new THREE.ShapeGeometry(jibShape));
+      jibGeo.rotateY(Math.PI * 0.5);
+      const foreJib = new THREE.Mesh(jibGeo, nusaSailMat);
+      foreJib.position.set(0, 2.2, -1.7);
+
+      const merahFlag = new THREE.Mesh(
+        trackGeo(new THREE.PlaneGeometry(1.1, 0.38)),
+        nusaRedFlagMat,
+      );
+      merahFlag.position.set(0, 9.3, -1.0);
+      merahFlag.rotation.y = Math.PI * 0.5;
+
+      mg.add(
+        hullMesh,
+        deckPlank,
+        poopCabin,
+        bowsprit,
+        mainMast,
+        aftMast,
+        mainSail,
+        aftSail,
+        foreJib,
+        merahFlag,
+      );
+      sailboats.push({ group: mg, baseY: monY, phase: 1.7 });
+    } else if (m.kind === 'rumah_tongkonan') {
+      // 7. Rumah Tongkonan Nusantara: Elevated Toraja wooden stilts, painted geometric facade, tall front tulak somba pole & sweeping boat-prow roof
+      const stonePad = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(5.6, 0.42, 7.2)),
+        nusaAndesiteMat,
+      );
+      stonePad.position.y = 0.21;
+      stonePad.receiveShadow = enableShadows;
+
+      const stiltGeo = trackGeo(new THREE.CylinderGeometry(0.13, 0.16, 1.5, 8));
+      for (const sx of [-1.2, 0, 1.2]) {
+        for (const sz of [-1.7, 0, 1.7]) {
+          const st = new THREE.Mesh(stiltGeo, nusaTeakMat);
+          st.position.set(sx, 1.1, sz);
+          mg.add(st);
+        }
+      }
+
+      // Tall Front Tulak Somba supporting peak
+      const tulakSomba = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.12, 0.16, 5.2, 8)),
+        nusaTeakMat,
+      );
+      tulakSomba.position.set(0, 3.0, 2.95);
+
+      const cabin = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.8, 1.9, 4.4)),
+        nusaCrimsonMat,
+      );
+      cabin.position.y = 2.75;
+      cabin.castShadow = enableShadows;
+
+      const trimBand = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.92, 0.32, 4.52)),
+        nusaGoldMat,
+      );
+      trimBand.position.y = 3.55;
+
+      const boatRoof = new THREE.Mesh(
+        makeCurvedGonjongGeo(7.6, 2.95, 3.3),
+        nusaDarkIjukMat,
+      );
+      boatRoof.rotation.y = Math.PI * 0.5;
+      boatRoof.position.y = 3.65;
+      boatRoof.castShadow = enableShadows;
+
+      mg.add(stonePad, tulakSomba, cabin, trimBand, boatRoof);
+    } else if (m.kind === 'tugu_siger') {
+      // 8. Tugu Siger Agung Nusantara: Two-tier coastal stone podium, twin white/gold support piers & gleaming 9-point golden Lampung Siger crown
+      const baseOuter = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(5.5, 0.48, 4.3)),
+        nusaAndesiteMat,
+      );
+      baseOuter.position.y = 0.24;
+      baseOuter.receiveShadow = enableShadows;
+
+      const baseInner = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(4.2, 1.05, 3.1)),
+        nusaCrimsonMat,
+      );
+      baseInner.position.y = 0.98;
+      baseInner.castShadow = enableShadows;
+
+      for (const px of [-1.2, 1.2]) {
+        const pier = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.75, 2.15, 1.15)),
+          nusaMarbleMat,
+        );
+        pier.position.set(px, 2.55, 0);
+        pier.castShadow = enableShadows;
+        mg.add(pier);
+      }
+
+      // Sculpted 9-pointed Golden Siger Crown
+      const sigerShape = new THREE.Shape();
+      sigerShape.moveTo(-2.6, 0.9);
+      sigerShape.lineTo(-1.9, 2.5);
+      sigerShape.lineTo(-1.35, 1.45);
+      sigerShape.lineTo(-0.85, 2.7);
+      sigerShape.lineTo(-0.42, 1.65);
+      sigerShape.lineTo(0, 3.2);
+      sigerShape.lineTo(0.42, 1.65);
+      sigerShape.lineTo(0.85, 2.7);
+      sigerShape.lineTo(1.35, 1.45);
+      sigerShape.lineTo(1.9, 2.5);
+      sigerShape.lineTo(2.6, 0.9);
+      sigerShape.quadraticCurveTo(0, 0.15, -2.6, 0.9);
+      sigerShape.closePath();
+      const sigerGeo = trackGeo(
+        new THREE.ExtrudeGeometry(sigerShape, {
+          depth: 0.68,
+          bevelEnabled: true,
+          bevelThickness: 0.08,
+          bevelSize: 0.08,
+          bevelSegments: 2,
+        }),
+      );
+      sigerGeo.translate(0, 0, -0.34);
+      const sigerCrown = new THREE.Mesh(sigerGeo, nusaGoldMat);
+      sigerCrown.position.y = 3.15;
+      sigerCrown.castShadow = enableShadows;
+
+      const jewel = new THREE.Mesh(
+        trackGeo(new THREE.OctahedronGeometry(0.42, 0)),
+        nusaCrimsonMat,
+      );
+      jewel.position.set(0, 4.45, 0.42);
+
+      mg.add(baseOuter, baseInner, sigerCrown, jewel);
+    }
+
+    group.add(mg);
   }
 
   return {

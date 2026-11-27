@@ -27,7 +27,7 @@ export const CityMinimap: FC<CityMinimapProps> = ({
   selfGroupId = null,
   showGroupMarkers = true,
 }) => {
-  // Player-centered 220m x 220m open-world radar across all 3 cities, bridges & airports
+  // Player-centered 220m x 220m open-world radar across all 8 cities, bridges & airports
   const mapSpan = 220;
   const halfSpan = mapSpan * 0.5;
   const minX = playerX - halfSpan;
@@ -293,7 +293,11 @@ export const CityMinimap: FC<CityMinimapProps> = ({
               bld.id === 'freedom_tower' ||
               bld.id === 'c2_emerald_tower' ||
               bld.id === 'c3_aero_observatory' ||
-              bld.id === 'c4_golden_spire';
+              bld.id === 'c4_golden_spire' ||
+              bld.id === 'c5_jayakarta_tower' ||
+              bld.id === 'c6_mataram_keraton' ||
+              bld.id === 'c7_dewata_resort_grand' ||
+              bld.id === 'c8_minang_plaza';
             const isTerminal = bld.id.startsWith('airport_');
             return (
               <rect

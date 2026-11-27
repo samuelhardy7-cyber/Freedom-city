@@ -284,6 +284,94 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 39.55, z: 301.55 },
     ],
   },
+  // 12. West Nusantara Bridge Intercity Loop (Liberty Metro <-> Kota Jayakarta)
+  {
+    id: 'lane_bridge_wn',
+    points: [
+      { x: -81.55, z: 2.45 },
+      { x: -281.55, z: 2.45 },
+      { x: -281.55, z: 44.45 },
+      { x: -244.45, z: 44.45 },
+      { x: -244.45, z: -2.45 },
+      { x: -81.55, z: -2.45 },
+    ],
+  },
+  // 13. City 5 (Kota Jayakarta) Alun-Alun Boulevard Loop
+  {
+    id: 'lane_c5_loop',
+    points: [
+      { x: -365.55, z: 39.55 },
+      { x: -365.55, z: -39.55 },
+      { x: -244.45, z: -39.55 },
+      { x: -244.45, z: 39.55 },
+    ],
+  },
+  // 14. Northeast Highland-Mataram Bridge Intercity Loop
+  {
+    id: 'lane_bridge_neh',
+    points: [
+      { x: 81.55, z: -259.55 },
+      { x: 281.55, z: -259.55 },
+      { x: 281.55, z: -222.45 },
+      { x: 244.45, z: -222.45 },
+      { x: 244.45, z: -264.45 },
+      { x: 81.55, z: -264.45 },
+    ],
+  },
+  // 15. City 6 (Kota Mataram) Candi Heritage Loop
+  {
+    id: 'lane_c6_loop',
+    points: [
+      { x: 244.45, z: -222.45 },
+      { x: 244.45, z: -301.55 },
+      { x: 328.45, z: -301.55 },
+      { x: 328.45, z: -222.45 },
+    ],
+  },
+  // 16. Southeast Emerald-Dewata Bridge Intercity Loop
+  {
+    id: 'lane_bridge_see',
+    points: [
+      { x: 286.45, z: 44.45 },
+      { x: 286.45, z: 259.55 },
+      { x: 323.55, z: 259.55 },
+      { x: 323.55, z: 222.45 },
+      { x: 281.55, z: 222.45 },
+      { x: 281.55, z: 44.45 },
+    ],
+  },
+  // 17. City 7 (Kota Dewata) Pura Boulevard Loop
+  {
+    id: 'lane_c7_loop',
+    points: [
+      { x: 244.45, z: 301.55 },
+      { x: 244.45, z: 222.45 },
+      { x: 328.45, z: 222.45 },
+      { x: 328.45, z: 301.55 },
+    ],
+  },
+  // 18. South Minang Bridge Intercity Loop (Golden Horizon <-> Kota Minang)
+  {
+    id: 'lane_bridge_sm',
+    points: [
+      { x: -2.45, z: 306.45 },
+      { x: -2.45, z: 519.55 },
+      { x: 39.55, z: 519.55 },
+      { x: 39.55, z: 482.45 },
+      { x: 2.45, z: 482.45 },
+      { x: 2.45, z: 306.45 },
+    ],
+  },
+  // 19. City 8 (Kota Minang) Gadang Heritage Loop
+  {
+    id: 'lane_c8_loop',
+    points: [
+      { x: -39.55, z: 561.55 },
+      { x: -39.55, z: 482.45 },
+      { x: 39.55, z: 482.45 },
+      { x: 39.55, z: 561.55 },
+    ],
+  },
 ];
 
 export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): VehicleState[] {
@@ -361,6 +449,26 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
   addPlayerVehicle('veh_c4_suv', 'suv', 42.0, 260.0, Math.PI * 0.5, 0x0ea5e9);
   addPlayerVehicle('veh_c4_airport_sedan', 'sedan', -138.0, 263.0, -Math.PI * 0.5, 0xf8fafc);
 
+  // City 5 (Kota Jayakarta) driveable vehicles
+  addPlayerVehicle('veh_c5_sports', 'sports', -284.0, -18.0, 0, 0xef4444);
+  addPlayerVehicle('veh_c5_suv', 'suv', -326.0, 22.0, Math.PI, 0x1e293b);
+  addPlayerVehicle('veh_c5_airport_sedan', 'sedan', -378.0, 2.2, -Math.PI * 0.5, 0xf8fafc);
+
+  // City 6 (Kota Mataram) driveable vehicles
+  addPlayerVehicle('veh_c6_sedan', 'sedan', 284.0, -280.0, 0, 0xa855f7);
+  addPlayerVehicle('veh_c6_pickup', 'pickup', 326.0, -242.0, Math.PI * 0.5, 0xd97706);
+  addPlayerVehicle('veh_c6_airport_motor', 'motor', 378.0, -264.0, Math.PI * 0.5, 0xe2e8f0);
+
+  // City 7 (Kota Dewata) driveable vehicles
+  addPlayerVehicle('veh_c7_sports', 'sports', 284.0, 280.0, Math.PI, 0xec4899);
+  addPlayerVehicle('veh_c7_motor', 'motor', 326.0, 244.0, 0, 0x14b8a6);
+  addPlayerVehicle('veh_c7_airport_suv', 'suv', 378.0, 260.0, Math.PI * 0.5, 0xf8fafc);
+
+  // City 8 (Kota Minang) driveable vehicles
+  addPlayerVehicle('veh_c8_suv', 'suv', 0.0, 540.0, Math.PI * 0.5, 0xf97316);
+  addPlayerVehicle('veh_c8_sports', 'sports', -42.0, 504.0, 0, 0xdc2626);
+  addPlayerVehicle('veh_c8_airport_sedan', 'sedan', -98.0, 524.0, -Math.PI * 0.5, 0xf1f5f9);
+
   // Marine Watercraft & Submarines across Liberty Coast & Emerald Bay Harbor
   addPlayerVehicle('veh_pier_jetski', 'jetski', 120.0, 48.0, -Math.PI * 0.5, 0x06b6d4);
   addPlayerVehicle('veh_beach_speedboat', 'speedboat', 127.0, 20.0, -Math.PI * 0.4, 0xef4444);
@@ -369,7 +477,7 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
   addPlayerVehicle('veh_c2_speedboat', 'speedboat', 218.0, -24.0, Math.PI * 0.6, 0x3b82f6);
   addPlayerVehicle('veh_c2_submarine', 'submarine', 194.0, 48.0, Math.PI * 0.4, 0xf59e0b);
 
-  // Autonomous NPC Traffic Vehicles across City 1, Cross-Bridges, City 2, City 3 & City 4
+  // Autonomous NPC Traffic Vehicles across all 8 cities & intercity bridges
   const trafficSpawns: Array<{
     id: string;
     kind: VehicleKind;
@@ -390,6 +498,14 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
     { id: 'trf_c3', kind: 'sports', loopIndex: 8, wpIndex: 2, progress: 0.5, color: 0x3b82f6, speed: 11.2 },
     { id: 'trf_bridge_s', kind: 'sports', loopIndex: 9, wpIndex: 0, progress: 0.45, color: 0xf97316, speed: 11.8 },
     { id: 'trf_c4', kind: 'suv', loopIndex: 10, wpIndex: 1, progress: 0.4, color: 0xeab308, speed: 10.6 },
+    { id: 'trf_bridge_wn', kind: 'sedan', loopIndex: 11, wpIndex: 0, progress: 0.35, color: 0xef4444, speed: 11.4 },
+    { id: 'trf_c5', kind: 'suv', loopIndex: 12, wpIndex: 1, progress: 0.4, color: 0x334155, speed: 10.4 },
+    { id: 'trf_bridge_neh', kind: 'pickup', loopIndex: 13, wpIndex: 0, progress: 0.4, color: 0xa855f7, speed: 11.0 },
+    { id: 'trf_c6', kind: 'sedan', loopIndex: 14, wpIndex: 2, progress: 0.5, color: 0x7c3aed, speed: 10.2 },
+    { id: 'trf_bridge_see', kind: 'sports', loopIndex: 15, wpIndex: 0, progress: 0.45, color: 0x14b8a6, speed: 11.6 },
+    { id: 'trf_c7', kind: 'motor', loopIndex: 16, wpIndex: 1, progress: 0.35, color: 0xec4899, speed: 11.0 },
+    { id: 'trf_bridge_sm', kind: 'suv', loopIndex: 17, wpIndex: 0, progress: 0.4, color: 0xf97316, speed: 11.5 },
+    { id: 'trf_c8', kind: 'sedan', loopIndex: 18, wpIndex: 2, progress: 0.45, color: 0xd97706, speed: 10.5 },
   ];
 
   for (const ts of trafficSpawns) {
@@ -435,6 +551,8 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
     { id: 'pol_2', loopIndex: 2, wpIndex: 1, progress: 0.45 },
     { id: 'pol_3', loopIndex: 5, wpIndex: 2, progress: 0.35 },
     { id: 'pol_4', loopIndex: 10, wpIndex: 2, progress: 0.45 },
+    { id: 'pol_5', loopIndex: 12, wpIndex: 1, progress: 0.4 },
+    { id: 'pol_6', loopIndex: 18, wpIndex: 1, progress: 0.5 },
   ];
 
   for (const ps of policeSpawns) {

@@ -833,11 +833,32 @@ export class UrbanWorldEngine {
         typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
       const enterId = params?.get('enter');
       const spawnPreset = params?.get('spawn');
+      const cityParam = params?.get('city');
       const enterTarget = enterId
         ? CITY_LAYOUT.entrances.find((e) => e.buildingId === enterId)
         : undefined;
+      const citySpawns: Record<string, { x: number; z: number; yaw: number; pitch?: number }> = {
+        liberty_metro: { x: 17.5, z: 29.8, yaw: -Math.PI * 0.5, pitch: 0.08 },
+        emerald_bay: { x: 237.0, z: 34.0, yaw: Math.PI * 0.5, pitch: 0.08 },
+        aero_highland: { x: -13.0, z: -260.0, yaw: 0, pitch: 0.06 },
+        golden_horizon: { x: -56.2, z: 260.0, yaw: Math.PI, pitch: 0.06 },
+        jayakarta: { x: -305.0, z: 3.5, yaw: 0, pitch: -0.08 },
+        mataram_heritage: { x: 305.0, z: -258.5, yaw: 0, pitch: -0.02 },
+        dewata_bali: { x: 305.0, z: 303.5, yaw: 0, pitch: 0.0 },
+        minang_raya: { x: -21.0, z: 562.0, yaw: 0, pitch: 0.0 },
+      };
+      const targetCitySpawn = cityParam ? citySpawns[cityParam] : undefined;
       if (enterTarget) {
         this.swapToInterior(enterTarget);
+      } else if (targetCitySpawn) {
+        this.playerState.x = targetCitySpawn.x;
+        this.playerState.z = targetCitySpawn.z;
+        this.playerState.y = getGroundHeightAt(targetCitySpawn.x, targetCitySpawn.z, CITY_LAYOUT);
+        this.playerState.yaw = targetCitySpawn.yaw;
+        this.playerState.cameraYaw = targetCitySpawn.yaw;
+        this.playerState.cameraPitch = targetCitySpawn.pitch ?? 0.18;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'coast') {
         this.playerState.x = 112.0;
         this.playerState.z = 42.0;

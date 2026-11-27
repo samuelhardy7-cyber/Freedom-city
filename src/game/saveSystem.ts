@@ -49,7 +49,22 @@ const VALID_ACCESSORIES: AccessoryId[] = ['none', 'backpack', 'cap', 'shades', '
 const VALID_TIMES: TimeOfDayPhase[] = ['pagi', 'siang', 'sore', 'malam'];
 const VALID_WEATHERS: WeatherPhase[] = ['sunny', 'rainy', 'foggy'];
 const VALID_QUALITY: GraphicsQuality[] = ['low', 'medium', 'high'];
-const VALID_DISTRICTS: DistrictId[] = ['downtown', 'residential', 'industrial', 'coastal', 'avenue'];
+const VALID_DISTRICTS: DistrictId[] = [
+  'downtown',
+  'residential',
+  'industrial',
+  'coastal',
+  'avenue',
+  'bay_marina',
+  'highland_tech',
+  'suncrest_bay',
+  'jayakarta_nusantara',
+  'mataram_heritage',
+  'dewata_bali',
+  'minang_raya',
+  'airport',
+  'bridge',
+];
 
 function clampInt(val: unknown, min: number, max: number, fallback: number): number {
   if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;

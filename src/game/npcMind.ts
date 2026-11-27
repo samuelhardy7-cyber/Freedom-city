@@ -81,6 +81,46 @@ const OUTDOOR_PERSONAS: NpcPersonaSpec[] = [
     defaultGoal: 'explore_shop',
     openingThought: 'Habis ini mau cek kios pengetahuan terdekat untuk latihan soal.',
   },
+  {
+    name: 'Bagus Wiratama',
+    role: 'Pemandu Budaya Nusantara',
+    personality: 'Warm, knowledgeable about Candi, Pura, Rumah Gadang, and Indonesian maritime history.',
+    defaultMood: 'friendly',
+    defaultGoal: 'greet_passerby',
+    openingThought: 'Setiap kota di kepulauan ini punya landmark warisan Nusantara yang unik.',
+  },
+  {
+    name: 'Kartika Sari',
+    role: 'Kurator Batik & Kriya',
+    personality: 'Creative, detail-oriented, admires woodcarving, Joglo timber joinery, and temple stonework.',
+    defaultMood: 'happy',
+    defaultGoal: 'patrol_observe',
+    openingThought: 'Motif ukiran tradisional di sekitar alun-alun kota ini terlihat sangat halus.',
+  },
+  {
+    name: 'Yusuf Hakim',
+    role: 'Nakhoda Pinisi',
+    personality: 'Adventurous, steady, familiar with inter-island straits, bridges, and coastal breezes.',
+    defaultMood: 'relaxed',
+    defaultGoal: 'ponder_weather',
+    openingThought: 'Jembatan antar-pulau kini menyatukan delapan kota dari barat ke selatan.',
+  },
+  {
+    name: 'Putu Maheswari',
+    role: 'Penari & Seniman Pura',
+    personality: 'Graceful, cheerful, loves Balinese architecture, reflection pools, and evening lanterns.',
+    defaultMood: 'happy',
+    defaultGoal: 'patrol_observe',
+    openingThought: 'Pantulan gerbang Candi Bentar di kolam sore nanti pasti menawan.',
+  },
+  {
+    name: 'Sutan Malindo',
+    role: 'Pengrajin Atap Gonjong',
+    personality: 'Proud of Minangkabau heritage, enjoys culinary stories and Jam Gadang plaza life.',
+    defaultMood: 'friendly',
+    defaultGoal: 'greet_passerby',
+    openingThought: 'Lengkungan atap gonjong selalu menjadi penanda hangat bagi para perantau.',
+  },
 ];
 
 const ROLE_BY_SUBTYPE: Partial<Record<BuildingSubtype, { role: string; goal: NpcGoal; mood: NpcMood }>> = {
@@ -227,11 +267,28 @@ function pickContextualAutonomousDecision(
     };
   }
 
+  const citySpecificThought = (() => {
+    const c = ctx.cityName.toLowerCase();
+    if (c.includes('jayakarta')) return 'Puncak lidah api Monas Nusantara tampak megah di pusat Kota Jayakarta.';
+    if (c.includes('mataram')) return 'Siluet Candi Agung Nusantara di Mataram terasa sangat khidmat dan bersejarah.';
+    if (c.includes('dewata')) return 'Gerbang Pura Candi Bentar dan Meru Garuda menyambut ramah pengunjung Kota Dewata.';
+    if (c.includes('minang')) return 'Istana Rumah Gadang dan Jam Gadang membuat alun-alun Minang Raya terasa hangat.';
+    if (c.includes('emerald')) return 'Kapal Pinisi Nusantara yang berlabuh di teluk menambah pesona Emerald Bay.';
+    if (c.includes('highland')) return 'Atap melengkung Rumah Tongkonan Nusantara berdiri anggun di kawasan Highland.';
+    if (c.includes('golden')) return 'Mahkota emas Tugu Siger Nusantara berkilau indah di tepi Golden Horizon.';
+    return `Pendopo Joglo Nusantara di ${ctx.cityName} memberi sentuhan tradisi di tengah gedung modern.`;
+  })();
+
   const daytimePool: Array<{ thought: string; goal: NpcGoal; mood: NpcMood }> = [
     {
       thought: `Mengamati ritme kota di ${locationLabel}; semuanya bergerak harmonis.`,
       goal: 'patrol_observe',
       mood: 'curious',
+    },
+    {
+      thought: citySpecificThought,
+      goal: 'patrol_observe',
+      mood: 'happy',
     },
     {
       thought: `Lalu lintas kendaraan di sekitar ${ctx.districtName} tampak tertata rapi.`,

@@ -66,27 +66,46 @@ test('camera anti-occlusion raycast pulls camera in front of intervening buildin
   assert.ok(hit.x >= freedomTower.x + freedomTower.width * 0.5, 'camera must stay outside building');
 });
 
-test('connected open-world includes 4 cities, 4 international airports, and drivable suspension bridges', () => {
+test('connected open-world includes 8 cities, 8 international airports, and drivable suspension bridges', () => {
   assert.deepEqual(
     CITY_LAYOUT.cities.map((c) => c.id),
-    ['liberty_metro', 'emerald_bay', 'aero_highland', 'golden_horizon'],
+    [
+      'liberty_metro',
+      'emerald_bay',
+      'aero_highland',
+      'golden_horizon',
+      'jayakarta',
+      'mataram_heritage',
+      'dewata_bali',
+      'minang_raya',
+    ],
   );
   assert.deepEqual(
     CITY_LAYOUT.airports.map((a) => a.code),
-    ['LBY', 'EMB', 'HLD', 'GZH'],
+    ['LBY', 'EMB', 'HLD', 'GZH', 'JKT', 'MTR', 'DWT', 'MNG'],
   );
-  assert.equal(CITY_LAYOUT.bridges.length, 3);
+  assert.equal(CITY_LAYOUT.bridges.length, 9);
 
   assert.equal(getCityAt(0, 0).id, 'liberty_metro');
   assert.equal(getCityAt(300, 0).id, 'emerald_bay');
   assert.equal(getCityAt(0, -280).id, 'aero_highland');
   assert.equal(getCityAt(0, 280).id, 'golden_horizon');
+  assert.equal(getCityAt(-305, 0).id, 'jayakarta');
+  assert.equal(getCityAt(305, -283).id, 'mataram_heritage');
+  assert.equal(getCityAt(305, 283).id, 'dewata_bali');
+  assert.equal(getCityAt(0, 544).id, 'minang_raya');
   assert.equal(getDistrictAt(-63, 283).id, 'suncrest_bay');
+  assert.equal(getDistrictAt(-305, -21).id, 'jayakarta_nusantara');
+  assert.equal(getDistrictAt(305, -283).id, 'mataram_heritage');
+  assert.equal(getDistrictAt(305, 283).id, 'dewata_bali');
+  assert.equal(getDistrictAt(-21, 543).id, 'minang_raya');
 
   const eastBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_east_harbor');
   const northBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_north_skyway');
   const southBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_south_sunset');
-  assert.ok(eastBridge && northBridge && southBridge);
+  const westBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_west_nusantara');
+  const southMinangBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_south_minang');
+  assert.ok(eastBridge && northBridge && southBridge && westBridge && southMinangBridge);
 
   // Bridge deck rises smoothly from y=0 to deckHeight at mid-span and returns cleanly to y=0
   assert.equal(getSingleBridgeHeight(eastBridge.start, eastBridge), 0);
@@ -97,26 +116,18 @@ test('connected open-world includes 4 cities, 4 international airports, and driv
   assert.ok(Math.abs(getGroundHeightAt(165, 0) - eastBridge.deckHeight) < 1e-6);
   assert.ok(Math.abs(getGroundHeightAt(0, -155) - northBridge.deckHeight) < 1e-6);
   assert.ok(Math.abs(getGroundHeightAt(0, 155) - southBridge.deckHeight) < 1e-6);
+  assert.ok(Math.abs(getGroundHeightAt(-165, 0) - westBridge.deckHeight) < 1e-6);
+  assert.ok(Math.abs(getGroundHeightAt(0, 414) - southMinangBridge.deckHeight) < 1e-6);
 
-  // Verify driving/walking corridor across East Bridge (x=96..234, z=0) is clear of colliders
-  for (let x = 96; x <= 234; x += 6) {
-    const gy = getGroundHeightAt(x, 0);
-    const col = resolveCircleAABBCollision(x, 0, 1.0, gy, 1.78);
-    assert.equal(col.collided, false, `East bridge roadway at x=${x}, z=0 must be clear`);
-  }
-
-  // Verify driving/walking corridor across North Bridge (z=-214..-96, x=0) is clear of colliders
-  for (let z = -214; z <= -96; z += 6) {
-    const gy = getGroundHeightAt(0, z);
-    const col = resolveCircleAABBCollision(0, z, 1.0, gy, 1.78);
-    assert.equal(col.collided, false, `North bridge roadway at x=0, z=${z} must be clear`);
-  }
-
-  // Verify driving/walking corridor across South Bridge (z=96..214, x=0) is clear of colliders
-  for (let z = 96; z <= 214; z += 6) {
-    const gy = getGroundHeightAt(0, z);
-    const col = resolveCircleAABBCollision(0, z, 1.0, gy, 1.78);
-    assert.equal(col.collided, false, `South bridge roadway at x=0, z=${z} must be clear`);
+  // Verify driving/walking corridor across every bridge is clear of colliders
+  for (const br of CITY_LAYOUT.bridges) {
+    for (let pos = br.start + 1; pos <= br.end - 1; pos += 6) {
+      const bx = br.axis === 'x' ? pos : br.crossCenter;
+      const bz = br.axis === 'x' ? br.crossCenter : pos;
+      const gy = getGroundHeightAt(bx, bz);
+      const col = resolveCircleAABBCollision(bx, bz, 1.0, gy, 1.78);
+      assert.equal(col.collided, false, `Bridge ${br.id} roadway at (${bx}, ${bz}) must be clear`);
+    }
   }
 
   // Verify GZH airport west connector roadway (x=-114..-84, z=262) is clear of colliders
@@ -124,5 +135,23 @@ test('connected open-world includes 4 cities, 4 international airports, and driv
     const gy = getGroundHeightAt(x, 262);
     const col = resolveCircleAABBCollision(x, 262, 1.0, gy, 1.78);
     assert.equal(col.collided, false, `GZH airport roadway at x=${x}, z=262 must be clear`);
+  }
+});
+
+test('every city has a Nusantara cultural monument and clear outdoor NPC patrol waypoints', () => {
+  assert.equal(CITY_LAYOUT.monuments.length, 8);
+  for (const city of CITY_LAYOUT.cities) {
+    const mon = CITY_LAYOUT.monuments.find((m) => m.cityId === city.id);
+    assert.ok(mon, `City ${city.id} must have a Nusantara monument`);
+  }
+
+  // Verify NPC patrol loops exist across all 8 cities and waypoints do not spawn inside colliders
+  assert.ok(CITY_LAYOUT.npcLoops.length >= 16);
+  for (const loop of CITY_LAYOUT.npcLoops) {
+    for (const wp of loop.points) {
+      const gy = getGroundHeightAt(wp.x, wp.z);
+      const col = resolveCircleAABBCollision(wp.x, wp.z, 0.32, gy, 1.78);
+      assert.equal(col.collided, false, `NPC waypoint in ${loop.id} at (${wp.x}, ${wp.z}) must be clear`);
+    }
   }
 });

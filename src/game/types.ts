@@ -13,6 +13,10 @@ export type DistrictId =
   | 'bay_marina'
   | 'highland_tech'
   | 'suncrest_bay'
+  | 'jayakarta_nusantara'
+  | 'mataram_heritage'
+  | 'dewata_bali'
+  | 'minang_raya'
   | 'airport'
   | 'bridge';
 
@@ -781,7 +785,37 @@ export interface InteriorBlueprint {
   accentColor: number;
 }
 
-export type CityId = 'liberty_metro' | 'emerald_bay' | 'aero_highland' | 'golden_horizon';
+export type CityId =
+  | 'liberty_metro'
+  | 'emerald_bay'
+  | 'aero_highland'
+  | 'golden_horizon'
+  | 'jayakarta'
+  | 'mataram_heritage'
+  | 'dewata_bali'
+  | 'minang_raya';
+
+export type NusantaraLandmarkKind =
+  | 'monas_nusantara'
+  | 'candi_agung'
+  | 'pura_garuda'
+  | 'rumah_gadang'
+  | 'pendopo_joglo'
+  | 'kapal_pinisi'
+  | 'rumah_tongkonan'
+  | 'tugu_siger';
+
+export interface NusantaraMonumentSpec {
+  id: string;
+  cityId: CityId;
+  kind: NusantaraLandmarkKind;
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+  rotY?: number;
+  scale?: number;
+}
 
 export interface CityZoneSpec {
   id: CityId;
@@ -860,6 +894,7 @@ export interface CityLayout {
   benches: BenchSpec[];
   fountains: FountainSpec[];
   landmarks: LandmarkPin[];
+  monuments: NusantaraMonumentSpec[];
   npcLoops: NpcWaypointLoop[];
   ladders: ExteriorLadderSpec[];
   rooftops: RooftopSpec[];

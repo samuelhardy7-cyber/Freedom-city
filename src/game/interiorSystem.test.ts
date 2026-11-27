@@ -320,12 +320,16 @@ test('raycastInteriorCamera clamps indoor camera strictly within room bounds and
   assert.ok(cam.y <= floorInfo.ceilingY - 0.29);
 });
 
-test('all 4 airport terminals create boarding desk interiors with board_flight interactables and c4_golden_spire reaches 22F rooftop', () => {
+test('all 8 airport terminals create boarding desk interiors with board_flight interactables and c4_golden_spire reaches 22F rooftop', () => {
   const terminalIds = [
     'airport_liberty_terminal',
     'airport_emerald_terminal',
     'airport_highland_terminal',
     'airport_golden_terminal',
+    'airport_jayakarta_terminal',
+    'airport_mataram_terminal',
+    'airport_dewata_terminal',
+    'airport_minang_terminal',
   ];
   for (const bid of terminalIds) {
     const ent = CITY_LAYOUT.entrances.find((e) => e.buildingId === bid);

@@ -6,6 +6,7 @@ import { EmoteWheelModal } from './components/EmoteWheelModal';
 import { FlightDepartureModal } from './components/FlightDepartureModal';
 import { GameHud } from './components/GameHud';
 import { GarageModal } from './components/GarageModal';
+import { NpcChatModal } from './components/NpcChatModal';
 import { PauseModal } from './components/PauseModal';
 import { PhotoModeOverlay } from './components/PhotoModeOverlay';
 import { PlayerQuizModal } from './components/PlayerQuizModal';
@@ -68,6 +69,8 @@ import type {
   GraphicsQuality,
   HudSnapshot,
   InteriorElevatorFloor,
+  NpcChatMessage,
+  NpcChatOpenPayload,
   OutfitId,
   PhotoFilterId,
   PhotoModeState,
@@ -75,6 +78,7 @@ import type {
   VehicleUpgradeLevels,
 } from './game/types';
 import { DISTRICT_LABELS } from './game/worldData';
+import { requestNpcAutonomousThought, sendNpcChatMessage } from './services/npcAiClient';
 import {
   MultiplayerWsClient,
   checkJoinSession,
@@ -171,7 +175,8 @@ type ActiveModalKind =
   | 'emotes'
   | 'social'
   | 'photo'
-  | 'flight';
+  | 'flight'
+  | 'npc_chat';
 
 const INITIAL_PHOTO_STATE: PhotoModeState = {
   active: false,
@@ -271,6 +276,12 @@ export default function App() {
   const [photoState, setPhotoState] = useState<PhotoModeState>(INITIAL_PHOTO_STATE);
   const [photoCapturedUrl, setPhotoCapturedUrl] = useState<string | null>(null);
   const [flightOrigin, setFlightOrigin] = useState<FlightOriginState | null>(null);
+  const [activeNpcChat, setActiveNpcChat] = useState<NpcChatOpenPayload | null>(null);
+  const [npcHistories, setNpcHistories] = useState<Record<string, NpcChatMessage[]>>({});
+  const [npcPromptsByNpc, setNpcPromptsByNpc] = useState<Record<string, string[]>>({});
+  const [npcChatSending, setNpcChatSending] = useState(false);
+  const [npcChatThinking, setNpcChatThinking] = useState(false);
+  const [npcChatError, setNpcChatError] = useState<string | null>(null);
   const mutedPlayerIdSet = useMemo(() => new Set(mutedPlayerIds), [mutedPlayerIds]);
   const lastSyncedBuildingRef = useRef<string | null>(null);
   const lastSyncedFloorRef = useRef<number>(1);
@@ -287,6 +298,10 @@ export default function App() {
     }
     if (next !== 'flight') {
       setFlightOrigin(null);
+    }
+    if (next !== 'npc_chat') {
+      setActiveNpcChat(null);
+      setNpcChatError(null);
     }
     setActiveModal(next);
     if (next === 'photo') {
@@ -317,6 +332,8 @@ export default function App() {
             setActiveQuizChallenge(null);
             setElevatorPanelState(null);
             setFlightOrigin(null);
+            setActiveNpcChat(null);
+            setNpcChatError(null);
           }
           setSavedExists(hasSavedGame());
         },
@@ -336,6 +353,11 @@ export default function App() {
         onOpenFlightModal: (params) => {
           setFlightOrigin(params);
           setActiveModal('flight');
+        },
+        onOpenNpcChat: (payload) => {
+          setActiveNpcChat(payload);
+          setNpcChatError(null);
+          setActiveModal('npc_chat');
         },
         onElevatorAction: (action) => {
           wsClientRef.current?.sendElevatorAction(action);
@@ -986,6 +1008,118 @@ export default function App() {
     [],
   );
 
+  const handleSendNpcMessage = useCallback(
+    async (text: string) => {
+      if (!activeNpcChat || npcChatSending) return;
+      const npcSnapshot = activeNpcChat;
+      const npcId = npcSnapshot.npcId;
+      const prevHistory = npcHistories[npcId] || [];
+      const playerMsg: NpcChatMessage = {
+        role: 'player',
+        text,
+        timestamp: Date.now(),
+      };
+      const nextHistory = [...prevHistory, playerMsg];
+      setNpcHistories((prev) => ({
+        ...prev,
+        [npcId]: nextHistory,
+      }));
+      setNpcChatSending(true);
+      setNpcChatError(null);
+
+      try {
+        const res = await sendNpcChatMessage({
+          npc: npcSnapshot,
+          history: prevHistory,
+          playerMessage: text,
+        });
+        const npcMsg: NpcChatMessage = {
+          role: 'npc',
+          text: res.reply,
+          thought: res.internalThought,
+          timestamp: Date.now(),
+        };
+        setNpcHistories((prev) => ({
+          ...prev,
+          [npcId]: [...(prev[npcId] || nextHistory), npcMsg].slice(-24),
+        }));
+        if (res.followUpPrompts.length > 0) {
+          setNpcPromptsByNpc((prev) => ({
+            ...prev,
+            [npcId]: res.followUpPrompts.slice(0, 3),
+          }));
+        }
+        setActiveNpcChat((prev) =>
+          prev && prev.npcId === npcId
+            ? {
+                ...prev,
+                currentThought: res.internalThought || prev.currentThought,
+                mood: res.mood || prev.mood,
+                currentGoal: res.nextGoal || prev.currentGoal,
+              }
+            : prev,
+        );
+        engineRef.current?.applyNpcMindOutcome(npcId, {
+          internalThought: res.internalThought,
+          mood: res.mood,
+          nextGoal: res.nextGoal,
+        });
+      } catch (err) {
+        setNpcChatError(err instanceof Error ? err.message : 'Gagal berkomunikasi dengan NPC.');
+      } finally {
+        setNpcChatSending(false);
+      }
+    },
+    [activeNpcChat, npcChatSending, npcHistories],
+  );
+
+  const handleTriggerNpcAutonomousThink = useCallback(async () => {
+    if (!activeNpcChat || npcChatThinking || npcChatSending) return;
+    const npcSnapshot = activeNpcChat;
+    const npcId = npcSnapshot.npcId;
+    setNpcChatThinking(true);
+    setNpcChatError(null);
+    try {
+      const res = await requestNpcAutonomousThought({
+        npc: npcSnapshot,
+        languageHint: 'id',
+      });
+      setActiveNpcChat((prev) =>
+        prev && prev.npcId === npcId
+          ? {
+              ...prev,
+              currentThought: res.internalThought || prev.currentThought,
+              mood: res.mood || prev.mood,
+              currentGoal: res.nextGoal || prev.currentGoal,
+            }
+          : prev,
+      );
+      if (res.spontaneousRemark) {
+        setNpcHistories((prev) => ({
+          ...prev,
+          [npcId]: [
+            ...(prev[npcId] || []),
+            {
+              role: 'npc' as const,
+              text: res.spontaneousRemark,
+              thought: res.internalThought,
+              timestamp: Date.now(),
+            },
+          ].slice(-24),
+        }));
+      }
+      engineRef.current?.applyNpcMindOutcome(npcId, {
+        internalThought: res.internalThought,
+        mood: res.mood,
+        nextGoal: res.nextGoal,
+      });
+    } catch (err) {
+      setNpcChatError(err instanceof Error ? err.message : 'Gagal memicu pikiran mandiri NPC.');
+    } finally {
+      setNpcChatThinking(false);
+    }
+  }, [activeNpcChat, npcChatThinking, npcChatSending]);
+
   const handleMobileMove = useCallback((x: number, y: number) => {
     engineRef.current?.setMobileMove(x, y);
   }, []);
@@ -1428,6 +1562,20 @@ export default function App() {
           originCityId={flightOrigin.originCityId}
           originCityName={flightOrigin.originCityName}
           onSelectDestination={handleSelectFlightDestination}
+          onClose={() => setModal('none')}
+        />
+      )}
+
+      {phase === 'playing' && activeModal === 'npc_chat' && activeNpcChat && (
+        <NpcChatModal
+          npc={activeNpcChat}
+          messages={npcHistories[activeNpcChat.npcId] || []}
+          suggestedPrompts={npcPromptsByNpc[activeNpcChat.npcId] || []}
+          isSending={npcChatSending}
+          isThinking={npcChatThinking}
+          errorMessage={npcChatError}
+          onSendMessage={(text) => void handleSendNpcMessage(text)}
+          onTriggerAutonomousThink={() => void handleTriggerNpcAutonomousThink()}
           onClose={() => setModal('none')}
         />
       )}

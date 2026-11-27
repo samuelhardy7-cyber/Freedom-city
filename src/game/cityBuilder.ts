@@ -2388,12 +2388,157 @@ export function buildCityScene(
 
   layout.houses.forEach(buildHouse);
 
-  // 8. 3D Parked Vehicles (Sedans, SUVs, Trucks)
-  const tireMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.85 }));
+  // 8. 3D Parked Vehicles (Sculpted Sedans, SUVs, Trucks with shared geometries)
+  const tireMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x171a1e, roughness: 0.86 }));
+  const parkedRimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc8d0da, roughness: 0.24, metalness: 0.85 }));
   const cabGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x263847, roughness: 0.12, metalness: 0.65 }),
+    new THREE.MeshPhysicalMaterial({ color: 0x1a2d3d, roughness: 0.08, metalness: 0.55, clearcoat: 0.9 }),
   );
-  const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 12));
+  const parkedTrimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.65, metalness: 0.3 }));
+  const parkedHeadMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xffe8a3, emissiveIntensity: 0.35 }),
+  );
+  const parkedTailMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xc92a2a, emissive: 0xef4444, emissiveIntensity: 0.3 }),
+  );
+  const truckBoxMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe3e6ea, roughness: 0.56 }));
+
+  const makeParkedProfileGeo = (
+    pts: ReadonlyArray<readonly [number, number]>,
+    width: number,
+    bevel = 0.04,
+  ): THREE.ExtrudeGeometry => {
+    const sh = new THREE.Shape();
+    sh.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
+    sh.closePath();
+    const innerW = Math.max(0.15, width - bevel * 2);
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: innerW,
+      bevelEnabled: true,
+      bevelThickness: bevel,
+      bevelSize: bevel,
+      bevelSegments: 2,
+      curveSegments: 6,
+    });
+    geo.translate(0, 0, -innerW * 0.5);
+    geo.rotateY(Math.PI * 0.5);
+    geo.computeVertexNormals();
+    return trackGeo(geo);
+  };
+
+  const sedanBodyGeo = makeParkedProfileGeo(
+    [
+      [-2.05, 0.26],
+      [2.05, 0.28],
+      [2.0, 0.72],
+      [1.1, 0.82],
+      [-1.44, 0.86],
+      [-2.02, 0.86],
+    ],
+    1.82,
+  );
+  const sedanGlassGeo = makeParkedProfileGeo(
+    [
+      [-1.52, 0.83],
+      [1.08, 0.81],
+      [0.58, 1.31],
+      [-0.64, 1.31],
+    ],
+    1.6,
+    0.025,
+  );
+  const sedanRoofGeo = makeParkedProfileGeo(
+    [
+      [-1.42, 0.87],
+      [-0.64, 1.29],
+      [0.56, 1.29],
+      [0.52, 1.35],
+      [-0.66, 1.35],
+      [-1.5, 0.89],
+    ],
+    1.46,
+    0.02,
+  );
+  const suvBodyGeo = makeParkedProfileGeo(
+    [
+      [-2.15, 0.3],
+      [2.15, 0.32],
+      [2.1, 0.96],
+      [1.15, 1.06],
+      [-2.08, 1.08],
+    ],
+    1.94,
+  );
+  const suvGlassGeo = makeParkedProfileGeo(
+    [
+      [-1.9, 1.05],
+      [1.12, 1.05],
+      [0.64, 1.64],
+      [-1.48, 1.64],
+    ],
+    1.7,
+    0.025,
+  );
+  const suvRoofGeo = makeParkedProfileGeo(
+    [
+      [-1.52, 1.62],
+      [0.62, 1.62],
+      [0.58, 1.69],
+      [-1.52, 1.69],
+      [-1.92, 1.09],
+    ],
+    1.56,
+    0.02,
+  );
+  const truckCabGeo = makeParkedProfileGeo(
+    [
+      [-0.95, 0.38],
+      [2.88, 0.42],
+      [2.84, 1.22],
+      [2.24, 1.32],
+      [-0.95, 1.32],
+    ],
+    2.1,
+  );
+  const truckGlassGeo = makeParkedProfileGeo(
+    [
+      [-0.8, 1.3],
+      [2.24, 1.3],
+      [1.92, 2.04],
+      [-0.86, 2.04],
+    ],
+    1.88,
+    0.02,
+  );
+  const truckRoofGeo = makeParkedProfileGeo(
+    [
+      [-0.95, 1.32],
+      [-0.82, 2.02],
+      [1.9, 2.02],
+      [1.86, 2.12],
+      [-0.95, 2.12],
+    ],
+    1.94,
+    0.02,
+  );
+  const truckCargoGeo = makeParkedProfileGeo(
+    [
+      [-3.1, 0.56],
+      [0.75, 0.56],
+      [0.75, 2.68],
+      [-3.04, 2.68],
+      [-3.1, 2.52],
+    ],
+    2.22,
+    0.04,
+  );
+
+  const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14));
+  const rimGeo = trackGeo(new THREE.CylinderGeometry(0.21, 0.21, 0.26, 12));
+  const parkedGrilleGeo = trackGeo(new THREE.BoxGeometry(0.92, 0.2, 0.08));
+  const parkedLightGeo = trackGeo(new THREE.BoxGeometry(0.28, 0.1, 0.08));
+  const parkedMirrorGeo = trackGeo(new THREE.BoxGeometry(0.14, 0.09, 0.12));
 
   const buildParkedVehicle = (v: ParkedVehicleSpec) => {
     const vg = new THREE.Group();
@@ -2401,41 +2546,61 @@ export function buildCityScene(
     vg.rotation.y = v.rotY;
 
     const paintMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: v.color, roughness: 0.3, metalness: 0.45 }),
+      new THREE.MeshPhysicalMaterial({
+        color: v.color,
+        roughness: 0.24,
+        metalness: 0.5,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.14,
+      }),
     );
 
     if (v.kind === 'truck') {
-      const cab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.1, 1.75, 2.0)), paintMat);
-      cab.position.set(0, 1.25, -1.85);
+      const cab = new THREE.Mesh(truckCabGeo, paintMat);
       cab.castShadow = enableShadows;
-      vg.add(cab);
+      vg.add(cab, new THREE.Mesh(truckGlassGeo, cabGlassMat), new THREE.Mesh(truckRoofGeo, paintMat));
 
-      const windshield = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.9, 0.72, 0.1)), cabGlassMat);
-      windshield.position.set(0, 1.55, -2.86);
-      vg.add(windshield);
-
-      const cargo = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(2.2, 2.2, 3.8)),
-        trackMat(new THREE.MeshStandardMaterial({ color: 0xe3e6ea, roughness: 0.62 })),
-      );
-      cargo.position.set(0, 1.55, 1.15);
+      const cargo = new THREE.Mesh(truckCargoGeo, truckBoxMat);
       cargo.castShadow = enableShadows;
       vg.add(cargo);
-    } else {
-      const bodyH = v.kind === 'suv' ? 0.8 : 0.62;
-      const cabH = v.kind === 'suv' ? 0.66 : 0.52;
-      const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.82, bodyH, 4.1)), paintMat);
-      body.position.set(0, 0.34 + bodyH * 0.5, 0);
-      body.castShadow = enableShadows;
-      vg.add(body);
 
-      const cabin = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(1.56, cabH, v.kind === 'suv' ? 2.45 : 2.05)),
-        cabGlassMat,
-      );
-      cabin.position.set(0, 0.34 + bodyH + cabH * 0.5 - 0.04, 0.15);
-      cabin.castShadow = enableShadows;
-      vg.add(cabin);
+      const grille = new THREE.Mesh(parkedGrilleGeo, parkedTrimMat);
+      grille.position.set(0, 0.88, -2.9);
+      vg.add(grille);
+
+      for (const sx of [-0.72, 0.72]) {
+        const hl = new THREE.Mesh(parkedLightGeo, parkedHeadMat);
+        hl.position.set(sx, 0.86, -2.9);
+        const tl = new THREE.Mesh(parkedLightGeo, parkedTailMat);
+        tl.position.set(sx, 0.72, 3.12);
+        const mirror = new THREE.Mesh(parkedMirrorGeo, parkedTrimMat);
+        mirror.position.set(sx * 1.54, 1.56, -2.05);
+        vg.add(hl, tl, mirror);
+      }
+    } else {
+      const isSuv = v.kind === 'suv';
+      const body = new THREE.Mesh(isSuv ? suvBodyGeo : sedanBodyGeo, paintMat);
+      body.castShadow = enableShadows;
+      const glass = new THREE.Mesh(isSuv ? suvGlassGeo : sedanGlassGeo, cabGlassMat);
+      const roof = new THREE.Mesh(isSuv ? suvRoofGeo : sedanRoofGeo, paintMat);
+      vg.add(body, glass, roof);
+
+      const frontZ = isSuv ? -2.16 : -2.06;
+      const rearZ = isSuv ? 2.16 : 2.06;
+      const lightY = isSuv ? 0.84 : 0.68;
+      const grille = new THREE.Mesh(parkedGrilleGeo, parkedTrimMat);
+      grille.position.set(0, lightY - 0.1, frontZ);
+      vg.add(grille);
+
+      for (const sx of [-0.62, 0.62]) {
+        const hl = new THREE.Mesh(parkedLightGeo, parkedHeadMat);
+        hl.position.set(sx, lightY, frontZ);
+        const tl = new THREE.Mesh(parkedLightGeo, parkedTailMat);
+        tl.position.set(sx, lightY + 0.04, rearZ);
+        const mirror = new THREE.Mesh(parkedMirrorGeo, paintMat);
+        mirror.position.set(sx * 1.62, lightY + 0.34, -0.78);
+        vg.add(hl, tl, mirror);
+      }
     }
 
     const wheelCoords: Array<[number, number]> =
@@ -2456,7 +2621,10 @@ export function buildCityScene(
       const w = new THREE.Mesh(wheelGeo, tireMat);
       w.rotation.z = Math.PI * 0.5;
       w.position.set(wx, 0.34, wz);
-      vg.add(w);
+      const rim = new THREE.Mesh(rimGeo, parkedRimMat);
+      rim.rotation.z = Math.PI * 0.5;
+      rim.position.set(wx, 0.34, wz);
+      vg.add(w, rim);
     }
 
     group.add(vg);

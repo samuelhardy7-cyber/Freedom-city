@@ -1,4 +1,5 @@
 import { resolveInteriorCollision } from './interiorSystem';
+import { assignNpcPersona, stepNpcAutonomousMind } from './npcMind';
 import { dampValue, shortestAngleDelta } from './playerPhysics';
 import { OUTDOOR_KIOSK_ANCHORS } from './questionPlacement';
 import type { QuizKioskPlacement } from './questionTypes';
@@ -6,10 +7,10 @@ import type {
   CityLayout,
   InteriorBlueprint,
   InteriorDoorState,
-  NpcActivity,
   NpcState,
+  NpcWorldContext,
 } from './types';
-import { CITY_LAYOUT, getGroundHeightAt, resolveCircleAABBCollision } from './worldData';
+import { CITY_LAYOUT, getCityAt, getDistrictAt, getGroundHeightAt, resolveCircleAABBCollision } from './worldData';
 
 export const NPC_RADIUS = 0.36;
 
@@ -121,7 +122,7 @@ export function createInitialNpcs(layout: CityLayout = CITY_LAYOUT): NpcState[] 
       const nextPause = 9 + ((li * 7 + slot * 3) % 8);
       const startsPaused = slot === 1 && isOutdoorSpotClearForNpc(clearPos.x, clearPos.z, getGroundHeightAt(clearPos.x, clearPos.z, layout), layout);
 
-      npcs.push({
+      const npc: NpcState = {
         id,
         variant: (li * 2 + slot) % 6,
         x: clearPos.x,
@@ -138,7 +139,9 @@ export function createInitialNpcs(layout: CityLayout = CITY_LAYOUT): NpcState[] 
         isPaused: startsPaused,
         activity: startsPaused ? (li % 2 === 0 ? 'idle_look' : 'chatting') : slot % 2 === 0 ? 'walk' : 'stroll',
         yieldTimer: 0,
-      });
+      };
+      assignNpcPersona(npc);
+      npcs.push(npc);
     }
   }
   return npcs;
@@ -179,6 +182,7 @@ export function stepNpcs(
   playerX: number,
   playerZ: number,
   layout: CityLayout = CITY_LAYOUT,
+  worldContext?: Partial<NpcWorldContext>,
 ): void {
   const dt = Math.min(Math.max(rawDt, 0), 0.05);
   const loops = layout.npcLoops;
@@ -191,6 +195,31 @@ export function stepNpcs(
     const pdx = playerX - npc.x;
     const pdz = playerZ - npc.z;
     const pDist = Math.hypot(pdx, pdz);
+
+    if (npc.isTalkingToPlayer) {
+      npc.isPaused = true;
+      npc.activity = 'chatting';
+      if (pDist > 0.05) {
+        const faceYaw = Math.atan2(-pdx, -pdz);
+        npc.yaw += shortestAngleDelta(npc.yaw, faceYaw) * (1 - Math.exp(-8 * dt));
+      }
+      continue;
+    }
+
+    const cityName = worldContext?.cityName || getCityAt(npc.x, npc.z, layout).name;
+    const districtName = worldContext?.districtName || getDistrictAt(npc.x, npc.z, layout).name;
+    stepNpcAutonomousMind(
+      npc,
+      {
+        cityName,
+        districtName,
+        buildingName: null,
+        weather: worldContext?.weather ?? 'sunny',
+        timeOfDay: worldContext?.timeOfDay ?? 'siang',
+        playerDistance: pDist,
+      },
+      dt,
+    );
 
     // If player walks right up to a paused NPC, politely step aside instead of standing like a blocker
     if (npc.pauseTimer > 0) {
@@ -666,6 +695,13 @@ export function createInteriorNpcs(
     }
   }
 
+  for (let i = 0; i < npcs.length; i++) {
+    assignNpcPersona(npcs[i], {
+      buildingSubtype: blueprint.subtype,
+      buildingName: blueprint.name,
+    });
+  }
+
   return npcs;
 }
 
@@ -678,6 +714,7 @@ export function stepInteriorNpcs(
   blueprint: InteriorBlueprint,
   doors: InteriorDoorState[],
   kiosks: QuizKioskPlacement[] = [],
+  worldContext?: Partial<NpcWorldContext>,
 ): void {
   const dt = Math.min(Math.max(rawDt, 0), 0.05);
 
@@ -687,6 +724,31 @@ export function stepInteriorNpcs(
     const pdz = playerZ - npc.z;
     const sameFloor = Math.abs(playerY - npc.y) <= 1.5;
     const pDist = sameFloor ? Math.hypot(pdx, pdz) : 99;
+
+    if (npc.isTalkingToPlayer) {
+      npc.isPaused = true;
+      if (npc.activity !== 'sitting') {
+        npc.activity = 'chatting';
+      }
+      if (sameFloor && pDist > 0.05 && npc.activity !== 'sitting') {
+        const faceYaw = Math.atan2(-pdx, -pdz);
+        npc.yaw += shortestAngleDelta(npc.yaw, faceYaw) * (1 - Math.exp(-8 * dt));
+      }
+      continue;
+    }
+
+    stepNpcAutonomousMind(
+      npc,
+      {
+        cityName: worldContext?.cityName ?? 'Liberty Metro',
+        districtName: worldContext?.districtName ?? blueprint.name,
+        buildingName: blueprint.name,
+        weather: worldContext?.weather ?? 'sunny',
+        timeOfDay: worldContext?.timeOfDay ?? 'siang',
+        playerDistance: pDist,
+      },
+      dt,
+    );
 
     // Stationary seated / working / stationed browsing NPCs
     if (!npc.patrolPoints || npc.patrolPoints.length < 2) {

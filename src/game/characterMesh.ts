@@ -1629,6 +1629,12 @@ export function createPlayerNameplateRig(
   };
 }
 
+export interface NpcThoughtBadge {
+  sprite: THREE.Sprite;
+  update: (name: string, thought: string, isTalking: boolean) => void;
+  dispose: () => void;
+}
+
 export interface NpcRig {
   root: THREE.Group;
   hips: THREE.Group;
@@ -1642,6 +1648,7 @@ export interface NpcRig {
   rightLeg: THREE.Group;
   rightKnee: THREE.Group;
   head: THREE.Group;
+  thoughtBadge?: NpcThoughtBadge;
   dispose: () => void;
 }
 
@@ -1884,6 +1891,93 @@ export function createNpcRig(
   shadow.position.y = 0.018;
   root.add(shadow);
 
+  let thoughtBadge: NpcThoughtBadge | undefined;
+  if (typeof document !== 'undefined') {
+    const bCanvas = document.createElement('canvas');
+    bCanvas.width = 420;
+    bCanvas.height = 96;
+    const bCtx = bCanvas.getContext('2d');
+    if (bCtx) {
+      const bTex = new THREE.CanvasTexture(bCanvas);
+      bTex.minFilter = THREE.LinearFilter;
+      bTex.magFilter = THREE.LinearFilter;
+      const bMat = new THREE.SpriteMaterial({
+        map: bTex,
+        transparent: true,
+        depthTest: true,
+        depthWrite: false,
+      });
+      const bSprite = new THREE.Sprite(bMat);
+      bSprite.scale.set(2.25, 0.52, 1);
+      bSprite.position.set(0, 2.15, 0);
+      bSprite.visible = false;
+      root.add(bSprite);
+
+      let lastBadgeKey = '';
+      thoughtBadge = {
+        sprite: bSprite,
+        update: (name: string, thought: string, isTalking: boolean) => {
+          const safeName = (name || 'Citizen').slice(0, 22);
+          const rawThought = (thought || '').trim();
+          const clippedThought =
+            rawThought.length > 34 ? `${rawThought.slice(0, 33)}…` : rawThought;
+          const key = `${safeName}|${clippedThought}|${isTalking ? 1 : 0}`;
+          if (key === lastBadgeKey) return;
+          lastBadgeKey = key;
+
+          bCtx.clearRect(0, 0, bCanvas.width, bCanvas.height);
+          const w = 404;
+          const h = 80;
+          const x = 8;
+          const y = 8;
+          const r = 16;
+
+          bCtx.fillStyle = isTalking ? 'rgba(15, 23, 42, 0.94)' : 'rgba(15, 23, 42, 0.84)';
+          bCtx.beginPath();
+          bCtx.moveTo(x + r, y);
+          bCtx.lineTo(x + w - r, y);
+          bCtx.quadraticCurveTo(x + w, y, x + w, y + r);
+          bCtx.lineTo(x + w, y + h - r);
+          bCtx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+          bCtx.lineTo(x + r, y + h);
+          bCtx.quadraticCurveTo(x, y + h, x, y + h - r);
+          bCtx.lineTo(x, y + r);
+          bCtx.quadraticCurveTo(x, y, x + r, y);
+          bCtx.closePath();
+          bCtx.fill();
+
+          bCtx.lineWidth = 2.5;
+          bCtx.strokeStyle = isTalking ? 'rgba(251, 191, 36, 0.9)' : 'rgba(56, 189, 248, 0.6)';
+          bCtx.stroke();
+
+          bCtx.fillStyle = isTalking ? '#fbbf24' : '#38bdf8';
+          bCtx.beginPath();
+          bCtx.arc(28, y + 26, 6, 0, Math.PI * 2);
+          bCtx.fill();
+
+          bCtx.fillStyle = '#f8fafc';
+          bCtx.font = 'bold 21px Inter, system-ui, sans-serif';
+          bCtx.textBaseline = 'middle';
+          bCtx.textAlign = 'left';
+          bCtx.fillText(safeName, 44, y + 26);
+
+          bCtx.fillStyle = '#cbd5e1';
+          bCtx.font = '500 16px Inter, system-ui, sans-serif';
+          bCtx.fillText(
+            clippedThought || (isTalking ? 'Sedang mengobrol...' : 'Mengamati kota...'),
+            24,
+            y + 56,
+          );
+          bTex.needsUpdate = true;
+        },
+        dispose: () => {
+          bTex.dispose();
+          bMat.dispose();
+        },
+      };
+    }
+  }
+
   return {
     root,
     hips,
@@ -1897,16 +1991,36 @@ export function createNpcRig(
     rightLeg: rLeg.legPivot,
     rightKnee: rLeg.knee,
     head,
+    thoughtBadge,
     dispose: () => {
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());
+      thoughtBadge?.dispose();
     },
   };
 }
 
-export function animateNpcRig(rig: NpcRig, npc: NpcState, elapsed: number): void {
+export function animateNpcRig(
+  rig: NpcRig,
+  npc: NpcState,
+  elapsed: number,
+  showThoughtBadge = false,
+): void {
   rig.root.position.set(npc.x, npc.y, npc.z);
   rig.root.rotation.y = npc.yaw;
+
+  if (rig.thoughtBadge) {
+    const visible = Boolean(showThoughtBadge && npc.name);
+    rig.thoughtBadge.sprite.visible = visible;
+    if (visible) {
+      rig.thoughtBadge.sprite.position.y = npc.activity === 'sitting' ? 1.72 : 2.15;
+      rig.thoughtBadge.update(
+        npc.name || 'Warga',
+        npc.currentThought || '',
+        Boolean(npc.isTalkingToPlayer),
+      );
+    }
+  }
 
   const activity = npc.activity ?? (npc.isPaused ? 'idle_look' : 'walk');
   const seed = npc.loopIndex * 1.3 + npc.variant * 0.7;

@@ -977,6 +977,9 @@ export const GameHud: FC<GameHudProps> = ({
               {snapshot.interactPrompt.kind === 'board_flight' && (
                 <Plane className="w-3.5 h-3.5 text-sky-300 shrink-0" />
               )}
+              {snapshot.interactPrompt.kind === 'npc_talk' && (
+                <MessageSquare className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              )}
               <span>{snapshot.interactPrompt.label}</span>
             </button>
           </div>

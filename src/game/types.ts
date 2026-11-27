@@ -302,6 +302,43 @@ export type NpcActivity =
   | 'working'
   | 'sitting';
 
+export type NpcMood = 'curious' | 'happy' | 'focused' | 'relaxed' | 'friendly';
+
+export type NpcGoal =
+  | 'patrol_observe'
+  | 'ponder_weather'
+  | 'watch_traffic'
+  | 'greet_passerby'
+  | 'focus_work'
+  | 'explore_shop';
+
+export interface NpcWorldContext {
+  cityName: string;
+  districtName: string;
+  buildingName?: string | null;
+  weather: WeatherPhase;
+  timeOfDay: TimeOfDayPhase;
+}
+
+export interface NpcChatMessage {
+  role: 'player' | 'npc';
+  text: string;
+  thought?: string;
+  timestamp: number;
+}
+
+export interface NpcChatOpenPayload {
+  npcId: string;
+  name: string;
+  role: string;
+  personality: string;
+  mood: NpcMood;
+  currentThought: string;
+  currentGoal: NpcGoal;
+  activity: NpcActivity;
+  worldContext: NpcWorldContext & { floorNumber?: number | null };
+}
+
 export interface NpcState {
   id: string;
   variant: number;
@@ -326,6 +363,16 @@ export interface NpcState {
   seatY?: number;
   patrolPoints?: Array<{ x: number; z: number }>;
   yieldTimer?: number;
+  name?: string;
+  role?: string;
+  personality?: string;
+  mood?: NpcMood;
+  currentThought?: string;
+  currentGoal?: NpcGoal;
+  thoughtTimer?: number;
+  isTalkingToPlayer?: boolean;
+  lastInteractionAt?: number;
+  chatCount?: number;
 }
 
 export interface VehicleSpec {
@@ -916,7 +963,8 @@ export interface HudSnapshot {
       | 'climb_ladder'
       | 'rooftop_enter'
       | 'rooftop_exit'
-      | 'board_flight';
+      | 'board_flight'
+      | 'npc_talk';
     label: string;
   } | null;
   activeRooftopName?: string | null;

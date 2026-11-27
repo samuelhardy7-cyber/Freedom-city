@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { GoogleGenAI, Type } from '@google/genai';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -116,9 +117,262 @@ function broadcastToSession(sessionId: string, msg: ServerWsMessage, excludeUid?
   }
 }
 
+let cachedGeminiClient: { key: string; client: GoogleGenAI } | null = null;
+function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) return null;
+  if (!cachedGeminiClient || cachedGeminiClient.key !== apiKey) {
+    cachedGeminiClient = {
+      key: apiKey,
+      client: new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      }),
+    };
+  }
+  return cachedGeminiClient.client;
+}
+
+const VALID_NPC_MOODS = new Set(['curious', 'happy', 'focused', 'relaxed', 'friendly']);
+const VALID_NPC_GOALS = new Set([
+  'patrol_observe',
+  'ponder_weather',
+  'watch_traffic',
+  'greet_passerby',
+  'focus_work',
+  'explore_shop',
+]);
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
+
+  const callNpcGeminiWithRetry = async (
+    ai: GoogleGenAI,
+    params: Parameters<GoogleGenAI['models']['generateContent']>[0],
+  ) => {
+    try {
+      return await ai.models.generateContent(params);
+    } catch (firstErr) {
+      const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+      const isTransient = msg.includes('503') || msg.includes('429') || msg.includes('UNAVAILABLE');
+      if (!isTransient) throw firstErr;
+      await new Promise((r) => setTimeout(r, 900));
+      return await ai.models.generateContent(params);
+    }
+  };
+
+  const formatNpcAiError = (err: unknown, fallback: string): string => {
+    const raw = err instanceof Error ? err.message : '';
+    if (raw.includes('503') || raw.includes('UNAVAILABLE')) {
+      return 'Server AI sedang sibuk sementara. Coba kirim atau pikir ulang beberapa detik lagi.';
+    }
+    if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED')) {
+      return 'Batas permintaan AI sementara tercapai. Tunggu sebentar sebelum mencoba lagi.';
+    }
+    return raw || fallback;
+  };
+
+  // --- Conversational & Autonomous-Thinking NPC Endpoints (Server-side Gemini) ---
+  app.post('/api/npc/chat', async (req, res) => {
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'GEMINI_API_KEY is not configured on the server. Add it in Settings > Secrets to enable live NPC conversations.',
+      });
+      return;
+    }
+
+    const body = req.body as {
+      npc?: {
+        id?: string;
+        name?: string;
+        role?: string;
+        personality?: string;
+        mood?: string;
+        currentThought?: string;
+        currentGoal?: string;
+      };
+      worldContext?: {
+        cityName?: string;
+        districtName?: string;
+        buildingName?: string | null;
+        floorNumber?: number | null;
+        weather?: string;
+        timeOfDay?: string;
+      };
+      history?: Array<{ role?: string; text?: string }>;
+      playerMessage?: string;
+    };
+
+    const playerMessage = String(body.playerMessage || '').trim();
+    if (!playerMessage || playerMessage.length > 600) {
+      res.status(400).json({ error: 'Please enter a message between 1 and 600 characters.' });
+      return;
+    }
+
+    const npc = body.npc || {};
+    const ctx = body.worldContext || {};
+    const recentHistory = Array.isArray(body.history)
+      ? body.history
+          .slice(-8)
+          .map((h) => `${h.role === 'player' ? 'Player' : npc.name || 'NPC'}: ${String(h.text || '').slice(0, 260)}`)
+          .join('\n')
+      : '';
+
+    const systemInstruction = [
+      `You are ${npc.name || 'a city citizen'}, a ${npc.role || 'resident'} living in the 3D open-world city game Urban Life.`,
+      `Personality: ${npc.personality || 'Friendly, observant, grounded in daily city life.'}`,
+      `Current location: ${ctx.buildingName ? `${ctx.buildingName} (Floor ${ctx.floorNumber ?? 1}), ` : ''}${ctx.districtName || 'Downtown'}, ${ctx.cityName || 'Liberty Metro'}.`,
+      `Environment right now: time=${ctx.timeOfDay || 'siang'}, weather=${ctx.weather || 'sunny'}.`,
+      `Your previous internal thought was: "${npc.currentThought || 'Observing the city.'}". Current goal: ${npc.currentGoal || 'patrol_observe'}.`,
+      'Instructions:',
+      '- Reply naturally in the SAME language the player wrote in (if Indonesian, answer in natural Indonesian; if English, answer in natural English).',
+      '- First form a genuine brief private internal thought ("internalThought", 1-2 sentences) reacting to what the player said AND your surroundings/personality.',
+      '- Then give your spoken reply ("reply", 1-3 natural conversational sentences).',
+      '- Decide your updated mood ("curious"|"happy"|"focused"|"relaxed"|"friendly") and autonomous nextGoal ("patrol_observe"|"ponder_weather"|"watch_traffic"|"greet_passerby"|"focus_work"|"explore_shop").',
+      '- Also suggest 2-3 short follow-up prompt chips ("followUpPrompts") the player might click next, in the same language.',
+    ].join('\n');
+
+    const promptText = recentHistory
+      ? `Recent conversation:\n${recentHistory}\n\nPlayer now says: "${playerMessage}"`
+      : `Player walks up to you and says: "${playerMessage}"`;
+
+    try {
+      const response = await callNpcGeminiWithRetry(ai, {
+        model: 'gemini-4-hydrogen',
+        contents: promptText,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              internalThought: { type: Type.STRING, description: 'Brief private inner thought of the NPC.' },
+              reply: { type: Type.STRING, description: 'Spoken conversational response to the player.' },
+              mood: { type: Type.STRING, description: 'curious | happy | focused | relaxed | friendly' },
+              nextGoal: {
+                type: Type.STRING,
+                description: 'patrol_observe | ponder_weather | watch_traffic | greet_passerby | focus_work | explore_shop',
+              },
+              followUpPrompts: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: '2-3 short suggested player follow-ups.',
+              },
+            },
+            required: ['internalThought', 'reply', 'mood', 'nextGoal', 'followUpPrompts'],
+          },
+        },
+      });
+
+      const raw = (response.text || '').trim();
+      const parsed = JSON.parse(raw) as {
+        internalThought?: string;
+        reply?: string;
+        mood?: string;
+        nextGoal?: string;
+        followUpPrompts?: string[];
+      };
+
+      const mood = VALID_NPC_MOODS.has(String(parsed.mood)) ? String(parsed.mood) : 'friendly';
+      const nextGoal = VALID_NPC_GOALS.has(String(parsed.nextGoal)) ? String(parsed.nextGoal) : 'patrol_observe';
+
+      res.json({
+        internalThought: String(parsed.internalThought || '').trim(),
+        reply: String(parsed.reply || '').trim(),
+        mood,
+        nextGoal,
+        followUpPrompts: Array.isArray(parsed.followUpPrompts)
+          ? parsed.followUpPrompts.map((s) => String(s).trim()).filter(Boolean).slice(0, 3)
+          : [],
+      });
+    } catch (err) {
+      res.status(502).json({ error: formatNpcAiError(err, 'Failed to generate NPC conversation response.') });
+    }
+  });
+
+  app.post('/api/npc/think', async (req, res) => {
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'GEMINI_API_KEY is not configured on the server. Add it in Settings > Secrets to enable autonomous AI NPC thinking.',
+      });
+      return;
+    }
+
+    const body = req.body as {
+      npc?: {
+        name?: string;
+        role?: string;
+        personality?: string;
+        mood?: string;
+        currentThought?: string;
+        currentGoal?: string;
+      };
+      worldContext?: {
+        cityName?: string;
+        districtName?: string;
+        buildingName?: string | null;
+        floorNumber?: number | null;
+        weather?: string;
+        timeOfDay?: string;
+      };
+      languageHint?: 'id' | 'en';
+    };
+
+    const npc = body.npc || {};
+    const ctx = body.worldContext || {};
+    const lang = body.languageHint === 'en' ? 'English' : 'Indonesian (Bahasa Indonesia)';
+
+    try {
+      const response = await callNpcGeminiWithRetry(ai, {
+        model: 'gemini-4-hydrogen',
+        contents: `Observe your current environment and think independently about what matters to you right now and what you want to do next.`,
+        config: {
+          systemInstruction: [
+            `You are ${npc.name || 'a citizen'}, a ${npc.role || 'resident'} in ${ctx.cityName || 'Liberty Metro'}.`,
+            `Personality: ${npc.personality || 'Curious and independent.'}`,
+            `Location: ${ctx.buildingName ? `${ctx.buildingName} Floor ${ctx.floorNumber ?? 1}, ` : ''}${ctx.districtName || 'Downtown'}.`,
+            `Conditions: time=${ctx.timeOfDay || 'siang'}, weather=${ctx.weather || 'sunny'}.`,
+            `Previous thought: "${npc.currentThought || ''}", previous goal: ${npc.currentGoal || 'patrol_observe'}.`,
+            `Write in ${lang}. Generate an original, self-directed inner reflection ("internalThought"), an updated mood ("curious"|"happy"|"focused"|"relaxed"|"friendly"), a chosen autonomous nextGoal ("patrol_observe"|"ponder_weather"|"watch_traffic"|"greet_passerby"|"focus_work"|"explore_shop"), and a brief spontaneous remark ("spontaneousRemark") you might mutter or share aloud.`,
+          ].join('\n'),
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              internalThought: { type: Type.STRING },
+              spontaneousRemark: { type: Type.STRING },
+              mood: { type: Type.STRING },
+              nextGoal: { type: Type.STRING },
+            },
+            required: ['internalThought', 'spontaneousRemark', 'mood', 'nextGoal'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text || '').trim()) as {
+        internalThought?: string;
+        spontaneousRemark?: string;
+        mood?: string;
+        nextGoal?: string;
+      };
+
+      res.json({
+        internalThought: String(parsed.internalThought || '').trim(),
+        spontaneousRemark: String(parsed.spontaneousRemark || '').trim(),
+        mood: VALID_NPC_MOODS.has(String(parsed.mood)) ? String(parsed.mood) : 'curious',
+        nextGoal: VALID_NPC_GOALS.has(String(parsed.nextGoal)) ? String(parsed.nextGoal) : 'patrol_observe',
+      });
+    } catch (err) {
+      res.status(502).json({ error: formatNpcAiError(err, 'Failed to trigger autonomous NPC thought.') });
+    }
+  });
 
   // --- Auth Role Inspection ---
   app.get('/api/auth/me', async (req, res) => {

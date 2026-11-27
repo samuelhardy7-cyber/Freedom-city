@@ -168,6 +168,7 @@ export function stepPlayerVehiclePhysics(
 
   const prevX = vehicle.x;
   const prevZ = vehicle.z;
+  const prevSpeed = vehicle.speed;
 
   const steerInput = (input.steerLeft ? 1 : 0) - (input.steerRight ? 1 : 0);
   const targetSteerAngle = steerInput * (spec.isMotorcycle || vehicle.kind === 'jetski' ? 0.46 : 0.42);
@@ -223,7 +224,7 @@ export function stepPlayerVehiclePhysics(
     const targetBank = steerInput * Math.min(1, absSpeed / 16) * 0.12;
     vehicle.leanAngle = dampValue(vehicle.leanAngle, targetBank, 8, dt);
   } else {
-    const targetRoll = -steerInput * Math.min(1, absSpeed / 20) * 0.045;
+    const targetRoll = -steerInput * Math.min(1, absSpeed / 20) * 0.052;
     vehicle.leanAngle = dampValue(vehicle.leanAngle, targetRoll, 10, dt);
   }
 
@@ -292,7 +293,13 @@ export function stepPlayerVehiclePhysics(
     }
     const targetY = getGroundHeightAt(vehicle.x, vehicle.z, layout);
     vehicle.y = dampValue(vehicle.y, targetY, 20, dt);
-    vehicle.pitch = 0;
+
+    // Dynamic acceleration squat (+pitch) and braking nose-dive (-pitch)
+    const accelRate = dt > 1e-4 ? (vehicle.speed - prevSpeed) / dt : 0;
+    const pitchScale = spec.isMotorcycle ? 0.0034 : 0.0023;
+    const targetLandPitch = Math.max(-0.06, Math.min(0.048, accelRate * pitchScale));
+    vehicle.pitch = dampValue(vehicle.pitch ?? 0, targetLandPitch, 11, dt);
+
     vehicle.verticalSpeed = 0;
     vehicle.wheelSpin -= (vehicle.speed * dt) / spec.wheelRadius;
   }

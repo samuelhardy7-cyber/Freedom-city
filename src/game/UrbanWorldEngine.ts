@@ -58,6 +58,7 @@ import type {
   PlayerMovementState,
   RemotePlayerState,
 } from './multiplayerTypes';
+import { assignNpcPersona, findNearestTalkableNpc } from './npcMind';
 import {
   createInitialNpcs,
   createInteriorNpcs,
@@ -172,6 +173,9 @@ import type {
   InteriorBlueprint,
   InteriorDoorState,
   InteriorElevatorFloor,
+  NpcChatOpenPayload,
+  NpcGoal,
+  NpcMood,
   NpcState,
   OutfitId,
   PhotoModeState,
@@ -258,6 +262,7 @@ export interface EngineCallbacks {
   }) => void;
   onTriggerSocialEmote?: (targetPlayerId: string, emote: EmoteKind) => void;
   onPhotoModeChange?: (state: PhotoModeState) => void;
+  onOpenNpcChat?: (payload: NpcChatOpenPayload) => void;
 }
 
 const _tmpColor = new THREE.Color();
@@ -442,7 +447,9 @@ export class UrbanWorldEngine {
     | 'flight'
     | 'emotes'
     | 'social'
-    | 'photo' = 'none';
+    | 'photo'
+    | 'npc_chat' = 'none';
+  private activeTalkingNpcId: string | null = null;
   private photoState: PhotoModeState = {
     active: false,
     pose: 'photo_cool',
@@ -1990,6 +1997,81 @@ export class UrbanWorldEngine {
     }
   }
 
+  private openNpcChat(npc: NpcState): void {
+    assignNpcPersona(npc);
+    this.clearTalkingNpcFlag();
+    this.activeTalkingNpcId = npc.id;
+    npc.isTalkingToPlayer = true;
+    npc.isPaused = true;
+    if (npc.activity !== 'sitting') {
+      npc.activity = 'chatting';
+    }
+    npc.lastInteractionAt = Date.now();
+    triggerCharacterAction(this.playerAnimRuntime, 'wave', 0.9, false);
+    this.audio.playUiClick();
+
+    const coordX = this.activeEntrance ? this.activeEntrance.doorX : this.playerState.x;
+    const coordZ = this.activeEntrance ? this.activeEntrance.doorZ : this.playerState.z;
+    const city = getCityAt(coordX, coordZ, CITY_LAYOUT);
+    const district = getDistrictAt(coordX, coordZ, CITY_LAYOUT);
+
+    this.setPreviewMode('npc_chat');
+    this.callbacks.onOpenNpcChat?.({
+      npcId: npc.id,
+      name: npc.name || 'Warga Kota',
+      role: npc.role || 'Penduduk Lokal',
+      personality: npc.personality || 'Ramah dan senang mengamati kehidupan kota.',
+      mood: npc.mood || 'friendly',
+      currentThought: npc.currentThought || 'Sedang menikmati suasana kota.',
+      currentGoal: npc.currentGoal || 'patrol_observe',
+      activity: npc.activity || 'chatting',
+      worldContext: {
+        cityName: city.name,
+        districtName: district.name,
+        buildingName: this.activeBlueprint ? this.activeBlueprint.name : null,
+        floorNumber: this.activeBlueprint ? this.currentInteriorFloor : null,
+        weather: this.weather,
+        timeOfDay: this.timeOfDay,
+      },
+    });
+  }
+
+  private clearTalkingNpcFlag(): void {
+    if (!this.activeTalkingNpcId) return;
+    for (const n of this.npcs) {
+      if (n.id === this.activeTalkingNpcId || n.isTalkingToPlayer) {
+        n.isTalkingToPlayer = false;
+      }
+    }
+    for (const n of this.interiorNpcs) {
+      if (n.id === this.activeTalkingNpcId || n.isTalkingToPlayer) {
+        n.isTalkingToPlayer = false;
+      }
+    }
+    this.activeTalkingNpcId = null;
+  }
+
+  public applyNpcMindOutcome(
+    npcId: string,
+    outcome: { internalThought?: string; mood?: NpcMood; nextGoal?: NpcGoal },
+  ): void {
+    const npc =
+      this.npcs.find((n) => n.id === npcId) ||
+      this.interiorNpcs.find((n) => n.id === npcId);
+    if (!npc) return;
+    if (outcome.internalThought) {
+      npc.currentThought = outcome.internalThought;
+    }
+    if (outcome.mood) {
+      npc.mood = outcome.mood;
+    }
+    if (outcome.nextGoal) {
+      npc.currentGoal = outcome.nextGoal;
+    }
+    npc.chatCount = (npc.chatCount ?? 0) + 1;
+    npc.thoughtTimer = 10;
+  }
+
   private openQuizForKiosk(kiosk: QuizKioskPlacement): void {
     const activeQs = getActiveQuestions(this.questionDb);
     const targetQ =
@@ -2092,9 +2174,13 @@ export class UrbanWorldEngine {
       | 'flight'
       | 'emotes'
       | 'social'
-      | 'photo',
+      | 'photo'
+      | 'npc_chat',
   ): void {
     this.previewMode = mode;
+    if (mode !== 'npc_chat') {
+      this.clearTalkingNpcFlag();
+    }
     if (mode !== 'photo' && this.photoState.active) {
       this.photoState = { ...this.photoState, active: false };
       this.callbacks.onPhotoModeChange?.({ ...this.photoState });
@@ -2665,14 +2751,27 @@ export class UrbanWorldEngine {
         this.playerState.z,
         this.interiorKiosks,
       );
+      const nearNpc = findNearestTalkableNpc(
+        this.playerState.x,
+        this.playerState.y,
+        this.playerState.z,
+        this.interiorNpcs,
+        2.75,
+      );
 
       if (nearQuiz && (!nearInt || Math.hypot(nearQuiz.x - this.playerState.x, nearQuiz.z - this.playerState.z) < 2.2)) {
         this.openQuizForKiosk(nearQuiz);
         return;
       }
 
+      if (nearNpc && (!nearInt || nearNpc.distance < 1.9)) {
+        this.openNpcChat(nearNpc.npc);
+        return;
+      }
+
       if (!nearInt) {
         if (nearQuiz) this.openQuizForKiosk(nearQuiz);
+        else if (nearNpc) this.openNpcChat(nearNpc.npc);
         return;
       }
 
@@ -2884,9 +2983,16 @@ export class UrbanWorldEngine {
       this.outdoorKiosks,
     );
     const nearGateJet = this.findNearestOutdoorGateJet();
+    const nearNpc = findNearestTalkableNpc(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      this.npcs,
+      2.75,
+    );
 
     const candidates: Array<{
-      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'vehicle' | 'mission' | 'quiz' | 'board_flight';
+      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk';
       dist: number;
     }> = [];
     if (nearGateJet) {
@@ -2923,6 +3029,12 @@ export class UrbanWorldEngine {
       candidates.push({
         kind: 'quiz',
         dist: Math.hypot(nearKiosk.x - this.playerState.x, nearKiosk.z - this.playerState.z),
+      });
+    }
+    if (nearNpc) {
+      candidates.push({
+        kind: 'npc_talk',
+        dist: nearNpc.distance,
       });
     }
     candidates.sort((a, b) => a.dist - b.dist);
@@ -2963,6 +3075,8 @@ export class UrbanWorldEngine {
       this.activateMission(nearMission.id);
     } else if (chosen === 'quiz' && nearKiosk) {
       this.openQuizForKiosk(nearKiosk);
+    } else if (chosen === 'npc_talk' && nearNpc) {
+      this.openNpcChat(nearNpc.npc);
     }
   }
 
@@ -3872,6 +3986,13 @@ export class UrbanWorldEngine {
           this.playerState.z,
           this.interiorKiosks,
         );
+        const nearNpc = findNearestTalkableNpc(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          this.interiorNpcs,
+          2.75,
+        );
         if (
           nearQuiz &&
           (!nearInt ||
@@ -3883,8 +4004,18 @@ export class UrbanWorldEngine {
               ? `Review ${nearQuiz.label}`
               : `${nearQuiz.label} (${nearQuiz.nextSubjectName})`,
           };
+        } else if (nearNpc && (!nearInt || nearNpc.distance < 1.9)) {
+          interactPrompt = {
+            kind: 'npc_talk',
+            label: `Ngobrol dengan ${nearNpc.npc.name || 'Warga'} (${nearNpc.npc.role || 'Warga'})`,
+          };
         } else if (nearInt) {
           interactPrompt = { kind: nearInt.kind, label: nearInt.label };
+        } else if (nearNpc) {
+          interactPrompt = {
+            kind: 'npc_talk',
+            label: `Ngobrol dengan ${nearNpc.npc.name || 'Warga'} (${nearNpc.npc.role || 'Warga'})`,
+          };
         }
       }
     } else if (this.playerMode === 'on_foot' && !this.buildingTransition) {
@@ -3930,6 +4061,13 @@ export class UrbanWorldEngine {
           this.outdoorKiosks,
         );
         const nearGateJet = this.findNearestOutdoorGateJet();
+        const nearNpc = findNearestTalkableNpc(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          this.npcs,
+          2.75,
+        );
 
         const prompts: Array<{
           kind: NonNullable<HudSnapshot['interactPrompt']>['kind'];
@@ -3988,6 +4126,13 @@ export class UrbanWorldEngine {
               ? `Review ${nearKiosk.nextSubjectName} Quiz`
               : `Answer ${nearKiosk.nextSubjectName} Quiz (${nearKiosk.remainingCount} left)`,
             dist: Math.hypot(nearKiosk.x - this.playerState.x, nearKiosk.z - this.playerState.z),
+          });
+        }
+        if (nearNpc) {
+          prompts.push({
+            kind: 'npc_talk',
+            label: `Ngobrol dengan ${nearNpc.npc.name || 'Warga'} (${nearNpc.npc.role || 'Warga'})`,
+            dist: nearNpc.distance,
           });
         }
         prompts.sort((a, b) => a.dist - b.dist);
@@ -4805,6 +4950,9 @@ export class UrbanWorldEngine {
           this.currentInteriorFloor = res.floorInfo.currentFloor;
           this.prevOnStairs = res.floorInfo.onStairs;
 
+          const intCity = this.activeEntrance
+            ? getCityAt(this.activeEntrance.doorX, this.activeEntrance.doorZ, CITY_LAYOUT)
+            : getCityAt(this.playerState.x, this.playerState.z, CITY_LAYOUT);
           stepInteriorNpcs(
             this.interiorNpcs,
             dt,
@@ -4814,6 +4962,13 @@ export class UrbanWorldEngine {
             this.activeBlueprint,
             this.activeInteriorDoors,
             this.interiorKiosks,
+            {
+              cityName: intCity.name,
+              districtName: this.activeBlueprint.name,
+              buildingName: this.activeBlueprint.name,
+              weather: this.weather,
+              timeOfDay: this.timeOfDay,
+            },
           );
           if (!this.activeSitSpot && !ridingInElevator) {
             resolvePlayerVsNpcs(this.playerState, this.interiorNpcs, NPC_RADIUS, {
@@ -4828,7 +4983,13 @@ export class UrbanWorldEngine {
             const visible = !cullIntNpcByFloor || Math.abs(fl - this.currentInteriorFloor) <= 1;
             rig.root.visible = visible;
             if (visible) {
-              animateNpcRig(rig, npc, this.worldElapsed);
+              const distSq = (npc.x - this.playerState.x) ** 2 + (npc.z - this.playerState.z) ** 2;
+              animateNpcRig(
+                rig,
+                npc,
+                this.worldElapsed,
+                Boolean(npc.isTalkingToPlayer || (Math.abs(npc.y - this.playerState.y) < 1.6 && distSq < 81)),
+              );
             }
           }
           this.progression.totalDistance += Math.hypot(
@@ -4999,7 +5160,10 @@ export class UrbanWorldEngine {
               CITY_LAYOUT,
             );
 
-            stepNpcs(this.npcs, dt, this.playerState.x, this.playerState.z, CITY_LAYOUT);
+            stepNpcs(this.npcs, dt, this.playerState.x, this.playerState.z, CITY_LAYOUT, {
+              weather: this.weather,
+              timeOfDay: this.timeOfDay,
+            });
             resolvePlayerVsNpcs(this.playerState, this.npcs, NPC_RADIUS, {
               playerYieldWeight: 0.2,
             });
@@ -5330,7 +5494,10 @@ export class UrbanWorldEngine {
 
           // Step ambient NPCs when not on foot (already stepped above when on_foot)
           if (this.playerMode !== 'on_foot') {
-            stepNpcs(this.npcs, dt, this.playerState.x, this.playerState.z, CITY_LAYOUT);
+            stepNpcs(this.npcs, dt, this.playerState.x, this.playerState.z, CITY_LAYOUT, {
+              weather: this.weather,
+              timeOfDay: this.timeOfDay,
+            });
           }
 
           // Step NPC Traffic & Police Pursuit
@@ -5447,10 +5614,16 @@ export class UrbanWorldEngine {
             const rig = this.npcRigs[i];
             const dx = npc.x - this.playerState.x;
             const dz = npc.z - this.playerState.z;
-            const visible = i < maxActiveNpcs && dx * dx + dz * dz <= npcCullDistSq;
+            const distSq = dx * dx + dz * dz;
+            const visible = i < maxActiveNpcs && distSq <= npcCullDistSq;
             rig.root.visible = visible;
             if (visible) {
-              animateNpcRig(rig, npc, this.playerState.elapsedTime);
+              animateNpcRig(
+                rig,
+                npc,
+                this.playerState.elapsedTime,
+                Boolean(npc.isTalkingToPlayer || (this.playerMode === 'on_foot' && distSq <= 100)),
+              );
             }
           }
 

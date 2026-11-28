@@ -1427,8 +1427,11 @@ export class UrbanWorldEngine {
     nextDb: PublicQuestionDatabase,
     progress?: PlayerQuizProgress,
   ): void {
+    if (!nextDb || !Array.isArray(nextDb.questionSets) || !Array.isArray(nextDb.questions)) {
+      return;
+    }
     this.questionDb = nextDb;
-    if (progress) {
+    if (progress && Array.isArray(progress.completedQuestionIds)) {
       this.quizProgress = progress;
     }
     this.rebuildOutdoorQuizKiosks();

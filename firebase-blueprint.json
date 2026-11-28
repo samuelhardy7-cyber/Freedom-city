@@ -237,6 +237,110 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "displayName", "completedQuestionIds", "lockedQuestionIds", "earnedPoints", "updatedAt"]
+    },
+    "LiveRoom": {
+      "title": "LiveRoom",
+      "description": "Real-time cross-device multiplayer PIN room (no PII stored).",
+      "type": "object",
+      "properties": {
+        "joinCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9_]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "questionSetId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "maxPlayers": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "objectives": { "type": "string", "maxLength": 360 },
+        "status": { "type": "string", "enum": ["waiting", "active", "paused", "ended"] },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["joinCode", "name", "subject", "questionSetId", "maxPlayers", "durationMinutes", "objectives", "status", "hostName", "createdAt", "updatedAt"]
+    },
+    "LiveRoomPlayer": {
+      "title": "LiveRoomPlayer",
+      "description": "Real-time 3D player state inside a PIN room.",
+      "type": "object",
+      "properties": {
+        "playerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "roomCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9_]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "yaw": { "type": "number" },
+        "movementState": { "type": "string", "enum": ["idle", "walking", "running", "jumping", "driving", "flying", "swimming", "diving", "climbing"] },
+        "animState": { "type": "string", "maxLength": 32 },
+        "emoteKind": { "type": "string", "maxLength": 24 },
+        "emoteSeq": { "type": "number" },
+        "speed": { "type": "number" },
+        "grounded": { "type": "boolean" },
+        "onStairs": { "type": "boolean" },
+        "onSeat": { "type": "boolean" },
+        "vehicleKind": { "type": "string", "maxLength": 24 },
+        "currentBuilding": { "type": "string", "maxLength": 64 },
+        "currentFloor": { "type": "number" },
+        "currentActivity": { "type": "string", "maxLength": 80 },
+        "groupId": { "type": "string", "maxLength": 64 },
+        "groupName": { "type": "string", "maxLength": 60 },
+        "connectionStatus": { "type": "string", "enum": ["online", "reconnecting", "offline"] },
+        "questionsCompleted": { "type": "number" },
+        "pointsEarned": { "type": "number" },
+        "avatar": { "type": "object" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["playerId", "roomCode", "ownerUid", "displayName", "x", "y", "z", "yaw", "movementState", "animState", "emoteSeq", "speed", "grounded", "onStairs", "onSeat", "currentFloor", "currentActivity", "connectionStatus", "questionsCompleted", "pointsEarned", "avatar", "joinedAt", "updatedAt"]
+    },
+    "LiveRoomMessage": {
+      "title": "LiveRoomMessage",
+      "description": "Filtered real-time chat message in a PIN room.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "roomCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9_]+$" },
+        "senderPlayerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "redacted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "roomCode", "senderPlayerId", "senderName", "text", "redacted", "createdAt"]
+    },
+    "LiveRoomGroup": {
+      "title": "LiveRoomGroup",
+      "description": "Co-op exploration group inside a PIN room.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "roomCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9_]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "leaderPlayerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberPlayerIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "roomCode", "name", "leaderPlayerId", "memberPlayerIds", "createdAt", "updatedAt"]
+    },
+    "LiveRoomElevator": {
+      "title": "LiveRoomElevator",
+      "description": "Synchronized building elevator state in a PIN room.",
+      "type": "object",
+      "properties": {
+        "buildingId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "elevatorId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "roomCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9_]+$" },
+        "currentY": { "type": "number" },
+        "currentFloor": { "type": "number" },
+        "targetFloor": { "type": "number" },
+        "direction": { "type": "number" },
+        "doorState": { "type": "string", "enum": ["closed", "opening", "open", "closing"] },
+        "doorProgress": { "type": "number" },
+        "moving": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buildingId", "elevatorId", "roomCode", "currentY", "currentFloor", "direction", "doorState", "doorProgress", "moving", "updatedAt"]
     }
   },
   "firestore": {
@@ -279,6 +383,26 @@
     "/studentProgress/{userId}": {
       "schema": { "$ref": "#/entities/StudentProgress" },
       "description": "Authenticated student educational progress."
+    },
+    "/liveRooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/LiveRoom" },
+      "description": "Cross-device real-time PIN rooms accessible by knowing exact PIN code."
+    },
+    "/liveRooms/{roomCode}/players/{playerDocId}": {
+      "schema": { "$ref": "#/entities/LiveRoomPlayer" },
+      "description": "Real-time player 3D transform, avatar, vehicle, and score inside a PIN room."
+    },
+    "/liveRooms/{roomCode}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/LiveRoomMessage" },
+      "description": "Filtered chat messages inside a PIN room."
+    },
+    "/liveRooms/{roomCode}/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/LiveRoomGroup" },
+      "description": "Exploration team groups inside a PIN room."
+    },
+    "/liveRooms/{roomCode}/elevators/{elevKey}": {
+      "schema": { "$ref": "#/entities/LiveRoomElevator" },
+      "description": "Shared building elevator state inside a PIN room."
     }
   }
 }

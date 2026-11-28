@@ -80,6 +80,11 @@ import type {
 import { DISTRICT_LABELS } from './game/worldData';
 import { requestNpcAutonomousThought, sendNpcChatMessage } from './services/npcAiClient';
 import {
+  FirestoreLiveRoomClient,
+  type LiveRoomTransportCallbacks,
+  type LiveRoomTransportClient,
+} from './services/firestoreLiveRooms';
+import {
   MultiplayerWsClient,
   checkJoinSession,
   createQuickPinRoom,
@@ -89,6 +94,7 @@ import {
   fetchShopCatalog,
   fetchTeacherDatabase,
   getSavedGuestDisplayName,
+  getTabMultiplayerGuestId,
   purchaseShopItemOnServer,
   resetTeacherDatabase,
   saveGuestDisplayName,
@@ -224,7 +230,7 @@ interface FlightOriginState {
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<UrbanWorldEngine | null>(null);
-  const wsClientRef = useRef<MultiplayerWsClient | null>(null);
+  const wsClientRef = useRef<LiveRoomTransportClient | null>(null);
   const selfPlayerIdRef = useRef<string | null>(null);
 
   const autostart =
@@ -657,85 +663,119 @@ export default function App() {
     if (token) {
       setAuthIdToken(token);
     }
+
+    let preferredTransport: 'firestore' | 'ws' = code === 'OPEN_WORLD' ? 'ws' : 'firestore';
     if (code !== 'OPEN_WORLD') {
       const resolvedName =
         explicitDisplayName !== undefined ? explicitDisplayName : getSavedGuestDisplayName();
-      await checkJoinSession(token, code, resolvedName);
+      const checkRes = await checkJoinSession(token, code, resolvedName);
+      preferredTransport = checkRes.transport;
     }
 
     setSessionError(null);
     wsClientRef.current?.disconnect();
+    wsClientRef.current = null;
 
-    const client = new MultiplayerWsClient(
+    const callbacks: LiveRoomTransportCallbacks = {
+      onJoined: (joinedPlayerId, snap) => {
+        selfPlayerIdRef.current = joinedPlayerId;
+        setSelfPlayerId(joinedPlayerId);
+        setActiveSession(snap);
+        setGroups(snap.groups || []);
+        setChatMessages(snap.recentChat || []);
+        setChallengeState(snap.challengeState || null);
+        setSessionError(null);
+        engineRef.current?.setMultiplayerPlayers(joinedPlayerId, snap.players);
+        snap.elevators?.forEach((el) => engineRef.current?.applyRemoteElevatorState(el));
+      },
+      onSessionState: (snap) => {
+        setActiveSession(snap);
+        if (snap.groups) setGroups(snap.groups);
+        if (snap.challengeState) setChallengeState(snap.challengeState);
+        engineRef.current?.setMultiplayerPlayers(selfPlayerIdRef.current, snap.players);
+        snap.elevators?.forEach((el) => engineRef.current?.applyRemoteElevatorState(el));
+      },
+      onPlayerDelta: (msg) => {
+        if (msg.player.playerId !== selfPlayerIdRef.current) {
+          engineRef.current?.upsertRemotePlayer(msg.player);
+        }
+      },
+      onPlayerLeft: (msg) => {
+        engineRef.current?.removeRemotePlayer(msg.playerId);
+      },
+      onElevatorState: (msg) => {
+        engineRef.current?.applyRemoteElevatorState(msg.elevator);
+      },
+      onChatMessage: (message) => {
+        setChatMessages((prev) => {
+          if (prev.some((m) => m.id === message.id)) return prev;
+          return [...prev, message].slice(-80);
+        });
+      },
+      onEmoteEvent: (evt) => {
+        if (
+          evt.targetPlayerId === selfPlayerIdRef.current &&
+          evt.fromPlayerId !== selfPlayerIdRef.current
+        ) {
+          engineRef.current?.triggerEmote(evt.emote);
+        }
+      },
+      onGroupsState: (nextGroups) => {
+        setGroups(nextGroups);
+      },
+      onChallengeState: (nextState) => {
+        setChallengeState(nextState);
+      },
+      onConnectionChange: (state) => {
+        setConnectionState(state);
+      },
+      onError: (codeErr, message) => {
+        setSessionError(message);
+        if (codeErr === 'SESSION_ENDED' || codeErr === 'DUPLICATE_LOGIN' || codeErr === 'SESSION_FULL') {
+          setActiveSession(null);
+          setGroups([]);
+          setChallengeState(null);
+          engineRef.current?.clearRemotePlayers();
+        }
+      },
+    };
+
+    if (preferredTransport === 'firestore') {
+      const cloudClient = new FirestoreLiveRoomClient(
+        customizationRef.current,
+        callbacks,
+        () => (explicitDisplayName !== undefined ? explicitDisplayName : getSavedGuestDisplayName()),
+        () => getTabMultiplayerGuestId(),
+      );
+      wsClientRef.current = cloudClient;
+      await cloudClient.connect(code, customizationRef.current);
+      return;
+    }
+
+    const wsClient = new MultiplayerWsClient(
       async () => (authUserRef.current ? authUserRef.current.getIdToken() : null),
       customizationRef.current,
-      {
-        onJoined: (joinedPlayerId, snap) => {
-          selfPlayerIdRef.current = joinedPlayerId;
-          setSelfPlayerId(joinedPlayerId);
-          setActiveSession(snap);
-          setGroups(snap.groups || []);
-          setChatMessages(snap.recentChat || []);
-          setChallengeState(snap.challengeState || null);
-          setSessionError(null);
-          engineRef.current?.setMultiplayerPlayers(joinedPlayerId, snap.players);
-          snap.elevators?.forEach((el) => engineRef.current?.applyRemoteElevatorState(el));
-        },
-        onSessionState: (snap) => {
-          setActiveSession(snap);
-          if (snap.groups) setGroups(snap.groups);
-          if (snap.challengeState) setChallengeState(snap.challengeState);
-          engineRef.current?.setMultiplayerPlayers(selfPlayerIdRef.current, snap.players);
-          snap.elevators?.forEach((el) => engineRef.current?.applyRemoteElevatorState(el));
-        },
-        onPlayerDelta: (msg) => {
-          if (msg.player.playerId !== selfPlayerIdRef.current) {
-            engineRef.current?.upsertRemotePlayer(msg.player);
-          }
-        },
-        onPlayerLeft: (msg) => {
-          engineRef.current?.removeRemotePlayer(msg.playerId);
-        },
-        onElevatorState: (msg) => {
-          engineRef.current?.applyRemoteElevatorState(msg.elevator);
-        },
-        onChatMessage: (message) => {
-          setChatMessages((prev) => {
-            if (prev.some((m) => m.id === message.id)) return prev;
-            return [...prev, message].slice(-80);
-          });
-        },
-        onEmoteEvent: (evt) => {
-          if (
-            evt.targetPlayerId === selfPlayerIdRef.current &&
-            evt.fromPlayerId !== selfPlayerIdRef.current
-          ) {
-            engineRef.current?.triggerEmote(evt.emote);
-          }
-        },
-        onGroupsState: (nextGroups) => {
-          setGroups(nextGroups);
-        },
-        onChallengeState: (nextState) => {
-          setChallengeState(nextState);
-        },
-        onConnectionChange: (state) => {
-          setConnectionState(state);
-        },
-        onError: (codeErr, message) => {
-          setSessionError(message);
-          if (codeErr === 'SESSION_ENDED' || codeErr === 'DUPLICATE_LOGIN' || codeErr === 'SESSION_FULL') {
-            setActiveSession(null);
-            setGroups([]);
-            setChallengeState(null);
-            engineRef.current?.clearRemotePlayers();
-          }
-        },
-      },
-      () => getSavedGuestDisplayName(),
+      callbacks,
+      () => (explicitDisplayName !== undefined ? explicitDisplayName : getSavedGuestDisplayName()),
     );
-    wsClientRef.current = client;
-    await client.connect(code, customizationRef.current);
+    wsClientRef.current = wsClient;
+    try {
+      await wsClient.connect(code, customizationRef.current);
+    } catch (wsErr) {
+      if (code === 'OPEN_WORLD') {
+        wsClient.disconnect();
+        const cloudFallback = new FirestoreLiveRoomClient(
+          customizationRef.current,
+          callbacks,
+          () => (explicitDisplayName !== undefined ? explicitDisplayName : getSavedGuestDisplayName()),
+          () => getTabMultiplayerGuestId(),
+        );
+        wsClientRef.current = cloudFallback;
+        await cloudFallback.connect('OPEN_WORLD', customizationRef.current);
+        return;
+      }
+      throw wsErr;
+    }
   }, []);
 
   // Automatically connect players to live shared Open-World City multiplayer on play
@@ -1399,6 +1439,10 @@ export default function App() {
         engineRef.current?.setKnowledgePoints(progress.earnedPoints);
       }
       engineRef.current?.applyServerQuizOutcome(progress, outcome);
+      wsClientRef.current?.syncQuizScore?.(
+        progress.completedQuestionIds.length,
+        progress.earnedPoints,
+      );
       setSavedExists(hasSavedGame());
       return outcome;
     },

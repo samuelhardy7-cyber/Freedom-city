@@ -1,4 +1,6 @@
+import { auth } from '../firebase';
 import type { CharacterAnimState, EmoteKind } from '../game/characterAnimator';
+import { sanitizeRoomCode } from '../game/liveRoomHelpers';
 import type {
   AuthUserProfile,
   ChallengeSessionState,
@@ -15,6 +17,11 @@ import type {
   StudentProgressRecord,
   TeacherPinStatus,
 } from '../game/multiplayerTypes';
+import {
+  createSeedQuestionDatabase,
+  evaluatePlayerSubmission,
+  toPublicQuestionDatabase,
+} from '../game/questionBank';
 import type {
   AnswerKey,
   PlayerQuizProgress,
@@ -23,8 +30,19 @@ import type {
   QuestionDatabase,
   TeacherConfig,
 } from '../game/questionTypes';
-import type { RewardShopItem } from '../game/rewardShopCatalog';
+import { REWARD_SHOP_CATALOG, type RewardShopItem } from '../game/rewardShopCatalog';
 import type { CharacterCustomization, VehicleKind } from '../game/types';
+import {
+  createFirestorePinRoom,
+  fetchAuthProfileFromFirestoreFallback,
+  fetchPublicQuizFromFirestoreOrSeed,
+  joinFirestorePinRoomCheck,
+  mirrorTeacherSessionToFirestore,
+  updateFirestoreRoomStatusByCode,
+  type LiveRoomTransportClient,
+} from './firestoreLiveRooms';
+
+export type { LiveRoomTransportClient };
 
 function getGuestId(): string {
   try {
@@ -76,6 +94,40 @@ export function saveGuestDisplayName(name: string): string {
   return cleaned;
 }
 
+const LOCAL_QUIZ_PROGRESS_KEY = 'urban_life_local_quiz_progress_v1';
+
+function loadLocalQuizProgress(): PlayerQuizProgress {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_QUIZ_PROGRESS_KEY);
+    if (!raw) {
+      return { completedQuestionIds: [], lockedQuestionIds: [], earnedPoints: 0, history: [] };
+    }
+    const parsed = JSON.parse(raw) as Partial<PlayerQuizProgress>;
+    return {
+      completedQuestionIds: Array.isArray(parsed.completedQuestionIds) ? parsed.completedQuestionIds : [],
+      lockedQuestionIds: Array.isArray(parsed.lockedQuestionIds) ? parsed.lockedQuestionIds : [],
+      earnedPoints: typeof parsed.earnedPoints === 'number' ? parsed.earnedPoints : 0,
+      history: Array.isArray(parsed.history) ? parsed.history : [],
+    };
+  } catch {
+    return { completedQuestionIds: [], lockedQuestionIds: [], earnedPoints: 0, history: [] };
+  }
+}
+
+function saveLocalQuizProgress(progress: PlayerQuizProgress): void {
+  try {
+    window.localStorage.setItem(LOCAL_QUIZ_PROGRESS_KEY, JSON.stringify(progress));
+  } catch {
+    // ignore storage quota
+  }
+}
+
+export function isStaticFallbackError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { status?: number; isStaticMode?: boolean };
+  return Boolean(e.isStaticMode || e.status === 404 || e.status === 405);
+}
+
 async function apiJson<T>(
   url: string,
   options?: RequestInit & { idToken?: string | null; teacherToken?: string | null },
@@ -93,12 +145,27 @@ async function apiJson<T>(
     headers['X-Teacher-Token'] = options.teacherToken;
   }
 
-  const res = await fetch(url, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...options,
+      headers,
+    });
+  } catch {
+    const netErr = new Error('Koneksi server lokal tidak aktif; beralih ke sinkronisasi cloud.') as Error & {
+      status?: number;
+      isStaticMode?: boolean;
+    };
+    netErr.status = 404;
+    netErr.isStaticMode = true;
+    throw netErr;
+  }
 
   const rawText = await res.text().catch(() => '');
+  const trimmedRaw = rawText.trimStart();
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  const isHtmlFallback = contentType.includes('text/html') || trimmedRaw.startsWith('<');
+
   let data = {} as T & {
     error?: string;
     code?: string;
@@ -106,27 +173,32 @@ async function apiJson<T>(
     remainingAttempts?: number;
     locked?: boolean;
   };
-  if (rawText) {
+  let parsedValidJson = !rawText;
+  if (rawText && !isHtmlFallback) {
     try {
       data = JSON.parse(rawText) as typeof data;
+      parsedValidJson = typeof data === 'object' && data !== null;
     } catch {
+      parsedValidJson = false;
       data = {} as typeof data;
     }
   }
-  if (!res.ok) {
-    const fallbackErr =
-      res.status === 404 || res.status === 405
-        ? 'Layanan server sedang tidak tersedia pada mode statis.'
-        : `Request failed (${res.status})`;
+  if (!res.ok || isHtmlFallback || !parsedValidJson) {
+    const isStaticStatus = res.status === 404 || res.status === 405 || isHtmlFallback;
+    const fallbackErr = isStaticStatus
+      ? 'Sinkronisasi cloud aktif.'
+      : `Request failed (${res.status})`;
     const err = new Error(data.error || fallbackErr) as Error & {
       status?: number;
       code?: string;
+      isStaticMode?: boolean;
       retryAfterSeconds?: number;
       remainingAttempts?: number;
       locked?: boolean;
     };
-    err.status = res.status;
+    err.status = isHtmlFallback ? 404 : res.status;
     err.code = data.code;
+    err.isStaticMode = isStaticStatus && !data.error;
     err.retryAfterSeconds = data.retryAfterSeconds;
     err.remainingAttempts = data.remainingAttempts;
     err.locked = data.locked;
@@ -136,16 +208,43 @@ async function apiJson<T>(
 }
 
 export async function fetchAuthProfile(idToken: string): Promise<AuthUserProfile> {
-  return apiJson<AuthUserProfile>('/api/auth/me', { idToken });
+  try {
+    const profile = await apiJson<AuthUserProfile>('/api/auth/me', { idToken });
+    if (profile && typeof profile.uid === 'string') {
+      return profile;
+    }
+    if (auth.currentUser) {
+      return fetchAuthProfileFromFirestoreFallback(auth.currentUser);
+    }
+    throw new Error('Profil pengguna tidak valid.');
+  } catch (err) {
+    if (isStaticFallbackError(err) && auth.currentUser) {
+      return fetchAuthProfileFromFirestoreFallback(auth.currentUser);
+    }
+    throw err;
+  }
 }
 
 export async function fetchPublicQuizState(
   idToken?: string | null,
 ): Promise<{ database: PublicQuestionDatabase; progress: PlayerQuizProgress }> {
-  return apiJson<{ database: PublicQuestionDatabase; progress: PlayerQuizProgress }>(
-    '/api/quiz/public',
-    { idToken },
-  );
+  try {
+    const res = await apiJson<{ database: PublicQuestionDatabase; progress: PlayerQuizProgress }>(
+      '/api/quiz/public',
+      { idToken },
+    );
+    if (res?.database && Array.isArray(res.database.questionSets) && Array.isArray(res.database.questions)) {
+      return res;
+    }
+    const database = await fetchPublicQuizFromFirestoreOrSeed(auth.currentUser);
+    return { database, progress: loadLocalQuizProgress() };
+  } catch (err) {
+    if (isStaticFallbackError(err)) {
+      const database = await fetchPublicQuizFromFirestoreOrSeed(auth.currentUser);
+      return { database, progress: loadLocalQuizProgress() };
+    }
+    throw err;
+  }
 }
 
 export async function submitQuizAnswerToServer(params: {
@@ -160,28 +259,60 @@ export async function submitQuizAnswerToServer(params: {
   progress: PlayerQuizProgress;
   profile?: PlayerAccountProfile;
 }> {
-  return apiJson<{
-    outcome: PlayerSubmissionOutcome;
-    progress: PlayerQuizProgress;
-    profile?: PlayerAccountProfile;
-  }>('/api/quiz/submit', {
-    method: 'POST',
-    idToken: params.idToken,
-    body: JSON.stringify({
-      questionId: params.questionId,
-      selectedAnswer: params.selectedAnswer,
-      sessionId: params.sessionId || null,
-      txId: params.txId || null,
-      displayName: params.idToken ? undefined : (params.displayName || getSavedGuestDisplayName() || undefined),
-    }),
-  });
+  try {
+    return await apiJson<{
+      outcome: PlayerSubmissionOutcome;
+      progress: PlayerQuizProgress;
+      profile?: PlayerAccountProfile;
+    }>('/api/quiz/submit', {
+      method: 'POST',
+      idToken: params.idToken,
+      body: JSON.stringify({
+        questionId: params.questionId,
+        selectedAnswer: params.selectedAnswer,
+        sessionId: params.sessionId || null,
+        txId: params.txId || null,
+        displayName: params.idToken ? undefined : (params.displayName || getSavedGuestDisplayName() || undefined),
+      }),
+    });
+  } catch (err) {
+    if (isStaticFallbackError(err)) {
+      const seedDb = createSeedQuestionDatabase();
+      const prevProgress = loadLocalQuizProgress();
+      const { nextProgress, outcome } = evaluatePlayerSubmission(
+        seedDb,
+        prevProgress,
+        params.questionId,
+        params.selectedAnswer,
+      );
+      saveLocalQuizProgress(nextProgress);
+      return { outcome, progress: nextProgress };
+    }
+    throw err;
+  }
 }
 
 export async function fetchShopCatalog(): Promise<{
   items: RewardShopItem[];
   teacherConfig: TeacherConfig;
 }> {
-  return apiJson('/api/shop/catalog');
+  try {
+    const res = await apiJson<{
+      items: RewardShopItem[];
+      teacherConfig: TeacherConfig;
+    }>('/api/shop/catalog');
+    if (res && Array.isArray(res.items) && res.teacherConfig) {
+      return res;
+    }
+    const seed = toPublicQuestionDatabase(createSeedQuestionDatabase());
+    return { items: REWARD_SHOP_CATALOG, teacherConfig: seed.teacherConfig };
+  } catch (err) {
+    if (isStaticFallbackError(err)) {
+      const seed = toPublicQuestionDatabase(createSeedQuestionDatabase());
+      return { items: REWARD_SHOP_CATALOG, teacherConfig: seed.teacherConfig };
+    }
+    throw err;
+  }
 }
 
 export async function fetchPlayerProfile(
@@ -343,12 +474,17 @@ export async function createTeacherSession(
     joinCode?: string;
   },
 ): Promise<{ snapshot: MultiplayerSessionSnapshot }> {
-  return apiJson('/api/teacher/sessions', {
+  const res = await apiJson<{ snapshot: MultiplayerSessionSnapshot }>('/api/teacher/sessions', {
     method: 'POST',
     idToken,
     teacherToken,
     body: JSON.stringify(input),
   });
+  void mirrorTeacherSessionToFirestore(
+    res.snapshot,
+    auth.currentUser?.displayName || 'Guru',
+  ).catch(() => {});
+  return res;
 }
 
 export async function updateTeacherSessionStatus(
@@ -357,12 +493,17 @@ export async function updateTeacherSessionStatus(
   sessionId: string,
   status: SessionStatus,
 ): Promise<{ snapshot: MultiplayerSessionSnapshot }> {
-  return apiJson(`/api/teacher/sessions/${encodeURIComponent(sessionId)}/status`, {
-    method: 'PATCH',
-    idToken,
-    teacherToken,
-    body: JSON.stringify({ status }),
-  });
+  const res = await apiJson<{ snapshot: MultiplayerSessionSnapshot }>(
+    `/api/teacher/sessions/${encodeURIComponent(sessionId)}/status`,
+    {
+      method: 'PATCH',
+      idToken,
+      teacherToken,
+      body: JSON.stringify({ status }),
+    },
+  );
+  void updateFirestoreRoomStatusByCode(res.snapshot.session.joinCode, status);
+  return res;
 }
 
 export async function deleteTeacherSession(
@@ -383,14 +524,11 @@ export async function createQuickPinRoom(params?: {
   name?: string;
   hostName?: string;
 }): Promise<{ snapshot: MultiplayerSessionSnapshot }> {
-  return apiJson('/api/sessions/quick-room', {
-    method: 'POST',
-    idToken: params?.idToken || null,
-    body: JSON.stringify({
-      customPin: params?.customPin,
-      name: params?.name,
-      hostName: params?.hostName || getSavedGuestDisplayName() || undefined,
-    }),
+  const resolvedHost = params?.hostName || getSavedGuestDisplayName() || undefined;
+  return createFirestorePinRoom({
+    customPin: params?.customPin,
+    name: params?.name,
+    hostName: resolvedHost,
   });
 }
 
@@ -398,16 +536,38 @@ export async function checkJoinSession(
   idToken: string | null,
   joinCode: string,
   displayName?: string,
-): Promise<{ snapshot: MultiplayerSessionSnapshot }> {
-  return apiJson('/api/sessions/join-check', {
-    method: 'POST',
-    idToken,
-    body: JSON.stringify({
-      joinCode,
-      guestId: idToken ? undefined : getTabMultiplayerGuestId(),
-      displayName: idToken ? undefined : (displayName ?? getSavedGuestDisplayName()),
-    }),
-  });
+): Promise<{ snapshot: MultiplayerSessionSnapshot; transport: 'firestore' | 'ws' }> {
+  const cleanCode = sanitizeRoomCode(joinCode);
+  if (!cleanCode || cleanCode.length < 4) {
+    throw new Error('Masukkan PIN room minimal 4 karakter/angka.');
+  }
+
+  // 1. Check Firestore liveRooms first so ALL devices (dev, shared static preview, phones) share the same room!
+  const cloudCheck = await joinFirestorePinRoomCheck(cleanCode);
+  if (cloudCheck.found) {
+    return { snapshot: cloudCheck.snapshot, transport: 'firestore' };
+  }
+
+  // 2. Fallback to same-origin Express backend (e.g., legacy teacher room only in server memory)
+  try {
+    const res = await apiJson<{ snapshot: MultiplayerSessionSnapshot }>('/api/sessions/join-check', {
+      method: 'POST',
+      idToken,
+      body: JSON.stringify({
+        joinCode: cleanCode,
+        guestId: idToken ? undefined : getTabMultiplayerGuestId(),
+        displayName: idToken ? undefined : (displayName ?? getSavedGuestDisplayName()),
+      }),
+    });
+    return { snapshot: res.snapshot, transport: 'ws' };
+  } catch (err) {
+    if (isStaticFallbackError(err)) {
+      throw new Error(
+        `Room dengan PIN "${cleanCode}" tidak ditemukan. Periksa kembali PIN atau buat Room PIN Baru.`,
+      );
+    }
+    throw err;
+  }
 }
 
 export interface MultiplayerClientCallbacks {

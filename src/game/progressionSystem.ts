@@ -10,9 +10,9 @@ import type {
   VehicleKind,
   VehicleSpec,
   VehicleUpgradeLevels,
-} from './types';
-import { VEHICLE_SPECS } from './vehicleData';
-import { normalizeCharacterCustomization } from './rewardShopCatalog';
+} from './types.ts';
+import { VEHICLE_SPECS } from './vehicleData.ts';
+import { normalizeCharacterCustomization } from './rewardShopCatalog.ts';
 
 export const STARTING_CASH = 350;
 

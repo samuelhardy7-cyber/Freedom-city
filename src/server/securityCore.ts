@@ -1,15 +1,15 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildChallengeSessionState, DEFAULT_CHALLENGE_SETTINGS, type PlayerChallengeMetrics } from '../game/challengeSystem';
-import type { CharacterAnimState, EmoteKind } from '../game/characterAnimator';
+import { buildChallengeSessionState, DEFAULT_CHALLENGE_SETTINGS, type PlayerChallengeMetrics } from '../game/challengeSystem.ts';
+import type { CharacterAnimState, EmoteKind } from '../game/characterAnimator.ts';
 import {
   callElevatorToFloor,
   createElevatorRuntimeState,
   selectElevatorFloor,
   stepElevatorRuntime,
   type ElevatorRuntimeState,
-} from '../game/elevatorSystem';
+} from '../game/elevatorSystem.ts';
 import type {
   ChallengeSessionState,
   ChatMessageRecord,
@@ -26,14 +26,14 @@ import type {
   SocialGroupSnapshot,
   StudentProgressRecord,
   TeacherPinStatus,
-} from '../game/multiplayerTypes';
-import { createInitialProgressionState } from '../game/progressionSystem';
+} from '../game/multiplayerTypes.ts';
+import { createInitialProgressionState } from '../game/progressionSystem.ts';
 import {
   createInitialPlayerQuizProgress,
   createSeedQuestionDatabase,
   evaluatePlayerSubmission,
   toPublicQuestionDatabase,
-} from '../game/questionBank';
+} from '../game/questionBank.ts';
 import type {
   AnswerKey,
   PlacementCategory,
@@ -42,7 +42,7 @@ import type {
   PlayerSubmissionOutcome,
   PublicQuestionDatabase,
   QuestionDatabase,
-} from '../game/questionTypes';
+} from '../game/questionTypes.ts';
 import {
   applyShopItemToCustomization,
   createDefaultCharacterCustomization,
@@ -52,15 +52,15 @@ import {
   REWARD_SHOP_CATALOG,
   STARTER_OWNED_ITEM_IDS,
   type RewardShopItem,
-} from '../game/rewardShopCatalog';
+} from '../game/rewardShopCatalog.ts';
 import {
   createSocialGroup,
   DEFAULT_SOCIAL_CONFIG,
   joinSocialGroup,
   leaveSocialGroup,
   validateAndFilterChatMessage,
-} from '../game/socialSystem';
-import type { CharacterCustomization, InteriorElevatorFloor, VehicleKind } from '../game/types';
+} from '../game/socialSystem.ts';
+import type { CharacterCustomization, InteriorElevatorFloor, VehicleKind } from '../game/types.ts';
 
 export const BOOTSTRAPPED_TEACHER_EMAIL = 'samuelhardy7@gmail.com';
 export const PUBLIC_OPEN_WORLD_CODE = 'OPEN_WORLD';
@@ -282,6 +282,27 @@ function generateJoinCode(): string {
     out += chars[bytes[i] % chars.length];
   }
   return out;
+}
+
+function generateNumericPin(): string {
+  const bytes = crypto.randomBytes(6);
+  let out = '';
+  for (let i = 0; i < 6; i++) {
+    out += String(bytes[i] % 10);
+  }
+  return out;
+}
+
+export function normalizeGuestPlayerId(rawGuestId: string | undefined | null): string {
+  const raw = String(rawGuestId || '')
+    .replace(/^guest:/i, '')
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 32);
+  const suffix =
+    raw.length >= 6
+      ? raw
+      : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  return `guest:${suffix}`;
 }
 
 interface SessionElevatorEntry {
@@ -1158,6 +1179,91 @@ export class GameBackendStore {
     this.participantsBySession.set(id, new Map());
     this.saveToDisk();
     return session;
+  }
+
+  public createQuickPinRoom(
+    input?: { customPin?: string; name?: string; hostName?: string },
+    now = Date.now(),
+  ): { ok: boolean; error?: string; session?: MultiplayerSessionRecord } {
+    // Prune stale empty quick rooms older than 6 hours to keep room count bounded
+    for (const [sid, s] of this.sessions.entries()) {
+      if (s.teacherUid !== 'quick_pin_host') continue;
+      const roster = this.participantsBySession.get(sid);
+      const anyOnline = roster
+        ? [...roster.values()].some((p) => p.connectionStatus !== 'offline')
+        : false;
+      if (!anyOnline && now - s.updatedAt > 6 * 60 * 60 * 1000) {
+        this.sessions.delete(sid);
+        this.participantsBySession.delete(sid);
+      }
+    }
+
+    const activeQuickCount = [...this.sessions.values()].filter(
+      (s) => s.teacherUid === 'quick_pin_host' && s.status !== 'ended',
+    ).length;
+    if (activeQuickCount >= 120) {
+      return {
+        ok: false,
+        error: 'Terlalu banyak room aktif sementara. Silakan coba lagi sebentar.',
+      };
+    }
+
+    const existingCodes = new Set(
+      [...this.sessions.values()]
+        .filter((s) => s.status !== 'ended')
+        .map((s) => s.joinCode.toUpperCase()),
+    );
+
+    const requestedRaw = (input?.customPin || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    let joinCode = '';
+    if (requestedRaw.length > 0) {
+      if (requestedRaw.length < 4) {
+        return { ok: false, error: 'PIN minimal 4 karakter atau angka (contoh: 482910).' };
+      }
+      if (requestedRaw === PUBLIC_OPEN_WORLD_CODE || existingCodes.has(requestedRaw)) {
+        return {
+          ok: false,
+          error: `PIN "${requestedRaw}" sudah digunakan. Masukkan PIN itu untuk gabung atau pilih PIN lain.`,
+        };
+      }
+      joinCode = requestedRaw;
+    } else {
+      do {
+        joinCode = generateNumericPin();
+      } while (existingCodes.has(joinCode) || joinCode === PUBLIC_OPEN_WORLD_CODE);
+    }
+
+    const hostLabel = (input?.hostName || '').trim().slice(0, 22);
+    const roomName =
+      (input?.name || '').trim().slice(0, 100) ||
+      (hostLabel ? `Room ${hostLabel} (${joinCode})` : `Multi-Device Room ${joinCode}`);
+    const id = `room_${now.toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+    const durationMinutes = 120;
+
+    const session: MultiplayerSessionRecord = {
+      id,
+      name: roomName,
+      subject: 'Open World Multi-Device',
+      questionSetId: this.questionDb.questionSets.find((s) => s.isActive)?.id || this.questionDb.questionSets[0]?.id || 'set_city_core',
+      joinCode,
+      maxPlayers: 30,
+      durationMinutes,
+      objectives:
+        'Jelajahi 4 kota Nusantara bersama teman di multi-device secara real-time menggunakan PIN ini!',
+      status: 'active',
+      teacherUid: 'quick_pin_host',
+      createdAt: now,
+      updatedAt: now,
+      startedAt: now,
+      pausedAt: null,
+      accumulatedPauseMs: 0,
+      remainingSeconds: durationMinutes * 60,
+    };
+
+    this.sessions.set(id, session);
+    this.participantsBySession.set(id, new Map());
+    this.saveToDisk();
+    return { ok: true, session };
   }
 
   public setSessionStatus(

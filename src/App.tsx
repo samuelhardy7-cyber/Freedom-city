@@ -82,6 +82,7 @@ import { requestNpcAutonomousThought, sendNpcChatMessage } from './services/npcA
 import {
   MultiplayerWsClient,
   checkJoinSession,
+  createQuickPinRoom,
   fetchAuthProfile,
   fetchPlayerProfile,
   fetchPublicQuizState,
@@ -247,6 +248,7 @@ export default function App() {
   const [authProfile, setAuthProfile] = useState<AuthUserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const authUserRef = useRef<User | null>(null);
+  const prevAuthUidRef = useRef<string | null>(null);
   const customizationRef = useRef<CharacterCustomization>(createInitialProgressionState().customization);
   const [guestDisplayName, setGuestDisplayName] = useState<string>(() => getSavedGuestDisplayName());
 
@@ -404,6 +406,8 @@ export default function App() {
   // Subscribe to Firebase Authentication state
   useEffect(() => {
     const unsubscribe = subscribeToAuth((user) => {
+      const prevUid = prevAuthUidRef.current;
+      prevAuthUidRef.current = user?.uid || null;
       setAuthUser(user);
       if (!user) {
         setAuthIdToken(null);
@@ -412,16 +416,18 @@ export default function App() {
         setTeacherToken(null);
         setTeacherTokenExpiresAt(0);
         setTeacherDatabase(null);
-        wsClientRef.current?.disconnect();
-        wsClientRef.current = null;
-        selfPlayerIdRef.current = null;
-        setSelfPlayerId(null);
-        setActiveSession(null);
-        setGroups([]);
-        setChatMessages([]);
-        setChallengeState(null);
-        setConnectionState('disconnected');
-        engineRef.current?.clearRemotePlayers();
+        if (prevUid !== null) {
+          wsClientRef.current?.disconnect();
+          wsClientRef.current = null;
+          selfPlayerIdRef.current = null;
+          setSelfPlayerId(null);
+          setActiveSession(null);
+          setGroups([]);
+          setChatMessages([]);
+          setChallengeState(null);
+          setConnectionState('disconnected');
+          engineRef.current?.clearRemotePlayers();
+        }
         engineRef.current?.setKnowledgePoints(0);
         void fetchPublicQuizState(null)
           .then(({ database, progress }) => {
@@ -644,16 +650,17 @@ export default function App() {
     customizationRef.current = snapshot.progression.customization;
   }, [snapshot.progression.customization]);
 
-  const connectMultiplayerRoom = useCallback(async (joinCode: string) => {
+  const connectMultiplayerRoom = useCallback(async (joinCode: string, explicitDisplayName?: string) => {
     const code = joinCode.trim().toUpperCase() || 'OPEN_WORLD';
     const user = authUserRef.current;
-    if (code !== 'OPEN_WORLD') {
-      if (!user) {
-        throw new Error('Sign in with your account before joining a classroom session.');
-      }
-      const token = await user.getIdToken();
+    const token = user ? await user.getIdToken() : null;
+    if (token) {
       setAuthIdToken(token);
-      await checkJoinSession(token, code);
+    }
+    if (code !== 'OPEN_WORLD') {
+      const resolvedName =
+        explicitDisplayName !== undefined ? explicitDisplayName : getSavedGuestDisplayName();
+      await checkJoinSession(token, code, resolvedName);
     }
 
     setSessionError(null);
@@ -743,13 +750,13 @@ export default function App() {
       return;
     }
 
-    if (activeSession && activeSession.session.joinCode === 'OPEN_WORLD') {
+    if (activeSession) {
       const signedInUid = authUser?.uid || null;
       const matchesIdentity = signedInUid
         ? selfPlayerId === signedInUid
         : Boolean(selfPlayerId && selfPlayerId.startsWith('guest:'));
       if (!matchesIdentity) {
-        void connectMultiplayerRoom('OPEN_WORLD').catch(() => {});
+        void connectMultiplayerRoom(activeSession.session.joinCode).catch(() => {});
       }
     }
   }, [authUser, phase, activeSession, selfPlayerId, connectMultiplayerRoom]);
@@ -785,6 +792,25 @@ export default function App() {
     setAuthProfile(profile);
     if (user.emailVerified) {
       void syncUserProfileToFirestore(user, profile.role).catch(() => {});
+    }
+    const [publicState, accountRes] = await Promise.all([
+      fetchPublicQuizState(token).catch(() => null),
+      fetchPlayerProfile(token).catch(() => null),
+    ]);
+    if (publicState) {
+      engineRef.current?.applyPublicQuestionDatabase(
+        publicState.database,
+        publicState.progress,
+      );
+      setPublicTeacherConfig(publicState.database.teacherConfig);
+      setShopCatalog(
+        getEffectiveShopCatalog(publicState.database.teacherConfig.shopItemOverrides),
+      );
+    }
+    if (accountRes?.profile) {
+      setPlayerProfile(accountRes.profile);
+      engineRef.current?.setKnowledgePoints(accountRes.profile.knowledgePoints);
+      engineRef.current?.applySyncedCustomization(accountRes.profile.customization);
     }
   }, []);
 
@@ -857,23 +883,49 @@ export default function App() {
     await signOutFirebase();
   }, []);
 
-  // Join / Leave Multiplayer Session
+  // Join / Create / Leave Multiplayer PIN Session
   const handleJoinSession = useCallback(
-    async (joinCode: string) => {
-      await connectMultiplayerRoom(joinCode);
+    async (joinCode: string, explicitName?: string) => {
+      let resolvedName: string | undefined;
+      if (explicitName !== undefined) {
+        resolvedName = saveGuestDisplayName(explicitName);
+        setGuestDisplayName(resolvedName);
+      }
+      await connectMultiplayerRoom(joinCode, resolvedName);
     },
     [connectMultiplayerRoom],
+  );
+
+  const handleCreatePinRoom = useCallback(
+    async (customPin?: string, explicitName?: string): Promise<string> => {
+      let resolvedName = guestDisplayName;
+      if (explicitName !== undefined) {
+        resolvedName = saveGuestDisplayName(explicitName);
+        setGuestDisplayName(resolvedName);
+      }
+      const user = authUserRef.current;
+      const token = user ? await user.getIdToken() : null;
+      const { snapshot: created } = await createQuickPinRoom({
+        idToken: token,
+        customPin,
+        hostName: user?.displayName || resolvedName || undefined,
+      });
+      await connectMultiplayerRoom(created.session.joinCode, resolvedName);
+      return created.session.joinCode;
+    },
+    [connectMultiplayerRoom, guestDisplayName],
   );
 
   const handleUpdateGuestName = useCallback(
     async (nextName: string) => {
       const saved = saveGuestDisplayName(nextName);
       setGuestDisplayName(saved);
-      if (!authUserRef.current && phase === 'playing') {
-        await connectMultiplayerRoom('OPEN_WORLD');
+      if (!authUserRef.current && (wsClientRef.current || phase === 'playing')) {
+        const targetCode = activeSession?.session.joinCode || 'OPEN_WORLD';
+        await connectMultiplayerRoom(targetCode, saved);
       }
     },
-    [connectMultiplayerRoom, phase],
+    [activeSession, connectMultiplayerRoom, phase],
   );
 
   const handleLeaveSession = useCallback(() => {
@@ -1598,6 +1650,7 @@ export default function App() {
           onSignOut={handleSignOutGoogle}
           onUpdateGuestName={handleUpdateGuestName}
           onJoinSession={handleJoinSession}
+          onCreatePinRoom={handleCreatePinRoom}
           onLeaveSession={handleLeaveSession}
           onOpenTeacherMode={() => void openSecretTeacherAccess()}
           onClose={() => setModal('none')}

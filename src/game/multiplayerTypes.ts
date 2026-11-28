@@ -1,6 +1,6 @@
-import type { CharacterAnimState, EmoteKind } from './characterAnimator';
-import type { ElevatorDoorState } from './elevatorSystem';
-import type { CharacterCustomization, VehicleKind } from './types';
+import type { CharacterAnimState, EmoteKind } from './characterAnimator.ts';
+import type { ElevatorDoorState } from './elevatorSystem.ts';
+import type { CharacterCustomization, VehicleKind } from './types.ts';
 
 export type UserRole = 'student' | 'teacher';
 

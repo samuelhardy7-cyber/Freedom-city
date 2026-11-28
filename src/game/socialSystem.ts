@@ -1,5 +1,5 @@
-import type { SocialModerationConfig } from './questionTypes';
-import type { ChatMessageRecord, SocialGroupSnapshot } from './multiplayerTypes';
+import type { SocialModerationConfig } from './questionTypes.ts';
+import type { ChatMessageRecord, SocialGroupSnapshot } from './multiplayerTypes.ts';
 
 export const DEFAULT_SOCIAL_CONFIG: SocialModerationConfig = {
   chatEnabled: true,

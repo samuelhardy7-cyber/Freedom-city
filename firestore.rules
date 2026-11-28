@@ -32,7 +32,7 @@ service cloud.firestore {
     }
 
     function isBootstrappedTeacher() {
-      return isVerifiedEmail() && request.auth.token.email == 'samuelhardy7@gmail.com';
+      return isVerifiedEmail() && request.auth.token.email.lower() == 'samuelhardy7@gmail.com';
     }
 
     function isTeacher() {
@@ -256,16 +256,18 @@ service cloud.firestore {
       allow update: if isValidId(userId)
         && isVerifiedEmail()
         && isValidUserProfile(incoming())
-        && incoming().uid == existing().uid
-        && incoming().email == existing().email
-        && incoming().createdAt == existing().createdAt
+        && (!('uid' in existing()) || incoming().uid == existing().uid)
+        && (!('email' in existing()) || incoming().email.lower() == existing().email.lower())
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
         && incoming().updatedAt == request.time
         && (
           isTeacher()
           || (
             isOwner(userId)
-            && incoming().role == existing().role
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+            && incoming().uid == request.auth.uid
+            && incoming().email.lower() == request.auth.token.email.lower()
+            && incoming().role == (!('role' in existing()) ? 'student' : existing().role)
+            && (!('createdAt' in existing()) || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']))
           )
         );
       allow delete: if false;

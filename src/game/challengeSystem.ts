@@ -1,11 +1,11 @@
-import type { ChallengeModeSettings } from './questionTypes';
+import type { ChallengeModeSettings } from './questionTypes.ts';
 import type {
   ChallengeLeaderboardEntry,
   ChallengeSessionState,
   RemotePlayerState,
   SocialGroupSnapshot,
   TeamScoreEntry,
-} from './multiplayerTypes';
+} from './multiplayerTypes.ts';
 
 export const DEFAULT_CHALLENGE_SETTINGS: ChallengeModeSettings = {
   mode: 'knowledge_race',

@@ -1,5 +1,5 @@
-import type { CityLayout, VehicleKind, VehicleSpec, VehicleState } from './types';
-import { CITY_LAYOUT, getGroundHeightAt, WATER_SURFACE_Y } from './worldData';
+import type { CityLayout, VehicleKind, VehicleSpec, VehicleState } from './types.ts';
+import { CITY_LAYOUT, getGroundHeightAt, WATER_SURFACE_Y } from './worldData.ts';
 
 export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
   sedan: {

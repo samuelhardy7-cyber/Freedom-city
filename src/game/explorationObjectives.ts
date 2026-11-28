@@ -1,4 +1,4 @@
-import type { PlayerQuizProgress, PublicQuestionDatabase, QuestionDatabase } from './questionTypes';
+import type { PlayerQuizProgress, PublicQuestionDatabase, QuestionDatabase } from './questionTypes.ts';
 
 export interface ExplorationObjectiveDef {
   id: string;

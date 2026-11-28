@@ -1,4 +1,4 @@
-import type { BuildingCategory } from './types';
+import type { BuildingCategory } from './types.ts';
 
 export type QuestionType = 'multiple_choice' | 'true_false';
 

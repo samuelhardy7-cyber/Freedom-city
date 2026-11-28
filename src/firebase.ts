@@ -35,7 +35,10 @@ import {
   buildUserProfileUpdatePayload,
   splitIntoBatchChunks,
 } from './game/firestorePayloads';
+import { formatFirebaseAuthError, validateEmailAddress } from './game/authErrors';
 import type { QuestionDatabase } from './game/questionTypes';
+
+export { formatFirebaseAuthError, validateEmailAddress };
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -110,10 +113,6 @@ export async function testConnection(): Promise<void> {
 }
 
 void testConnection();
-
-import { formatFirebaseAuthError, validateEmailAddress } from './game/authErrors';
-
-export { formatFirebaseAuthError, validateEmailAddress };
 
 export async function signInWithGooglePopup(): Promise<User> {
   try {
@@ -235,16 +234,45 @@ export async function syncUserProfileToFirestore(
       return;
     }
 
+    const existingData = existingSnap.data() as Record<string, unknown> | undefined;
     const updatePayload = buildUserProfileUpdatePayload({
       displayName: user.displayName,
       email: user.email,
       photoURL: user.photoURL,
     });
+    const hasCompleteCoreFields =
+      Boolean(existingData) &&
+      typeof existingData?.uid === 'string' &&
+      typeof existingData?.email === 'string' &&
+      (existingData?.role === 'student' || existingData?.role === 'teacher') &&
+      Boolean(existingData?.createdAt);
+
     try {
-      await updateDoc(userRef, {
-        ...updatePayload,
-        updatedAt: serverTimestamp(),
-      });
+      if (hasCompleteCoreFields) {
+        await updateDoc(userRef, {
+          ...updatePayload,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        const safeRole =
+          existingData?.role === 'teacher' || role === 'teacher' ? 'teacher' : 'student';
+        const repairPayload = buildUserProfileCreatePayload({
+          uid: user.uid,
+          displayName: updatePayload.displayName,
+          email:
+            typeof existingData?.email === 'string' && existingData.email.trim()
+              ? existingData.email
+              : user.email,
+          photoURL: updatePayload.photoURL,
+          role: safeRole,
+        });
+        if (!repairPayload) return;
+        await setDoc(userRef, {
+          ...repairPayload,
+          createdAt: existingData?.createdAt ?? serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, userPath);
     }

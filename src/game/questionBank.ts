@@ -1,7 +1,7 @@
-import { DEFAULT_CHALLENGE_SETTINGS } from './challengeSystem';
-import { DEFAULT_EXPLORATION_OBJECTIVES } from './explorationObjectives';
-import { DEFAULT_KP_DIFFICULTY_REWARDS, resolveQuestionKpReward } from './rewardShopCatalog';
-import { DEFAULT_SOCIAL_CONFIG } from './socialSystem';
+import { DEFAULT_CHALLENGE_SETTINGS } from './challengeSystem.ts';
+import { DEFAULT_EXPLORATION_OBJECTIVES } from './explorationObjectives.ts';
+import { DEFAULT_KP_DIFFICULTY_REWARDS, resolveQuestionKpReward } from './rewardShopCatalog.ts';
+import { DEFAULT_SOCIAL_CONFIG } from './socialSystem.ts';
 import type {
   AnswerKey,
   BulkImportPreviewResult,
@@ -22,7 +22,7 @@ import type {
   QuestionValidationResult,
   SubjectDefinition,
   TeacherConfig,
-} from './questionTypes';
+} from './questionTypes.ts';
 
 const SUBJECT_PALETTE = [
   '#38bdf8',

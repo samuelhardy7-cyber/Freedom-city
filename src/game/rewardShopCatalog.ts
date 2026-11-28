@@ -12,13 +12,13 @@ import type {
   TopStyleId,
   WatchSlotId,
   BackpackSlotId,
-} from './types';
+} from './types.ts';
 import type {
   KpDifficultyRewards,
   QuestionDifficulty,
   ShopItemOverride,
   TeacherConfig,
-} from './questionTypes';
+} from './questionTypes.ts';
 
 export type RewardShopCategory = 'clothing' | 'accessories' | 'characters';
 

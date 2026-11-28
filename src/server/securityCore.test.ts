@@ -10,6 +10,7 @@ import {
   PinRateLimiter,
   TeacherTokenManager,
   hashPin,
+  normalizeGuestPlayerId,
   resolveCallerAuthorization,
   validatePinFormat,
   verifyPinHash,
@@ -633,4 +634,54 @@ test('GameBackendStore replaceQuestionDatabase sanitizes placementScope, targetB
   assert.equal(saved.questions[1].placementScope, 'both');
   assert.equal(saved.questions[1].targetBuildingId, null);
   assert.equal(saved.questions[1].floorPlacement, null);
+});
+
+test('GameBackendStore supports multi-device quick PIN rooms and guest scoreboard sync without login', () => {
+  const store = new GameBackendStore({ persistPath: null });
+
+  // normalizeGuestPlayerId namespaces cleanly and strips unsafe chars
+  assert.equal(normalizeGuestPlayerId('tab_abc123'), 'guest:tab_abc123');
+  assert.equal(normalizeGuestPlayerId('guest:tab_xyz999'), 'guest:tab_xyz999');
+  assert.ok(normalizeGuestPlayerId('x').startsWith('guest:'));
+
+  // Create quick room with auto 6-digit numeric PIN
+  const created = store.createQuickPinRoom({ hostName: 'Andi' });
+  assert.equal(created.ok, true);
+  assert.ok(created.session);
+  assert.match(created.session.joinCode, /^\d{6}$/);
+  assert.equal(created.session.status, 'active');
+
+  // Create quick room with custom PIN and reject duplicate active custom PIN
+  const custom = store.createQuickPinRoom({ customPin: '778899', hostName: 'Budi' });
+  assert.equal(custom.ok, true);
+  assert.equal(custom.session?.joinCode, '778899');
+  const dup = store.createQuickPinRoom({ customPin: '778899', hostName: 'Cici' });
+  assert.equal(dup.ok, false);
+
+  // Two guest devices join via PIN alone
+  const pin = created.session.joinCode;
+  const g1 = normalizeGuestPlayerId('tab_dev_1');
+  const g2 = normalizeGuestPlayerId('tab_dev_2');
+  const j1 = store.joinSession({ joinCode: pin, playerId: g1, displayName: 'Andi' });
+  const j2 = store.joinSession({ joinCode: pin, playerId: g2, displayName: 'Rina' });
+  assert.equal(j1.ok, true);
+  assert.equal(j2.ok, true);
+  assert.equal(j2.snapshot?.onlineCount, 2);
+
+  // Guest quiz submission using normalized playerId updates the PIN room scoreboard snapshot
+  const q = store.getFullDatabase().questions[0];
+  const quizRes = store.submitQuizAnswer({
+    playerKey: g1,
+    displayName: 'Andi',
+    questionId: q.id,
+    selectedAnswer: q.correctAnswer,
+    sessionId: created.session.id,
+    txId: 'tx_guest_pin_quiz_1',
+  });
+  assert.equal(quizRes.outcome.isCorrect, true);
+  assert.ok(quizRes.sessionSnapshot);
+  const andiInRoster = quizRes.sessionSnapshot.players.find((p) => p.playerId === g1);
+  assert.ok(andiInRoster);
+  assert.ok(andiInRoster.pointsEarned > 0);
+  assert.equal(andiInRoster.questionsCompleted, 1);
 });

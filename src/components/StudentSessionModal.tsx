@@ -1,13 +1,17 @@
 import { useState, type FC, type FormEvent } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
+  KeyRound,
   Lock,
   LogIn,
   LogOut,
   Mail,
   MapPin,
+  Plus,
   Radio,
   Users,
   Wifi,
@@ -37,7 +41,8 @@ interface StudentSessionModalProps {
   onResendVerification?: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onUpdateGuestName?: (name: string) => Promise<void>;
-  onJoinSession: (joinCode: string) => Promise<void>;
+  onJoinSession: (joinCode: string, explicitName?: string) => Promise<void>;
+  onCreatePinRoom?: (customPin?: string, explicitName?: string) => Promise<string>;
   onLeaveSession: () => void;
   onOpenTeacherMode?: () => void;
   onClose: () => void;
@@ -67,6 +72,7 @@ export const StudentSessionModal: FC<StudentSessionModalProps> = ({
   onSignOut,
   onUpdateGuestName,
   onJoinSession,
+  onCreatePinRoom,
   onLeaveSession,
   onOpenTeacherMode,
   onClose,
@@ -75,6 +81,8 @@ export const StudentSessionModal: FC<StudentSessionModalProps> = ({
   const [nameInput, setNameInput] = useState(guestDisplayName);
   const [savingName, setSavingName] = useState(false);
   const [joining, setJoining] = useState(false);
+  const [creatingRoom, setCreatingRoom] = useState(false);
+  const [copiedPin, setCopiedPin] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
@@ -152,18 +160,45 @@ export const StudentSessionModal: FC<StudentSessionModalProps> = ({
     e.preventDefault();
     const cleaned = joinCode.trim().toUpperCase();
     if (!cleaned || cleaned.length < 4) {
-      setLocalError('Enter the classroom session join code shared by your teacher.');
+      setLocalError('Masukkan PIN room (minimal 4 karakter/angka, contoh: 482910 atau URB482).');
       return;
     }
     setLocalError(null);
+    setInfoNotice(null);
     setJoining(true);
     try {
-      await onJoinSession(cleaned);
+      await onJoinSession(cleaned, !authUser ? nameInput : undefined);
       setJoinCode('');
+      setInfoNotice(`Berhasil terhubung ke room PIN ${cleaned}!`);
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Unable to join session.');
+      setLocalError(err instanceof Error ? err.message : 'Gagal bergabung ke room PIN.');
     } finally {
       setJoining(false);
+    }
+  };
+
+  const handleCreateQuickPin = async () => {
+    if (!onCreatePinRoom) return;
+    setLocalError(null);
+    setInfoNotice(null);
+    setCreatingRoom(true);
+    try {
+      const createdPin = await onCreatePinRoom(undefined, !authUser ? nameInput : undefined);
+      setInfoNotice(`Room multi-device dibuat! Bagikan PIN ${createdPin} ke perangkat lain.`);
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'Gagal membuat room PIN baru.');
+    } finally {
+      setCreatingRoom(false);
+    }
+  };
+
+  const handleCopyPin = (pin: string) => {
+    try {
+      void navigator.clipboard?.writeText(pin);
+      setCopiedPin(true);
+      window.setTimeout(() => setCopiedPin(false), 1800);
+    } catch {
+      // ignore
     }
   };
 
@@ -239,15 +274,98 @@ export const StudentSessionModal: FC<StudentSessionModalProps> = ({
           </div>
         )}
 
+        {/* Multi-Device PIN Section (Works immediately with PIN only, no login required) */}
+        <div className="rounded-xl border border-sky-400/35 bg-sky-950/25 p-3.5 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300">
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Multi-Device Real-Time (Cukup Masukkan PIN)</span>
+              </div>
+              <div className="text-[11px] text-slate-300 mt-0.5">
+                Main bersama antar perangkat secara langsung hanya dengan memasukkan PIN room, tanpa wajib login.
+              </div>
+            </div>
+          </div>
+
+          {!authUser && onUpdateGuestName && (
+            <form onSubmit={handleSaveName} className="flex gap-2">
+              <input
+                type="text"
+                maxLength={22}
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                data-testid="guest-name-input"
+                placeholder="Nama Pemain Anda (mis. Andi)"
+                className="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-white/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+              />
+              <button
+                type="submit"
+                disabled={savingName}
+                data-testid="guest-name-save"
+                className="px-3.5 py-1.5 rounded-lg bg-slate-800 border border-white/15 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors shrink-0"
+              >
+                {savingName ? 'Menyimpan...' : 'Set Nama'}
+              </button>
+            </form>
+          )}
+
+          <form onSubmit={handleJoinSubmit} className="space-y-2">
+            <label className="block text-[11px] font-semibold text-slate-200">
+              Masukkan PIN Room untuk Gabung Multi-Device
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                maxLength={12}
+                value={joinCode}
+                onChange={(e) => {
+                  setLocalError(null);
+                  setJoinCode(e.target.value.toUpperCase());
+                }}
+                data-testid="session-join-code-input"
+                placeholder="Contoh: 482910"
+                className="flex-1 px-3.5 py-2 rounded-lg bg-slate-950 border border-white/15 font-mono-hud text-sm uppercase tracking-widest text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+              />
+              <button
+                type="submit"
+                disabled={joining || creatingRoom}
+                data-testid="session-join-submit"
+                className="px-4 py-2 rounded-lg bg-sky-500 text-slate-950 font-semibold text-xs sm:text-sm hover:bg-sky-400 transition-colors disabled:opacity-60 shrink-0"
+              >
+                {joining ? 'Gabung...' : 'Gabung PIN'}
+              </button>
+            </div>
+          </form>
+
+          {onCreatePinRoom && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10">
+              <span className="text-[11px] text-slate-400">
+                Belum punya PIN? Buat room baru untuk dibagikan ke teman:
+              </span>
+              <button
+                type="button"
+                disabled={creatingRoom || joining}
+                data-testid="session-create-pin-btn"
+                onClick={() => void handleCreateQuickPin()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-xs font-semibold hover:bg-emerald-500/30 transition-colors disabled:opacity-60"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{creatingRoom ? 'Membuat PIN...' : 'Buat Room PIN Baru'}</span>
+              </button>
+            </div>
+          )}
+        </div>
+
         {/* Account Section */}
         <div className="rounded-xl border border-white/10 bg-slate-900/80 p-3.5 space-y-3">
           {!authUser ? (
             <>
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <div className="text-xs font-semibold text-white">Playing in Open World City</div>
+                  <div className="text-xs font-semibold text-white">Akun Pemain (Opsional)</div>
                   <div className="text-[11px] text-slate-400 mt-0.5">
-                    Sign in with Email or Google to save Knowledge Points and join Classroom Sessions.
+                    Login Email atau Google untuk menyimpan Knowledge Points, akses Reward Shop, atau Teacher Mode.
                   </div>
                 </div>
               </div>
@@ -381,28 +499,6 @@ export const StudentSessionModal: FC<StudentSessionModalProps> = ({
                 <LogIn className="w-3.5 h-3.5" />
                 <span>{authLoading ? 'Signing in...' : 'Continue with Google'}</span>
               </button>
-
-              {onUpdateGuestName && (
-                <form onSubmit={handleSaveName} className="flex gap-2 pt-2 border-t border-white/10">
-                  <input
-                    type="text"
-                    maxLength={22}
-                    value={nameInput}
-                    onChange={(e) => setNameInput(e.target.value)}
-                    data-testid="guest-name-input"
-                    placeholder="Guest Player Name (e.g. Alex)"
-                    className="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-white/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
-                  />
-                  <button
-                    type="submit"
-                    disabled={savingName}
-                    data-testid="guest-name-save"
-                    className="px-3.5 py-1.5 rounded-lg bg-slate-800 border border-white/15 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors shrink-0"
-                  >
-                    {savingName ? 'Saving...' : 'Set Name'}
-                  </button>
-                </form>
-              )}
             </>
           ) : (
             <div className="space-y-2">
@@ -467,48 +563,28 @@ export const StudentSessionModal: FC<StudentSessionModalProps> = ({
           )}
         </div>
 
-        {/* Classroom Join Code Form (available whenever signed in and not already inside a private classroom session) */}
-        {authUser && (!activeSession || isOpenWorld) && (
-          <form onSubmit={handleJoinSubmit} className="space-y-2.5 rounded-xl border border-white/10 bg-slate-900/60 p-3.5">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                Join Private Classroom Session (Optional)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  maxLength={10}
-                  value={joinCode}
-                  onChange={(e) => {
-                    setLocalError(null);
-                    setJoinCode(e.target.value.toUpperCase());
-                  }}
-                  data-testid="session-join-code-input"
-                  placeholder="e.g. URB482"
-                  className="flex-1 px-3.5 py-2 rounded-lg bg-slate-950 border border-white/15 font-mono-hud text-sm uppercase tracking-widest text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
-                />
-                <button
-                  type="submit"
-                  disabled={joining}
-                  data-testid="session-join-submit"
-                  className="px-4 py-2 rounded-lg bg-sky-500 text-slate-950 font-semibold text-xs sm:text-sm hover:bg-sky-400 transition-colors disabled:opacity-60 shrink-0"
-                >
-                  {joining ? 'Joining...' : 'Join Class'}
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
-
-        {/* Active Live Roster (for Open World OR Classroom Session) */}
+        {/* Active Live Roster (for Open World OR PIN Multi-Device Room) */}
         {activeSession && (
           <div className="space-y-3.5">
             <div className="rounded-xl border border-sky-400/35 bg-sky-950/25 p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono-hud text-xs font-bold px-2 py-0.5 rounded bg-slate-900 border border-white/15 text-amber-300">
+                  <span
+                    data-testid="session-active-pin-code"
+                    className="font-mono-hud text-xs font-bold px-2.5 py-0.5 rounded bg-slate-900 border border-amber-400/35 text-amber-300"
+                  >
                     {activeSession.session.joinCode}
                   </span>
+                  {!isOpenWorld && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyPin(activeSession.session.joinCode)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 border border-white/15 text-[10px] font-semibold text-slate-200 hover:bg-slate-700"
+                    >
+                      {copiedPin ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                      <span>{copiedPin ? 'Disalin' : 'Salin PIN'}</span>
+                    </button>
+                  )}
                   <span className="text-xs text-slate-300 font-medium">
                     {activeSession.session.subject}
                   </span>

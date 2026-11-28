@@ -83,6 +83,7 @@ async function apiJson<T>(
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'X-Guest-Player-Id': getGuestId(),
+    'X-Tab-Guest-Id': getTabMultiplayerGuestId(),
     ...(options?.headers as Record<string, string> | undefined),
   };
   if (options?.idToken) {
@@ -153,6 +154,7 @@ export async function submitQuizAnswerToServer(params: {
   selectedAnswer: AnswerKey;
   sessionId?: string | null;
   txId?: string | null;
+  displayName?: string | null;
 }): Promise<{
   outcome: PlayerSubmissionOutcome;
   progress: PlayerQuizProgress;
@@ -170,6 +172,7 @@ export async function submitQuizAnswerToServer(params: {
       selectedAnswer: params.selectedAnswer,
       sessionId: params.sessionId || null,
       txId: params.txId || null,
+      displayName: params.idToken ? undefined : (params.displayName || getSavedGuestDisplayName() || undefined),
     }),
   });
 }
@@ -374,14 +377,36 @@ export async function deleteTeacherSession(
   });
 }
 
+export async function createQuickPinRoom(params?: {
+  idToken?: string | null;
+  customPin?: string;
+  name?: string;
+  hostName?: string;
+}): Promise<{ snapshot: MultiplayerSessionSnapshot }> {
+  return apiJson('/api/sessions/quick-room', {
+    method: 'POST',
+    idToken: params?.idToken || null,
+    body: JSON.stringify({
+      customPin: params?.customPin,
+      name: params?.name,
+      hostName: params?.hostName || getSavedGuestDisplayName() || undefined,
+    }),
+  });
+}
+
 export async function checkJoinSession(
-  idToken: string,
+  idToken: string | null,
   joinCode: string,
+  displayName?: string,
 ): Promise<{ snapshot: MultiplayerSessionSnapshot }> {
   return apiJson('/api/sessions/join-check', {
     method: 'POST',
     idToken,
-    body: JSON.stringify({ joinCode }),
+    body: JSON.stringify({
+      joinCode,
+      guestId: idToken ? undefined : getTabMultiplayerGuestId(),
+      displayName: idToken ? undefined : (displayName ?? getSavedGuestDisplayName()),
+    }),
   });
 }
 
@@ -428,10 +453,10 @@ export class MultiplayerWsClient {
     this.joinCode = joinCode.trim().toUpperCase();
     this.avatar = avatar;
     this.reconnectAttempts = 0;
-    await this.openSocket();
+    await this.openSocket(true);
   }
 
-  private async openSocket(): Promise<void> {
+  private async openSocket(awaitHandshake = false): Promise<void> {
     this.clearTimers();
     if (this.ws) {
       try {
@@ -443,91 +468,123 @@ export class MultiplayerWsClient {
     }
 
     const token = await this.getToken();
-    const isPublicOpenWorld = this.joinCode === 'OPEN_WORLD';
-    if (!token && !isPublicOpenWorld) {
-      this.callbacks.onError('UNAUTHORIZED', 'Google sign-in is required for classroom sessions.');
-      this.callbacks.onConnectionChange('disconnected');
-      return;
-    }
 
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const url = `${proto}//${window.location.host}/ws/multiplayer`;
     const ws = new WebSocket(url);
     this.ws = ws;
 
-    ws.onopen = () => {
-      this.reconnectAttempts = 0;
-      const msg: ClientWsMessage = {
-        type: 'auth:join',
-        token: token || undefined,
-        guestId: token ? undefined : getTabMultiplayerGuestId(),
-        displayName: token ? undefined : this.getDisplayName(),
-        joinCode: this.joinCode,
-        avatar: this.avatar,
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const settleResolve = () => {
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
       };
-      ws.send(JSON.stringify(msg));
-      this.pingTimer = window.setInterval(() => {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'ping', ts: Date.now() } satisfies ClientWsMessage));
+      const settleReject = (err: Error) => {
+        if (!settled) {
+          settled = true;
+          if (awaitHandshake) {
+            reject(err);
+          } else {
+            resolve();
+          }
         }
-      }, 8000);
-    };
+      };
 
-    ws.onmessage = (evt) => {
-      let data: ServerWsMessage;
-      try {
-        data = JSON.parse(String(evt.data)) as ServerWsMessage;
-      } catch {
-        return;
-      }
-      if (data.type === 'session:joined') {
-        this.callbacks.onConnectionChange('connected');
-        this.callbacks.onJoined(data.selfPlayerId, data.snapshot);
-      } else if (data.type === 'session:state') {
-        this.callbacks.onSessionState(data.snapshot);
-      } else if (data.type === 'player:delta') {
-        this.callbacks.onPlayerDelta(data);
-      } else if (data.type === 'player:left') {
-        this.callbacks.onPlayerLeft(data);
-      } else if (data.type === 'elevator:state') {
-        this.callbacks.onElevatorState?.(data);
-      } else if (data.type === 'social:chat_msg') {
-        this.callbacks.onChatMessage?.(data.message);
-      } else if (data.type === 'social:emote_event') {
-        this.callbacks.onEmoteEvent?.(data);
-      } else if (data.type === 'social:groups_state') {
-        this.callbacks.onGroupsState?.(data.groups);
-      } else if (data.type === 'challenge:state') {
-        this.callbacks.onChallengeState?.(data.challengeState);
-      } else if (data.type === 'session:error') {
-        this.callbacks.onError(data.code, data.message);
-        if (data.code === 'DUPLICATE_LOGIN' || data.code === 'SESSION_ENDED' || data.code === 'SESSION_FULL') {
-          this.closedManually = true;
+      const handshakeTimeout = window.setTimeout(() => {
+        settleResolve();
+      }, 6000);
+
+      ws.onopen = () => {
+        this.reconnectAttempts = 0;
+        const msg: ClientWsMessage = {
+          type: 'auth:join',
+          token: token || undefined,
+          guestId: token ? undefined : getTabMultiplayerGuestId(),
+          displayName: token ? undefined : this.getDisplayName(),
+          joinCode: this.joinCode,
+          avatar: this.avatar,
+        };
+        ws.send(JSON.stringify(msg));
+        this.pingTimer = window.setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'ping', ts: Date.now() } satisfies ClientWsMessage));
+          }
+        }, 8000);
+      };
+
+      ws.onmessage = (evt) => {
+        let data: ServerWsMessage;
+        try {
+          data = JSON.parse(String(evt.data)) as ServerWsMessage;
+        } catch {
+          return;
         }
-      }
-    };
+        if (data.type === 'session:joined') {
+          window.clearTimeout(handshakeTimeout);
+          this.callbacks.onConnectionChange('connected');
+          this.callbacks.onJoined(data.selfPlayerId, data.snapshot);
+          settleResolve();
+        } else if (data.type === 'session:state') {
+          this.callbacks.onSessionState(data.snapshot);
+        } else if (data.type === 'player:delta') {
+          this.callbacks.onPlayerDelta(data);
+        } else if (data.type === 'player:left') {
+          this.callbacks.onPlayerLeft(data);
+        } else if (data.type === 'elevator:state') {
+          this.callbacks.onElevatorState?.(data);
+        } else if (data.type === 'social:chat_msg') {
+          this.callbacks.onChatMessage?.(data.message);
+        } else if (data.type === 'social:emote_event') {
+          this.callbacks.onEmoteEvent?.(data);
+        } else if (data.type === 'social:groups_state') {
+          this.callbacks.onGroupsState?.(data.groups);
+        } else if (data.type === 'challenge:state') {
+          this.callbacks.onChallengeState?.(data.challengeState);
+        } else if (data.type === 'session:error') {
+          window.clearTimeout(handshakeTimeout);
+          this.callbacks.onError(data.code, data.message);
+          if (
+            data.code === 'DUPLICATE_LOGIN' ||
+            data.code === 'SESSION_ENDED' ||
+            data.code === 'SESSION_FULL' ||
+            data.code === 'SESSION_NOT_FOUND' ||
+            data.code === 'UNAUTHORIZED'
+          ) {
+            this.closedManually = true;
+          }
+          settleReject(new Error(data.message));
+        }
+      };
 
-    ws.onclose = () => {
-      this.clearTimers();
-      if (this.closedManually) {
-        this.callbacks.onConnectionChange('disconnected');
-        return;
-      }
-      if (this.reconnectAttempts < 6) {
-        this.reconnectAttempts++;
-        this.callbacks.onConnectionChange('reconnecting');
-        const delay = Math.min(8000, 900 * Math.pow(1.6, this.reconnectAttempts - 1));
-        this.reconnectTimer = window.setTimeout(() => {
-          void this.openSocket();
-        }, delay);
-      } else {
-        this.callbacks.onConnectionChange('disconnected');
-      }
-    };
+      ws.onclose = () => {
+        window.clearTimeout(handshakeTimeout);
+        this.clearTimers();
+        if (!settled) {
+          settleReject(new Error('Koneksi room multiplayer terputus.'));
+        }
+        if (this.closedManually) {
+          this.callbacks.onConnectionChange('disconnected');
+          return;
+        }
+        if (this.reconnectAttempts < 6) {
+          this.reconnectAttempts++;
+          this.callbacks.onConnectionChange('reconnecting');
+          const delay = Math.min(8000, 900 * Math.pow(1.6, this.reconnectAttempts - 1));
+          this.reconnectTimer = window.setTimeout(() => {
+            void this.openSocket(false);
+          }, delay);
+        } else {
+          this.callbacks.onConnectionChange('disconnected');
+        }
+      };
 
-    ws.onerror = () => {
-      // handled cleanly in onclose
-    };
+      ws.onerror = () => {
+        // handled cleanly in onclose
+      };
+    });
   }
 
   public sendPlayerUpdate(payload: {

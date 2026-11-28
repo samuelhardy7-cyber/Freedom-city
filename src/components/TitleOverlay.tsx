@@ -187,10 +187,10 @@ export const TitleOverlay: FC<TitleOverlayProps> = ({
             <Users className="w-4 h-4" />
             <span>
               {activeSession
-                ? `Session: ${activeSession.session.joinCode}`
+                ? `PIN: ${activeSession.session.joinCode}`
                 : authUser
-                  ? 'Join Classroom Session'
-                  : 'Sign In / Join Session'}
+                  ? 'Multiplayer PIN / Room'
+                  : 'Multiplayer PIN / Login'}
             </span>
           </button>
 

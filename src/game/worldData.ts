@@ -21,7 +21,7 @@ import type {
   StreetLampSpec,
   TrafficSignSpec,
   TreeSpec,
-} from './types';
+} from './types.ts';
 
 export const DISTRICT_LABELS: Record<DistrictId, string> = {
   downtown: 'Downtown Core',

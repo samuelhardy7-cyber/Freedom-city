@@ -6,9 +6,9 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { ClientWsMessage, ServerWsMessage, SessionStatus } from './src/game/multiplayerTypes';
-import type { AnswerKey, QuestionDatabase } from './src/game/questionTypes';
-import type { CharacterCustomization } from './src/game/types';
+import type { ClientWsMessage, ServerWsMessage, SessionStatus } from './src/game/multiplayerTypes.ts';
+import type { AnswerKey, QuestionDatabase } from './src/game/questionTypes.ts';
+import type { CharacterCustomization } from './src/game/types.ts';
 import {
   BOOTSTRAPPED_TEACHER_EMAIL,
   GameBackendStore,
@@ -16,8 +16,9 @@ import {
   PUBLIC_OPEN_WORLD_SESSION_ID,
   PinRateLimiter,
   TeacherTokenManager,
+  normalizeGuestPlayerId,
   resolveCallerAuthorization,
-} from './src/server/securityCore';
+} from './src/server/securityCore.ts';
 
 interface FirebaseAppletConfig {
   projectId?: string;
@@ -147,9 +148,40 @@ const VALID_NPC_GOALS = new Set([
   'explore_shop',
 ]);
 
+function resolveGuestIdentity(
+  rawGuestId: unknown,
+  rawDisplayName: unknown,
+): { playerId: string; displayName: string } {
+  const playerId = normalizeGuestPlayerId(
+    typeof rawGuestId === 'string' ? rawGuestId : '',
+  );
+  const cleanName = String(rawDisplayName || '')
+    .replace(/[\r\n<>]/g, '')
+    .trim()
+    .slice(0, 22);
+  const suffix = playerId.slice(-4).toUpperCase();
+  return {
+    playerId,
+    displayName: cleanName || `Citizen-${suffix}`,
+  };
+}
+
+function resolveHttpPlayerKey(req: express.Request, caller: VerifiedCaller | null): string {
+  if (caller) return caller.uid;
+  const tabId = req.headers['x-tab-guest-id'];
+  if (typeof tabId === 'string' && tabId.trim()) {
+    return normalizeGuestPlayerId(tabId);
+  }
+  return String(req.headers['x-guest-player-id'] || 'guest_local');
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true });
+  });
 
   const callNpcGeminiWithRetry = async (
     ai: GoogleGenAI,
@@ -396,7 +428,7 @@ async function startServer() {
   // --- Student-Safe Sanitized Public Question Bank (NEVER leaks correctAnswer or explanation) ---
   app.get('/api/quiz/public', async (req, res) => {
     const caller = await verifyFirebaseBearer(req.headers.authorization);
-    const playerKey = caller?.uid || String(req.headers['x-guest-player-id'] || 'guest_local');
+    const playerKey = resolveHttpPlayerKey(req, caller);
     res.json({
       database: store.getPublicDatabase(),
       progress: store.getPlayerProgress(playerKey),
@@ -406,12 +438,13 @@ async function startServer() {
   // --- Server-Authoritative Quiz Answer Evaluation & Atomic KP Claim ---
   app.post('/api/quiz/submit', async (req, res) => {
     const caller = await verifyFirebaseBearer(req.headers.authorization);
-    const playerKey = caller?.uid || String(req.headers['x-guest-player-id'] || 'guest_local');
-    const { questionId, selectedAnswer, sessionId, txId } = req.body as {
+    const playerKey = resolveHttpPlayerKey(req, caller);
+    const { questionId, selectedAnswer, sessionId, txId, displayName } = req.body as {
       questionId?: string;
       selectedAnswer?: AnswerKey;
       sessionId?: string | null;
       txId?: string | null;
+      displayName?: string | null;
     };
 
     if (
@@ -425,9 +458,14 @@ async function startServer() {
       return;
     }
 
+    const cleanGuestDisplay =
+      !caller && displayName
+        ? String(displayName).replace(/[\r\n<>]/g, '').trim().slice(0, 22)
+        : undefined;
+
     const result = store.submitQuizAnswer({
       playerKey,
-      displayName: caller?.displayName,
+      displayName: caller?.displayName || cleanGuestDisplay,
       questionId,
       selectedAnswer,
       sessionId: sessionId || null,
@@ -833,22 +871,50 @@ async function startServer() {
     res.json({ deleted: ok });
   });
 
-  // --- Student Session Lookup & Join Check (Authenticated Firebase account required) ---
+  // --- Quick PIN Room Creation (Works with or without login for instant multi-device play) ---
+  app.post('/api/sessions/quick-room', async (req, res) => {
+    const caller = await verifyFirebaseBearer(req.headers.authorization);
+    const body = req.body as {
+      customPin?: string;
+      name?: string;
+      hostName?: string;
+    };
+    const created = store.createQuickPinRoom({
+      customPin: body.customPin,
+      name: body.name,
+      hostName: caller?.displayName || body.hostName,
+    });
+    if (!created.ok || !created.session) {
+      res.status(409).json({ error: created.error || 'Gagal membuat room PIN.' });
+      return;
+    }
+    res.status(201).json({ snapshot: store.buildSessionSnapshot(created.session.id) });
+  });
+
+  // --- Multi-Device PIN Session Lookup & Join Check (Works with PIN alone OR signed-in account) ---
   app.post('/api/sessions/join-check', async (req, res) => {
     const caller = await verifyFirebaseBearer(req.headers.authorization);
-    if (!caller) {
-      res.status(401).json({ error: 'Please sign in before joining a classroom session.' });
-      return;
-    }
-    const { joinCode } = req.body as { joinCode?: string };
+    const { joinCode, guestId, displayName } = req.body as {
+      joinCode?: string;
+      guestId?: string;
+      displayName?: string;
+    };
     if (!joinCode?.trim()) {
-      res.status(400).json({ error: 'Session join code is required.' });
+      res.status(400).json({ error: 'Masukkan kode PIN room terlebih dahulu.' });
       return;
     }
+
+    const identity = caller
+      ? { playerId: caller.uid, displayName: caller.displayName }
+      : resolveGuestIdentity(
+          guestId || req.headers['x-tab-guest-id'] || req.headers['x-guest-player-id'],
+          displayName,
+        );
+
     const outcome = store.joinSession({
       joinCode,
-      playerId: caller.uid,
-      displayName: caller.displayName,
+      playerId: identity.playerId,
+      displayName: identity.displayName,
     });
     if (!outcome.ok || !outcome.snapshot) {
       const codeNum = outcome.code === 'SESSION_NOT_FOUND' ? 404 : 409;
@@ -880,20 +946,8 @@ async function startServer() {
 
       if (msg.type === 'auth:join') {
         const requestedCode = String(msg.joinCode || PUBLIC_OPEN_WORLD_CODE).trim().toUpperCase();
-        const isPublicOpenWorld = requestedCode === PUBLIC_OPEN_WORLD_CODE;
 
-        const caller = msg.token ? await verifyFirebaseIdToken(msg.token) : null;
-        const verifiedCaller = caller;
-
-        if (!verifiedCaller && !isPublicOpenWorld) {
-          sendWs(ws, {
-            type: 'session:error',
-            code: 'UNAUTHORIZED',
-            message: 'Account sign-in is required to join classroom sessions.',
-          });
-          ws.close(4001, 'Unauthorized');
-          return;
-        }
+        const verifiedCaller = msg.token ? await verifyFirebaseIdToken(msg.token) : null;
 
         let playerId: string;
         let displayName: string;
@@ -905,20 +959,10 @@ async function startServer() {
           const serverProf = store.getOrCreatePlayerProfile(verifiedCaller.uid, verifiedCaller.displayName);
           avatarToUse = serverProf.customization || msg.avatar;
         } else {
-          // Guest Open-World real-time identity (sandboxed to guest: prefix, never collides with verified UIDs)
-          const rawGuest = String(msg.guestId || '')
-            .replace(/[^a-zA-Z0-9_-]/g, '')
-            .slice(0, 32);
-          const suffix =
-            rawGuest.length >= 6
-              ? rawGuest
-              : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-          playerId = suffix.startsWith('guest_') ? `guest:${suffix}` : `guest:${suffix}`;
-          const cleanName = String(msg.displayName || '')
-            .replace(/[\r\n<>]/g, '')
-            .trim()
-            .slice(0, 22);
-          displayName = cleanName || `Citizen-${suffix.slice(-4).toUpperCase()}`;
+          // Guest real-time multi-device identity (sandboxed to guest: prefix, works for Open World & PIN rooms)
+          const guestIdentity = resolveGuestIdentity(msg.guestId, msg.displayName);
+          playerId = guestIdentity.playerId;
+          displayName = guestIdentity.displayName;
         }
 
         // Prevent duplicate simultaneous WebSocket session per playerId

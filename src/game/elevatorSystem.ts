@@ -1,4 +1,4 @@
-import type { InteriorElevator, InteriorElevatorFloor } from './types';
+import type { InteriorElevator, InteriorElevatorFloor } from './types.ts';
 
 export type ElevatorDoorState = 'closed' | 'opening' | 'open' | 'closing';
 

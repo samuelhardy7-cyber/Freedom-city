@@ -685,3 +685,50 @@ test('GameBackendStore supports multi-device quick PIN rooms and guest scoreboar
   assert.ok(andiInRoster.pointsEarned > 0);
   assert.equal(andiInRoster.questionsCompleted, 1);
 });
+
+test('GameBackendStore preserves high-altitude helicopter coordinates across cities', () => {
+  const store = new GameBackendStore({ persistPath: null });
+  store.joinSession({
+    joinCode: PUBLIC_OPEN_WORLD_CODE,
+    playerId: 'heli_pilot',
+    displayName: 'Dina',
+  });
+  const avatar = store.buildSessionSnapshot(PUBLIC_OPEN_WORLD_SESSION_ID)!.players[0].avatar;
+  const t0 = Date.now();
+
+  const takeoffHeli = store.updateRemotePlayerState(
+    PUBLIC_OPEN_WORLD_SESSION_ID,
+    'heli_pilot',
+    {
+      position: { x: -24, y: 76.2, z: -26 },
+      rotation: { yaw: 0.7 },
+      movementState: 'driving',
+      vehicleKind: 'helicopter',
+      currentBuilding: null,
+      currentFloor: 1,
+      currentActivity: 'Takeoff Helicopter',
+      avatar,
+    },
+    t0 + 1000,
+  );
+  assert.ok(takeoffHeli);
+
+  const flyingHeli = store.updateRemotePlayerState(
+    PUBLIC_OPEN_WORLD_SESSION_ID,
+    'heli_pilot',
+    {
+      position: { x: 18, y: 128, z: -10 },
+      rotation: { yaw: 0.7 },
+      movementState: 'driving',
+      vehicleKind: 'helicopter',
+      currentBuilding: null,
+      currentFloor: 1,
+      currentActivity: 'Flying Helicopter',
+      avatar,
+    },
+    t0 + 2500,
+  );
+  assert.ok(flyingHeli);
+  assert.equal(flyingHeli.vehicleKind, 'helicopter');
+  assert.equal(flyingHeli.position.y, 128);
+});

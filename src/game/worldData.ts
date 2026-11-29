@@ -91,11 +91,11 @@ function addParkedVehicle(
   vehicles.push({ id, x, y, z, rotY, kind, color });
   // Axis-aligned footprint scaled cleanly to vehicle orientation
   const isRotated90 = Math.abs(Math.sin(rotY)) > 0.7;
-  const baseW = kind === 'truck' ? 2.4 : 1.95;
-  const baseD = kind === 'truck' ? 6.2 : 4.3;
+  const baseW = kind === 'bus' ? 2.55 : kind === 'truck' ? 2.4 : 1.95;
+  const baseD = kind === 'bus' ? 9.0 : kind === 'truck' ? 6.2 : 4.4;
   const w = isRotated90 ? baseD : baseW;
   const d = isRotated90 ? baseW : baseD;
-  const h = kind === 'truck' ? 2.8 : 1.65;
+  const h = kind === 'bus' ? 3.1 : kind === 'truck' ? 2.8 : 1.65;
   pushCollider(colliders, `veh_${id}`, x, z, w, d, y, y + h, 'vehicle', false);
 }
 
@@ -112,6 +112,69 @@ function createCityLayout(): CityLayout {
   const benches: BenchSpec[] = [];
   const fountains: FountainSpec[] = [];
   const colliders: ColliderBox[] = [];
+
+  // Shared helper to add a 100%-enterable building in any city
+  const addCityBuilding = (
+    spec: BuildingSpec,
+    ent: {
+      name: string;
+      category: BuildingEntranceSpec['category'];
+      subtype: BuildingEntranceSpec['subtype'];
+      doorSide?: 'south' | 'north' | 'west' | 'east';
+      doorStyle?: BuildingEntranceSpec['doorStyle'];
+    },
+  ) => {
+    buildings.push(spec);
+    pushCollider(
+      colliders,
+      spec.id,
+      spec.x,
+      spec.z,
+      spec.width,
+      spec.depth,
+      SIDEWALK_HEIGHT,
+      SIDEWALK_HEIGHT + spec.height,
+      'building',
+      true,
+    );
+    const side = ent.doorSide ?? 'south';
+    let doorX = spec.x;
+    let doorZ = spec.z + spec.depth * 0.5;
+    let yaw = 0;
+    if (side === 'north') {
+      doorZ = spec.z - spec.depth * 0.5;
+      yaw = Math.PI;
+    } else if (side === 'west') {
+      doorX = spec.x - spec.width * 0.5;
+      doorZ = spec.z;
+      yaw = -Math.PI * 0.5;
+    } else if (side === 'east') {
+      doorX = spec.x + spec.width * 0.5;
+      doorZ = spec.z;
+      yaw = Math.PI * 0.5;
+    }
+    entrances.push({
+      id: `ent_${spec.id}`,
+      buildingId: spec.id,
+      name: ent.name,
+      category: ent.category,
+      subtype: ent.subtype,
+      doorX,
+      doorY: SIDEWALK_HEIGHT,
+      doorZ,
+      yaw,
+      width: 2.0,
+      height: 2.6,
+      doorStyle:
+        ent.doorStyle ??
+        (ent.category === 'industrial'
+          ? 'industrial'
+          : ent.category === 'commercial'
+            ? 'storefront'
+            : 'glass_double'),
+      accentColor: spec.accentColor,
+    });
+  };
 
   const getBlockConfig = (
     bx: number,
@@ -144,7 +207,10 @@ function createCityLayout(): CityLayout {
       return { type: 'coastal_resort', district: 'coastal', label: DISTRICT_LABELS.coastal };
     }
 
-    // 2. RESIDENTIAL (West & South-West)
+    // 2. RESIDENTIAL & WEST DOWNTOWN ANNEX
+    if (bx === -63 && bz === -63) {
+      return { type: 'downtown_tower', district: 'downtown', label: DISTRICT_LABELS.downtown };
+    }
     if (bx === -21 && bz === 21) {
       return { type: 'residential_park', district: 'residential', label: DISTRICT_LABELS.residential };
     }
@@ -180,7 +246,38 @@ function createCityLayout(): CityLayout {
         pushCollider(colliders, `lamp_${lx}_${lz}`, lx, lz, 0.4, 0.4, 0, 5.0, 'prop', false);
       }
 
-      if (cfg.type === 'downtown_tower') {
+      if (cfg.type === 'downtown_tower' && bx === -63 && bz === -63) {
+        // Liberty West Grand Hotel (8F) + Liberty Plaza Office (4F)
+        addCityBuilding(
+          {
+            id: 'c1_liberty_grand_hotel',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 11.8,
+            depth: 13.5,
+            height: 31,
+            style: 'skyscraper',
+            primaryColor: 0xe8e4dc,
+            accentColor: 0x0f766e,
+            hasSetback: true,
+          },
+          { name: 'Liberty Grand Hotel & Suites', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c1_liberty_plaza_office',
+            x: bx + 6.8,
+            z: bz + 4.5,
+            width: 9.2,
+            depth: 11.5,
+            height: 16.5,
+            style: 'office',
+            primaryColor: 0xd0d8e2,
+            accentColor: 0x2563eb,
+          },
+          { name: 'Liberty Plaza Business Center', category: 'business', subtype: 'office', doorStyle: 'glass_double' },
+        );
+      } else if (cfg.type === 'downtown_tower') {
         // CITY TOWER (22-story tallest skyscraper) + Office Wing + Civic Fountain Plaza
         buildings.push({
           id: 'freedom_tower',
@@ -322,10 +419,10 @@ function createCityLayout(): CityLayout {
           accentColor: 0x2f5a78,
         });
 
-        // Mall front parking lot (bz + 7.2) with 3 parked cars
+        // Mall front parking lot (bz + 7.5) with varied showcase cars
         addParkedVehicle(parkedVehicles, colliders, 'mall_car_1', bx - 7.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0xc94238);
-        addParkedVehicle(parkedVehicles, colliders, 'mall_car_2', bx - 1.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'suv', 0x2f4d6b);
-        addParkedVehicle(parkedVehicles, colliders, 'mall_car_3', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0xd6dce0);
+        addParkedVehicle(parkedVehicles, colliders, 'mall_car_2', bx - 1.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sports', 0xef4444);
+        addParkedVehicle(parkedVehicles, colliders, 'mall_car_3', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'classic', 0x0284c7);
         trees.push({ x: bx + 10.2, y: SIDEWALK_HEIGHT, z: bz + 8.0, scale: 0.95, tint: 0x45864e, kind: 'deciduous' });
         pushCollider(colliders, 'mall_tree', bx + 10.2, bz + 8.0, 0.85, 0.85, 0, 4.5, 'prop', false);
       } else if (cfg.type === 'downtown_parking') {
@@ -375,11 +472,11 @@ function createCityLayout(): CityLayout {
           accentColor: 0x345570,
         });
 
-        // Open parking lot side with parked cars
+        // Open parking lot side with parked cars + transit coach
         const lotX = isLeft ? bx + 6.5 : bx - 6.5;
-        addParkedVehicle(parkedVehicles, colliders, `lot_car_a_${ix}`, lotX, SIDEWALK_HEIGHT, bz - 6.5, Math.PI * 0.5, 'sedan', 0x3b6991);
-        addParkedVehicle(parkedVehicles, colliders, `lot_car_b_${ix}`, lotX, SIDEWALK_HEIGHT, bz + 0.2, Math.PI * 0.5, 'suv', 0x455249);
-        addParkedVehicle(parkedVehicles, colliders, `lot_car_c_${ix}`, lotX, SIDEWALK_HEIGHT, bz + 6.8, Math.PI * 0.5, 'sedan', 0xd6a43e);
+        addParkedVehicle(parkedVehicles, colliders, `lot_car_a_${ix}`, lotX, SIDEWALK_HEIGHT, bz - 6.5, Math.PI * 0.5, 'classic', 0x3b6991);
+        addParkedVehicle(parkedVehicles, colliders, `lot_car_b_${ix}`, lotX, SIDEWALK_HEIGHT, bz + 0.2, Math.PI * 0.5, 'offroad', 0xd97706);
+        addParkedVehicle(parkedVehicles, colliders, `lot_car_c_${ix}`, lotX, SIDEWALK_HEIGHT, bz + 6.8, Math.PI * 0.5, isLeft ? 'sports' : 'bus', isLeft ? 0x10b981 : 0xd97706);
       } else if (cfg.type === 'industrial_factory') {
         // Industrial Manufacturing Plant + Logistics Warehouse
         buildings.push({
@@ -809,15 +906,16 @@ function createCityLayout(): CityLayout {
           pushCollider(colliders, `park_t_${tIdx}`, bx + ox, bz + oz, 0.9, 0.9, 0, 4.8, 'prop', false);
         });
       } else if (cfg.type === 'residential_apartments') {
-        // Multi-Story Urban Apartments with Balconies & Courtyard
+        // Multi-Story Urban Apartments with Balconies & Courtyard (5F at (-21, 63), 3F at (-63, -21))
         const aptColor = bx < -40 ? 0xc7896b : 0xd6cbb8;
+        const aptHeight = bx < -40 ? 15.5 : 20.0;
         buildings.push({
           id: `apt_a_${ix}_${iz}`,
           x: bx - 5.2,
           z: bz - 3.5,
           width: 11.5,
           depth: 13.5,
-          height: 15.5,
+          height: aptHeight,
           style: 'apartment',
           primaryColor: aptColor,
           accentColor: 0x4b5c6b,
@@ -831,7 +929,7 @@ function createCityLayout(): CityLayout {
           11.5,
           13.5,
           SIDEWALK_HEIGHT,
-          SIDEWALK_HEIGHT + 15.5,
+          SIDEWALK_HEIGHT + aptHeight,
           'building',
           true,
         );
@@ -1661,69 +1759,6 @@ function createCityLayout(): CityLayout {
     }
   }
 
-  // Shared helper to add a 100%-enterable building in any city
-  const addCityBuilding = (
-    spec: BuildingSpec,
-    ent: {
-      name: string;
-      category: BuildingEntranceSpec['category'];
-      subtype: BuildingEntranceSpec['subtype'];
-      doorSide?: 'south' | 'north' | 'west' | 'east';
-      doorStyle?: BuildingEntranceSpec['doorStyle'];
-    },
-  ) => {
-    buildings.push(spec);
-    pushCollider(
-      colliders,
-      spec.id,
-      spec.x,
-      spec.z,
-      spec.width,
-      spec.depth,
-      SIDEWALK_HEIGHT,
-      SIDEWALK_HEIGHT + spec.height,
-      'building',
-      true,
-    );
-    const side = ent.doorSide ?? 'south';
-    let doorX = spec.x;
-    let doorZ = spec.z + spec.depth * 0.5;
-    let yaw = 0;
-    if (side === 'north') {
-      doorZ = spec.z - spec.depth * 0.5;
-      yaw = Math.PI;
-    } else if (side === 'west') {
-      doorX = spec.x - spec.width * 0.5;
-      doorZ = spec.z;
-      yaw = -Math.PI * 0.5;
-    } else if (side === 'east') {
-      doorX = spec.x + spec.width * 0.5;
-      doorZ = spec.z;
-      yaw = Math.PI * 0.5;
-    }
-    entrances.push({
-      id: `ent_${spec.id}`,
-      buildingId: spec.id,
-      name: ent.name,
-      category: ent.category,
-      subtype: ent.subtype,
-      doorX,
-      doorY: SIDEWALK_HEIGHT,
-      doorZ,
-      yaw,
-      width: 2.0,
-      height: 2.6,
-      doorStyle:
-        ent.doorStyle ??
-        (ent.category === 'industrial'
-          ? 'industrial'
-          : ent.category === 'commercial'
-            ? 'storefront'
-            : 'glass_double'),
-      accentColor: spec.accentColor,
-    });
-  };
-
   // Helper to add a 4-house residential block
   const addResidentialHouseQuad = (
     prefix: string,
@@ -1818,6 +1853,8 @@ function createCityLayout(): CityLayout {
         dist = 'industrial';
       } else if (bx === 347 && bz === 21) {
         bType = 'coastal_resort';
+      } else if (bx === 305 && bz === 63) {
+        bType = 'downtown_tower';
       }
 
       blocks.push({
@@ -1856,8 +1893,8 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Marina Harbor Mall', category: 'commercial', subtype: 'mall', doorStyle: 'glass_double' },
         );
-        addParkedVehicle(parkedVehicles, colliders, 'c2_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0x0ea5e9);
-        addParkedVehicle(parkedVehicles, colliders, 'c2_mall_car2', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'suv', 0xf59e0b);
+        addParkedVehicle(parkedVehicles, colliders, 'c2_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'classic', 0x0ea5e9);
+        addParkedVehicle(parkedVehicles, colliders, 'c2_mall_car2', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sports', 0xf59e0b);
       } else if (bx === 305 && bz === -21) {
         addCityBuilding(
           {
@@ -1972,7 +2009,7 @@ function createCityLayout(): CityLayout {
             z: bz - 3.5,
             width: 11.2,
             depth: 13.0,
-            height: 15.0,
+            height: 19.5,
             style: 'apartment',
             primaryColor: 0xdbe9e6,
             accentColor: 0x0f766e,
@@ -2070,6 +2107,37 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Marina Terrace Flats', category: 'residential', subtype: 'apartment', doorStyle: 'glass_double' },
         );
+      } else if (bx === 305 && bz === 63) {
+        addCityBuilding(
+          {
+            id: 'c2_grand_marina_hotel',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 11.8,
+            depth: 13.5,
+            height: 31,
+            style: 'skyscraper',
+            primaryColor: 0xd8ebe6,
+            accentColor: 0x0d9488,
+            hasSetback: true,
+          },
+          { name: 'Grand Marina Hotel & Sky Lounge', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c2_harbor_suites',
+            x: bx + 6.5,
+            z: bz + 4.5,
+            width: 9.6,
+            depth: 11.2,
+            height: 19.5,
+            style: 'apartment',
+            primaryColor: 0xe3efe9,
+            accentColor: 0x0f766e,
+            hasAwning: true,
+          },
+          { name: 'Emerald Harbor Tower Suites', category: 'residential', subtype: 'apartment', doorStyle: 'glass_double' },
+        );
       } else {
         addResidentialHouseQuad(
           `c2_${ix}_${iz}`,
@@ -2110,7 +2178,7 @@ function createCityLayout(): CityLayout {
       else if (bx === 63 && bz === -325) {
         bType = 'industrial_port';
         dist = 'industrial';
-      }
+      } else if (bx === -63 && bz === -325) bType = 'downtown_tower';
 
       blocks.push({
         id: `c3_blk_${ix}_${iz}`,
@@ -2190,8 +2258,8 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Skyline Atrium Mall', category: 'commercial', subtype: 'mall', doorStyle: 'glass_double' },
         );
-        addParkedVehicle(parkedVehicles, colliders, 'c3_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0x38bdf8);
-        addParkedVehicle(parkedVehicles, colliders, 'c3_mall_car2', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0xe2e8f0);
+        addParkedVehicle(parkedVehicles, colliders, 'c3_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sports', 0x38bdf8);
+        addParkedVehicle(parkedVehicles, colliders, 'c3_mall_car2', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'classic', 0xe2e8f0);
       } else if (bx === -63 && bz === -283) {
         addCityBuilding(
           {
@@ -2231,7 +2299,7 @@ function createCityLayout(): CityLayout {
             z: bz - 3.5,
             width: 11.2,
             depth: 13.0,
-            height: 15.2,
+            height: 19.5,
             style: 'apartment',
             primaryColor: 0xd9e1eb,
             accentColor: 0x3b5978,
@@ -2402,6 +2470,36 @@ function createCityLayout(): CityLayout {
           },
           { name: 'North Tech Workshop', category: 'industrial', subtype: 'workshop', doorStyle: 'industrial' },
         );
+      } else if (bx === -63 && bz === -325) {
+        addCityBuilding(
+          {
+            id: 'c3_summit_grand_hotel',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 11.8,
+            depth: 13.5,
+            height: 31,
+            style: 'skyscraper',
+            primaryColor: 0xe3ecf5,
+            accentColor: 0x1d4ed8,
+            hasSetback: true,
+          },
+          { name: 'Summit Highland Grand Hotel', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c3_tech_hub_office',
+            x: bx + 6.8,
+            z: bz + 4.5,
+            width: 9.2,
+            depth: 11.5,
+            height: 16.5,
+            style: 'office',
+            primaryColor: 0xcfdbe8,
+            accentColor: 0x0284c7,
+          },
+          { name: 'Aero Tech Innovation Hub', category: 'business', subtype: 'office', doorStyle: 'glass_double' },
+        );
       } else {
         addResidentialHouseQuad(
           `c3_${ix}_${iz}`,
@@ -2441,7 +2539,7 @@ function createCityLayout(): CityLayout {
       else if (bx === 63 && bz === 325) {
         bType = 'industrial_port';
         dist = 'industrial';
-      }
+      } else if (bx === -63 && bz === 241) bType = 'downtown_tower';
 
       blocks.push({
         id: `c4_blk_${ix}_${iz}`,
@@ -2523,8 +2621,8 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Suncrest Galleria Mall', category: 'commercial', subtype: 'mall', doorStyle: 'glass_double' },
         );
-        addParkedVehicle(parkedVehicles, colliders, 'c4_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0xf59e0b);
-        addParkedVehicle(parkedVehicles, colliders, 'c4_mall_car2', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'suv', 0x0284c7);
+        addParkedVehicle(parkedVehicles, colliders, 'c4_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sports', 0xf59e0b);
+        addParkedVehicle(parkedVehicles, colliders, 'c4_mall_car2', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'offroad', 0x0284c7);
       } else if (bx === -63 && bz === 283) {
         addCityBuilding(
           {
@@ -2564,7 +2662,7 @@ function createCityLayout(): CityLayout {
             z: bz - 3.5,
             width: 11.2,
             depth: 13.0,
-            height: 15.2,
+            height: 19.5,
             style: 'apartment',
             primaryColor: 0xede5d8,
             accentColor: 0xd97706,
@@ -2735,6 +2833,37 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Solar EV Garage', category: 'industrial', subtype: 'workshop', doorStyle: 'industrial' },
         );
+      } else if (bx === -63 && bz === 241) {
+        addCityBuilding(
+          {
+            id: 'c4_suncrest_grand_hotel',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 11.8,
+            depth: 13.5,
+            height: 31,
+            style: 'skyscraper',
+            primaryColor: 0xf4ead8,
+            accentColor: 0xd97706,
+            hasSetback: true,
+          },
+          { name: 'Suncrest Bay Grand Hotel', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c4_coastal_residences',
+            x: bx + 6.5,
+            z: bz + 4.5,
+            width: 9.6,
+            depth: 11.2,
+            height: 19.5,
+            style: 'apartment',
+            primaryColor: 0xeee4d6,
+            accentColor: 0xb45309,
+            hasAwning: true,
+          },
+          { name: 'Horizon Bay Tower Suites', category: 'residential', subtype: 'apartment', doorStyle: 'glass_double' },
+        );
       } else {
         addResidentialHouseQuad(
           `c4_${ix}_${iz}`,
@@ -2771,6 +2900,8 @@ function createCityLayout(): CityLayout {
       } else if (bx === -263 && bz === -63) {
         bType = 'industrial_port';
         dist = 'industrial';
+      } else if ((bx === -305 && bz === -63) || (bx === -305 && bz === 63)) {
+        bType = 'downtown_tower';
       }
 
       blocks.push({
@@ -2819,8 +2950,8 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Galeri Batik Nusantara Mall', category: 'commercial', subtype: 'mall', doorStyle: 'glass_double' },
         );
-        addParkedVehicle(parkedVehicles, colliders, 'c5_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0xef4444);
-        addParkedVehicle(parkedVehicles, colliders, 'c5_mall_car2', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'suv', 0x1e3a5f);
+        addParkedVehicle(parkedVehicles, colliders, 'c5_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'classic', 0xef4444);
+        addParkedVehicle(parkedVehicles, colliders, 'c5_mall_car2', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sports', 0x1e3a5f);
       } else if (bx === -305 && bz === 21) {
         addCityBuilding(
           {
@@ -2833,7 +2964,7 @@ function createCityLayout(): CityLayout {
             style: 'skyscraper',
             primaryColor: 0xe6e0d6,
             accentColor: 0xdc2626,
-            hasSetback: true,
+            hasSetback: false,
             hasSpire: true,
           },
           { name: 'Menara Garuda Jayakarta', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
@@ -2922,7 +3053,7 @@ function createCityLayout(): CityLayout {
             z: bz - 3.5,
             width: 11.2,
             depth: 13.0,
-            height: 15.0,
+            height: 19.8,
             style: 'apartment',
             primaryColor: 0xebe3d8,
             accentColor: 0x991b1b,
@@ -2990,6 +3121,68 @@ function createCityLayout(): CityLayout {
         );
         containers.push({ id: 'c5_cont_1', x: bx + 6.2, y: SIDEWALK_HEIGHT, z: bz - 4.0, rotY: 0, color: 0xb91c1c });
         pushCollider(colliders, 'c5_cont_1', bx + 6.2, bz - 4.0, 2.5, 6.0, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 2.6, 'container', true);
+      } else if (bx === -305 && bz === -63) {
+        addCityBuilding(
+          {
+            id: 'c5_menara_merdeka',
+            x: bx - 4.2,
+            z: bz - 3.5,
+            width: 12.8,
+            depth: 13.0,
+            height: 38,
+            style: 'skyscraper',
+            primaryColor: 0xf0ebe3,
+            accentColor: 0xdc2626,
+            hasSetback: false,
+            hasSpire: true,
+          },
+          { name: 'Menara Merdeka Nusantara', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c5_graha_nusantara_office',
+            x: bx + 8.0,
+            z: bz + 3.5,
+            width: 8.8,
+            depth: 11.0,
+            height: 17.5,
+            style: 'office',
+            primaryColor: 0xe3e7ed,
+            accentColor: 0xb91c1c,
+          },
+          { name: 'Graha Ekonomi Nusantara', category: 'business', subtype: 'office', doorStyle: 'glass_double' },
+        );
+      } else if (bx === -305 && bz === 63) {
+        addCityBuilding(
+          {
+            id: 'c5_hotel_indonesia_nusa',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 11.8,
+            depth: 13.5,
+            height: 31,
+            style: 'skyscraper',
+            primaryColor: 0xefe8dc,
+            accentColor: 0xb91c1c,
+            hasSetback: true,
+          },
+          { name: 'Hotel Nusantara Jayakarta', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c5_apartemen_sudirman',
+            x: bx + 6.5,
+            z: bz + 4.5,
+            width: 9.6,
+            depth: 11.2,
+            height: 19.5,
+            style: 'apartment',
+            primaryColor: 0xeae1d5,
+            accentColor: 0x991b1b,
+            hasAwning: true,
+          },
+          { name: 'Apartemen Sudirman Residence', category: 'residential', subtype: 'apartment', doorStyle: 'glass_double' },
+        );
       } else {
         addResidentialHouseQuad(
           `c5_${ix}_${iz}`,
@@ -3025,6 +3218,8 @@ function createCityLayout(): CityLayout {
       } else if (bx === 347 && bz === -241) {
         bType = 'industrial_port';
         dist = 'industrial';
+      } else if (bx === 263 && bz === -325) {
+        bType = 'downtown_tower';
       }
 
       blocks.push({
@@ -3073,7 +3268,8 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Pasar Seni Keraton Mall', category: 'commercial', subtype: 'mall', doorStyle: 'glass_double' },
         );
-        addParkedVehicle(parkedVehicles, colliders, 'c6_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0xa855f7);
+        addParkedVehicle(parkedVehicles, colliders, 'c6_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'classic', 0xa855f7);
+        addParkedVehicle(parkedVehicles, colliders, 'c6_mall_car2', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'offroad', 0x7e22ce);
       } else if (bx === 305 && bz === -241) {
         addCityBuilding(
           {
@@ -3086,7 +3282,8 @@ function createCityLayout(): CityLayout {
             style: 'skyscraper',
             primaryColor: 0xe6e0ea,
             accentColor: 0x7e22ce,
-            hasSetback: true,
+            hasSetback: false,
+            hasSpire: true,
           },
           { name: 'Menara Budaya Mataram', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
         );
@@ -3143,7 +3340,7 @@ function createCityLayout(): CityLayout {
             z: bz - 3.0,
             width: 11.2,
             depth: 13.0,
-            height: 14.5,
+            height: 19.5,
             style: 'apartment',
             primaryColor: 0xe9e1ea,
             accentColor: 0x7e22ce,
@@ -3210,6 +3407,37 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Bengkel Keraton Motor', category: 'industrial', subtype: 'workshop', doorStyle: 'industrial' },
         );
+      } else if (bx === 263 && bz === -325) {
+        addCityBuilding(
+          {
+            id: 'c6_kraton_grand_tower',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 11.8,
+            depth: 13.5,
+            height: 31,
+            style: 'skyscraper',
+            primaryColor: 0xe9e2ee,
+            accentColor: 0x6b21a8,
+            hasSetback: true,
+          },
+          { name: 'Grand Kraton Heritage Hotel', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c6_parahyangan_suites',
+            x: bx + 6.5,
+            z: bz + 4.5,
+            width: 9.6,
+            depth: 11.2,
+            height: 19.5,
+            style: 'apartment',
+            primaryColor: 0xede5ef,
+            accentColor: 0x7e22ce,
+            hasAwning: true,
+          },
+          { name: 'Apartemen Parahyangan Mataram', category: 'residential', subtype: 'apartment', doorStyle: 'glass_double' },
+        );
       } else {
         addResidentialHouseQuad(
           `c6_${ix}_${iz}`,
@@ -3245,6 +3473,8 @@ function createCityLayout(): CityLayout {
       } else if (bx === 347 && bz === 241) {
         bType = 'industrial_port';
         dist = 'industrial';
+      } else if (bx === 263 && bz === 325) {
+        bType = 'downtown_tower';
       }
 
       blocks.push({
@@ -3293,7 +3523,8 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Galeri Seni Ubud Mall', category: 'commercial', subtype: 'mall', doorStyle: 'glass_double' },
         );
-        addParkedVehicle(parkedVehicles, colliders, 'c7_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0xec4899);
+        addParkedVehicle(parkedVehicles, colliders, 'c7_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sports', 0xec4899);
+        addParkedVehicle(parkedVehicles, colliders, 'c7_mall_car2', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'classic', 0xf43f5e);
       } else if (bx === 305 && bz === 241) {
         addCityBuilding(
           {
@@ -3306,7 +3537,8 @@ function createCityLayout(): CityLayout {
             style: 'skyscraper',
             primaryColor: 0xf4e8ec,
             accentColor: 0xdb2777,
-            hasSetback: true,
+            hasSetback: false,
+            hasSpire: true,
           },
           { name: 'Menara Sanur Dewata', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
         );
@@ -3363,7 +3595,7 @@ function createCityLayout(): CityLayout {
             z: bz - 3.0,
             width: 11.2,
             depth: 13.0,
-            height: 14.5,
+            height: 19.5,
             style: 'apartment',
             primaryColor: 0xf4e8eb,
             accentColor: 0xbe185d,
@@ -3430,6 +3662,37 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Bengkel Nusa Dewata', category: 'industrial', subtype: 'workshop', doorStyle: 'industrial' },
         );
+      } else if (bx === 263 && bz === 325) {
+        addCityBuilding(
+          {
+            id: 'c7_nusa_dua_resort_tower',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 11.8,
+            depth: 13.5,
+            height: 30,
+            style: 'skyscraper',
+            primaryColor: 0xf4e8ee,
+            accentColor: 0xbe185d,
+            hasSetback: true,
+          },
+          { name: 'Nusa Dua Grand Resort Tower', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c7_canggu_residences',
+            x: bx + 6.5,
+            z: bz + 4.5,
+            width: 9.6,
+            depth: 11.2,
+            height: 19.5,
+            style: 'apartment',
+            primaryColor: 0xf5ebf0,
+            accentColor: 0xdb2777,
+            hasAwning: true,
+          },
+          { name: 'Canggu Oceanfront Suites', category: 'residential', subtype: 'apartment', doorStyle: 'glass_double' },
+        );
       } else {
         addResidentialHouseQuad(
           `c7_${ix}_${iz}`,
@@ -3466,6 +3729,8 @@ function createCityLayout(): CityLayout {
       } else if (bx === 63 && bz === 585) {
         bType = 'industrial_port';
         dist = 'industrial';
+      } else if (bx === 21 && bz === 585) {
+        bType = 'downtown_tower';
       }
 
       blocks.push({
@@ -3514,7 +3779,8 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Pasar Ateh Minang Mall', category: 'commercial', subtype: 'mall', doorStyle: 'glass_double' },
         );
-        addParkedVehicle(parkedVehicles, colliders, 'c8_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sedan', 0xf97316);
+        addParkedVehicle(parkedVehicles, colliders, 'c8_mall_car1', bx - 5.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'classic', 0xf97316);
+        addParkedVehicle(parkedVehicles, colliders, 'c8_mall_car2', bx + 4.5, SIDEWALK_HEIGHT, bz + 7.5, 0, 'sports', 0xea580c);
       } else if (bx === -21 && bz === 501) {
         addCityBuilding(
           {
@@ -3527,7 +3793,8 @@ function createCityLayout(): CityLayout {
             style: 'skyscraper',
             primaryColor: 0xf0e6d8,
             accentColor: 0xc2410c,
-            hasSetback: true,
+            hasSetback: false,
+            hasSpire: true,
           },
           { name: 'Menara Bundo Kanduang', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
         );
@@ -3584,7 +3851,7 @@ function createCityLayout(): CityLayout {
             z: bz - 3.5,
             width: 11.2,
             depth: 13.0,
-            height: 14.8,
+            height: 19.5,
             style: 'apartment',
             primaryColor: 0xeee4d8,
             accentColor: 0xc2410c,
@@ -3623,7 +3890,7 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Pusat Tenun Songket Minang', category: 'business', subtype: 'office', doorStyle: 'glass_double' },
         );
-        addParkedVehicle(parkedVehicles, colliders, 'c8_lot_car1', bx + 6.5, SIDEWALK_HEIGHT, bz - 4.0, Math.PI * 0.5, 'suv', 0xc2410c);
+        addParkedVehicle(parkedVehicles, colliders, 'c8_lot_car1', bx + 6.5, SIDEWALK_HEIGHT, bz - 4.0, Math.PI * 0.5, 'offroad', 0xc2410c);
       } else if (bx === 63 && bz === 501) {
         addCityBuilding(
           {
@@ -3667,6 +3934,37 @@ function createCityLayout(): CityLayout {
             accentColor: 0xf97316,
           },
           { name: 'Bengkel Otomotif Ranah Minang', category: 'industrial', subtype: 'workshop', doorStyle: 'industrial' },
+        );
+      } else if (bx === 21 && bz === 585) {
+        addCityBuilding(
+          {
+            id: 'c8_grand_padang_tower',
+            x: bx - 5.2,
+            z: bz - 3.5,
+            width: 11.8,
+            depth: 13.5,
+            height: 30,
+            style: 'skyscraper',
+            primaryColor: 0xf1e6d8,
+            accentColor: 0x9a3412,
+            hasSetback: true,
+          },
+          { name: 'Grand Minang Heritage Hotel', category: 'business', subtype: 'corporate', doorStyle: 'glass_double' },
+        );
+        addCityBuilding(
+          {
+            id: 'c8_ngarai_residences',
+            x: bx + 6.5,
+            z: bz + 4.5,
+            width: 9.6,
+            depth: 11.2,
+            height: 19.5,
+            style: 'apartment',
+            primaryColor: 0xf3e9db,
+            accentColor: 0xc2410c,
+            hasAwning: true,
+          },
+          { name: 'Apartemen Ngarai Sianok', category: 'residential', subtype: 'apartment', doorStyle: 'glass_double' },
         );
       } else {
         addResidentialHouseQuad(
@@ -4347,6 +4645,103 @@ function createCityLayout(): CityLayout {
         { id: 'rt_gs_bench', kind: 'bench', x: -22.2, z: 283.8, width: 2.0, depth: 0.75, height: 0.85, rotY: Math.PI, vaultable: true },
       ],
     },
+    {
+      id: 'roof_menara_garuda',
+      buildingId: 'c5_menara_garuda',
+      name: 'Garuda Nusantara Skydeck',
+      minX: -309.2 - 6.5,
+      maxX: -309.2 + 6.5,
+      minZ: 17.5 - 6.5,
+      maxZ: 17.5 + 6.5,
+      y: SIDEWALK_HEIGHT + 36,
+      theme: 'helipad_skydeck',
+      hasHelipad: true,
+      hasGarden: true,
+      hasTelescopes: true,
+      interiorAccessDoor: { x: -305.2, z: 15.1, yaw: 0, targetFloor: 10 },
+      props: [
+        { id: 'rt_mg_stair', kind: 'stairhouse', x: -305.2, z: 13.4, width: 3.2, depth: 2.8, height: 3.0, color: 0xb91c1c },
+        { id: 'rt_mg_tele', kind: 'telescope', x: -314.0, z: 22.4, width: 0.7, depth: 0.7, height: 1.35, rotY: 0 },
+        { id: 'rt_mg_bench', kind: 'bench', x: -306.5, z: 22.2, width: 2.0, depth: 0.75, height: 0.85, rotY: Math.PI, vaultable: true },
+      ],
+    },
+    {
+      id: 'roof_menara_merdeka',
+      buildingId: 'c5_menara_merdeka',
+      name: 'Merdeka Nusantara Skydeck',
+      minX: -309.2 - 6.4,
+      maxX: -309.2 + 6.4,
+      minZ: -66.5 - 6.5,
+      maxZ: -66.5 + 6.5,
+      y: SIDEWALK_HEIGHT + 38,
+      theme: 'helipad_skydeck',
+      hasHelipad: true,
+      hasGarden: true,
+      hasTelescopes: true,
+      interiorAccessDoor: { x: -305.2, z: -68.9, yaw: 0, targetFloor: 10 },
+      props: [
+        { id: 'rt_mm_stair', kind: 'stairhouse', x: -305.2, z: -70.6, width: 3.2, depth: 2.8, height: 3.0, color: 0xdc2626 },
+        { id: 'rt_mm_tele', kind: 'telescope', x: -314.0, z: -61.5, width: 0.7, depth: 0.7, height: 1.35, rotY: 0 },
+        { id: 'rt_mm_bench', kind: 'bench', x: -306.5, z: -61.7, width: 2.0, depth: 0.75, height: 0.85, rotY: Math.PI, vaultable: true },
+      ],
+    },
+    {
+      id: 'roof_menara_mataram',
+      buildingId: 'c6_menara_mataram',
+      name: 'Menara Mataram Heritage Skydeck',
+      minX: 300.8 - 6.4,
+      maxX: 300.8 + 6.4,
+      minZ: -244.5 - 6.4,
+      maxZ: -244.5 + 6.4,
+      y: SIDEWALK_HEIGHT + 30,
+      theme: 'garden_terrace',
+      hasGarden: true,
+      hasTelescopes: true,
+      interiorAccessDoor: { x: 304.8, z: -246.9, yaw: 0, targetFloor: 8 },
+      props: [
+        { id: 'rt_mt_stair', kind: 'stairhouse', x: 304.8, z: -248.6, width: 3.2, depth: 2.8, height: 3.0, color: 0x7e22ce },
+        { id: 'rt_mt_tele', kind: 'telescope', x: 296.0, z: -239.8, width: 0.7, depth: 0.7, height: 1.35, rotY: 0 },
+        { id: 'rt_mt_bench', kind: 'bench', x: 303.4, z: -240.0, width: 2.0, depth: 0.75, height: 0.85, rotY: Math.PI, vaultable: true },
+      ],
+    },
+    {
+      id: 'roof_sanur_tower',
+      buildingId: 'c7_sanur_tower',
+      name: 'Sanur Dewata Skydeck',
+      minX: 300.8 - 6.4,
+      maxX: 300.8 + 6.4,
+      minZ: 237.5 - 6.4,
+      maxZ: 237.5 + 6.4,
+      y: SIDEWALK_HEIGHT + 28,
+      theme: 'coastal_terrace',
+      hasGarden: true,
+      hasTelescopes: true,
+      interiorAccessDoor: { x: 304.8, z: 235.1, yaw: 0, targetFloor: 8 },
+      props: [
+        { id: 'rt_sn_stair', kind: 'stairhouse', x: 304.8, z: 233.4, width: 3.2, depth: 2.8, height: 3.0, color: 0xdb2777 },
+        { id: 'rt_sn_tele', kind: 'telescope', x: 296.0, z: 242.2, width: 0.7, depth: 0.7, height: 1.35, rotY: 0 },
+        { id: 'rt_sn_bench', kind: 'bench', x: 303.4, z: 242.0, width: 2.0, depth: 0.75, height: 0.85, rotY: Math.PI, vaultable: true },
+      ],
+    },
+    {
+      id: 'roof_menara_bundo',
+      buildingId: 'c8_menara_bundo',
+      name: 'Bundo Kanduang Skydeck',
+      minX: -25.2 - 6.4,
+      maxX: -25.2 + 6.4,
+      minZ: 497.5 - 6.4,
+      maxZ: 497.5 + 6.4,
+      y: SIDEWALK_HEIGHT + 30,
+      theme: 'garden_terrace',
+      hasGarden: true,
+      hasTelescopes: true,
+      interiorAccessDoor: { x: -21.2, z: 495.1, yaw: 0, targetFloor: 8 },
+      props: [
+        { id: 'rt_mb_stair', kind: 'stairhouse', x: -21.2, z: 493.4, width: 3.2, depth: 2.8, height: 3.0, color: 0xc2410c },
+        { id: 'rt_mb_tele', kind: 'telescope', x: -30.0, z: 502.2, width: 0.7, depth: 0.7, height: 1.35, rotY: 0 },
+        { id: 'rt_mb_bench', kind: 'bench', x: -22.6, z: 502.0, width: 2.0, depth: 0.75, height: 0.85, rotY: Math.PI, vaultable: true },
+      ],
+    },
   ];
   for (const roof of extraRooftops) {
     rooftops.push(roof);
@@ -4749,6 +5144,18 @@ export function getGroundHeightAt(
         z <= r.maxZ + 0.3
       ) {
         return r.y;
+      }
+    }
+    for (let i = 0; i < layout.buildings.length; i++) {
+      const b = layout.buildings[i];
+      if (b.height < 3.0) continue;
+      const topY = layout.sidewalkHeight + b.height;
+      if (
+        currentY >= topY - 1.35 &&
+        Math.abs(x - b.x) <= b.width * 0.5 + 0.25 &&
+        Math.abs(z - b.z) <= b.depth * 0.5 + 0.25
+      ) {
+        return topY;
       }
     }
   }

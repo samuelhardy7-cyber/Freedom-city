@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   createInitialProgressionState,
   evaluateChallenges,
+  GARAGE_CATALOG,
   getUpgradedVehicleSpec,
   purchaseOrEquipAccessory,
   purchaseOrEquipOutfit,
@@ -79,5 +80,28 @@ describe('progressionSystem & economy', () => {
     const secondEval = evaluateChallenges(prog);
     assert.equal(secondEval.newlyCompleted.length, 0);
     assert.equal(secondEval.rewardEarned, 0);
+  });
+
+  it('includes all 15 categorized vehicles in GARAGE_CATALOG and purchases new vehicles cleanly', () => {
+    assert.equal(GARAGE_CATALOG.length, 15);
+    const categories = new Set(GARAGE_CATALOG.map((v) => v.category));
+    assert.deepEqual([...categories].sort(), ['adventure', 'air', 'marine', 'street']);
+
+    const prog = createInitialProgressionState();
+    const buyVespa = purchaseVehicle(1000, prog, 'vespa');
+    assert.equal(buyVespa.success, true);
+    assert.equal(prog.activeGarageVehicle, 'vespa');
+
+    const buyHyper = purchaseVehicle(5000, prog, 'hypercar');
+    assert.equal(buyHyper.success, true);
+    assert.equal(prog.activeGarageVehicle, 'hypercar');
+
+    const buyYacht = purchaseVehicle(5000, prog, 'yacht');
+    assert.equal(buyYacht.success, true);
+    assert.equal(prog.activeGarageVehicle, 'yacht');
+
+    const buyHeli = purchaseVehicle(5000, prog, 'helicopter');
+    assert.equal(buyHeli.success, true);
+    assert.equal(prog.activeGarageVehicle, 'helicopter');
   });
 });

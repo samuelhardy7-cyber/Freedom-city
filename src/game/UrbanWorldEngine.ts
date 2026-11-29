@@ -63,6 +63,7 @@ import {
   createInitialNpcs,
   createInteriorNpcs,
   NPC_RADIUS,
+  resolveVehiclesVsNpcsCollision,
   stepInteriorNpcs,
   stepNpcs,
 } from './npcSystem';
@@ -202,6 +203,7 @@ import {
   createEmptyDrivingInput,
   findNearestInteractableVehicle,
   findSafeVehicleExitPos,
+  getHelicopterSurfaceHeightAt,
   resolveVehiclesPairwise,
   stepPlayerVehiclePhysics,
   VEHICLE_INTERACT_RANGE,
@@ -564,8 +566,8 @@ export class UrbanWorldEngine {
       antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance',
     });
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 0.55 : Math.min(window.devicePixelRatio || 1, 2.5));
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
@@ -582,7 +584,7 @@ export class UrbanWorldEngine {
     this.scene.background = new THREE.Color(0xd7e9f6);
     this.scene.fog = new THREE.FogExp2(0xd7e9f6, 0.0021);
 
-    this.camera = new THREE.PerspectiveCamera(62, width / height, 0.15, 1650);
+    this.camera = new THREE.PerspectiveCamera(62, width / height, 0.15, this.isSoftwareGl ? 240 : 1650);
 
     const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     const outdoorEnv = createOutdoorEnvScene();
@@ -619,7 +621,7 @@ export class UrbanWorldEngine {
     this.scene.add(this.fillLight);
     this.scene.add(this.fillLight.target);
 
-    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    const maxAniso = this.isSoftwareGl ? 1 : this.renderer.capabilities.getMaxAnisotropy();
     const textures = createCityTextures(maxAniso);
     this.textures = textures;
     this.contactShadowTex = textures.contactShadowMap;
@@ -1324,7 +1326,7 @@ export class UrbanWorldEngine {
   private applyGraphicsQualitySettings(quality: GraphicsQuality): void {
     this.settings.graphicsQuality = quality;
     if (this.isSoftwareGl) {
-      this.renderer.setPixelRatio(1);
+      this.renderer.setPixelRatio(0.55);
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
       return;
@@ -1993,7 +1995,13 @@ export class UrbanWorldEngine {
             t.movementState === 'swimming' ||
             t.movementState === 'diving',
           isDriving: t.movementState === 'driving',
-          isMotorcycle: t.vehicleKind === 'motor' || t.vehicleKind === 'jetski' || t.vehicleKind === 'speedboat',
+          isMotorcycle:
+            t.vehicleKind === 'motor' ||
+            t.vehicleKind === 'vespa' ||
+            t.vehicleKind === 'jetski' ||
+            t.vehicleKind === 'speedboat' ||
+            t.vehicleKind === 'classic' ||
+            t.vehicleKind === 'yacht',
           onStairs: entry.state.onStairs,
           stairDirection: t.animState === 'descend_stairs' ? 'down' : t.animState === 'climb_stairs' ? 'up' : 'none',
           climbingLadder: entry.state.climbingLadder || t.animState === 'climb_ladder',
@@ -2227,12 +2235,7 @@ export class UrbanWorldEngine {
       }
     } else if (this.playerMode === 'driving') {
       const activeV = this.getActiveVehicle();
-      if (
-        activeV &&
-        !VEHICLE_SPECS[activeV.kind].isMotorcycle &&
-        activeV.kind !== 'jetski' &&
-        activeV.kind !== 'speedboat'
-      ) {
+      if (activeV && !VEHICLE_SPECS[activeV.kind].openRider && !VEHICLE_SPECS[activeV.kind].isMotorcycle) {
         this.playerRig.root.visible = false;
       }
     } else {
@@ -2322,17 +2325,22 @@ export class UrbanWorldEngine {
     const spec = VEHICLE_SPECS[kind];
 
     const isMarine = spec.domain === 'water' || spec.domain === 'submersible';
+    const isAir = spec.domain === 'air';
     const spawnDraft = spec.draftDepth ?? 0.35;
 
     if (idx === -1) {
-      const sx = isMarine ? 120 : 3.1;
-      const sz = isMarine ? 48 : 21.5;
+      const sx = isMarine ? 120 : isAir ? 9.5 : 3.1;
+      const sz = isMarine ? 48 : isAir ? 24.5 : 21.5;
       const personal: VehicleState = {
         id: 'veh_player_garage',
         kind,
         label: `My ${spec.label}`,
         x: sx,
-        y: isMarine ? WATER_SURFACE_Y - spawnDraft : getGroundHeightAt(sx, sz, CITY_LAYOUT),
+        y: isMarine
+          ? WATER_SURFACE_Y - spawnDraft
+          : isAir
+            ? getHelicopterSurfaceHeightAt(sx, sz, 0, CITY_LAYOUT)
+            : getGroundHeightAt(sx, sz, CITY_LAYOUT),
         z: sz,
         yaw: 0,
         speed: 0,
@@ -2341,6 +2349,7 @@ export class UrbanWorldEngine {
         steerAngle: 0,
         wheelSpin: 0,
         leanAngle: 0,
+        rotorSpin: 0,
         color: paint,
         isPolice: false,
         occupant: 'none',
@@ -2406,6 +2415,17 @@ export class UrbanWorldEngine {
           veh.yaw = dock.yaw;
         }
         veh.pitch = 0;
+        veh.verticalSpeed = 0;
+      } else if (isAir) {
+        const tx = this.playerState.x + rightX * 4.0 + fwdX * 2.5;
+        const tz = this.playerState.z + rightZ * 4.0 + fwdZ * 2.5;
+        const resolved = resolveCircleAABBCollision(tx, tz, 2.2, this.playerState.y, 2.5, CITY_LAYOUT);
+        veh.x = resolved.x;
+        veh.z = resolved.z;
+        veh.y = getHelicopterSurfaceHeightAt(veh.x, veh.z, this.playerState.y + 1.5, CITY_LAYOUT);
+        veh.yaw = this.playerState.yaw;
+        veh.pitch = 0;
+        veh.leanAngle = 0;
         veh.verticalSpeed = 0;
       } else {
         const tx = this.playerState.x + rightX * 3.4 + fwdX * 1.5;
@@ -2918,10 +2938,19 @@ export class UrbanWorldEngine {
     if (this.playerMode === 'driving') {
       const vehicle = this.getActiveVehicle();
       if (!vehicle) return;
+      const spec = VEHICLE_SPECS[vehicle.kind];
+      if (spec.domain === 'air') {
+        const surfY = getHelicopterSurfaceHeightAt(vehicle.x, vehicle.z, vehicle.y, CITY_LAYOUT);
+        if (vehicle.y - surfY > 3.5) {
+          this.showActivityToast('Turunkan helikopter ke atap gedung atau jalan sebelum keluar! (Tahan Shift / Q)');
+          return;
+        }
+        vehicle.y = surfY;
+        vehicle.verticalSpeed = 0;
+      }
       vehicle.occupant = 'none';
       vehicle.isBraking = true;
-      const spec = VEHICLE_SPECS[vehicle.kind];
-      const openRider = spec.isMotorcycle || vehicle.kind === 'jetski' || vehicle.kind === 'speedboat';
+      const openRider = Boolean(spec.openRider || spec.isMotorcycle);
       const seat = computeVehicleSeatWorldPos(vehicle);
       const exit = findSafeVehicleExitPos(vehicle, CITY_LAYOUT);
 
@@ -3495,7 +3524,7 @@ export class UrbanWorldEngine {
       z: this.playerState.z,
       yaw: this.playerState.yaw,
     };
-    const openRider = spec.isMotorcycle || vehicle.kind === 'jetski' || vehicle.kind === 'speedboat';
+    const openRider = Boolean(spec.openRider || spec.isMotorcycle);
     this.transitionEndPos = {
       x: seat.x,
       y: vehicle.y + (openRider ? 0.16 : 0.04),
@@ -3721,17 +3750,20 @@ export class UrbanWorldEngine {
     }
 
     const isMarine = spec.domain === 'water' || spec.domain === 'submersible';
+    const isAir = spec.domain === 'air';
     const isSmallRider = spec.isMotorcycle || vehicle.kind === 'jetski';
+    const isLargeVessel = vehicle.kind === 'bus' || vehicle.kind === 'yacht' || vehicle.kind === 'submarine';
     const camYaw = vehicle.yaw + this.drivingCamOrbitYaw;
-    const pitch = isMarine
-      ? Math.max(-0.42, Math.min(0.92, this.playerState.cameraPitch))
+    const pitch = isMarine || isAir
+      ? Math.max(-0.38, Math.min(0.90, this.playerState.cameraPitch))
       : Math.max(0.14, Math.min(0.68, this.playerState.cameraPitch));
-    const dist = isSmallRider ? 5.6 : vehicle.kind === 'submarine' ? 8.4 : 7.4;
+    const dist = isAir ? 10.8 : isSmallRider ? 5.6 : isLargeVessel ? 9.2 : 7.4;
     const horizDist = dist * Math.cos(pitch);
-    const heightOffset = (isSmallRider ? 1.55 : 2.0) + dist * Math.sin(pitch);
+    const heightOffset =
+      (isAir ? 2.85 : isSmallRider ? 1.55 : isLargeVessel ? 2.45 : 2.0) + dist * Math.sin(pitch);
 
     const originX = vehicle.x;
-    const originY = vehicle.y + (isSmallRider ? 1.3 : 1.55);
+    const originY = vehicle.y + (isAir ? 1.65 : isSmallRider ? 1.3 : isLargeVessel ? 1.95 : 1.55);
     const originZ = vehicle.z;
 
     const desiredX = originX + Math.sin(camYaw) * horizDist;
@@ -3768,7 +3800,7 @@ export class UrbanWorldEngine {
     this.playerState.cameraYaw = camYaw;
 
     const speedRatio = Math.min(1, Math.abs(vehicle.speed) / spec.maxSpeed);
-    const targetFov = 64 + speedRatio * 12;
+    const targetFov = (isAir ? 68 : 64) + speedRatio * (isAir ? 10 : 12);
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov = dampValue(this.camera.fov, targetFov, 6, dt);
       this.camera.updateProjectionMatrix();
@@ -3967,13 +3999,27 @@ export class UrbanWorldEngine {
       const dz = this.playerState.z - v.z;
       const dSq = dx * dx + dz * dz;
       if (dSq < minDist * minDist && Math.abs(this.playerState.y - v.y) < 1.8) {
-        if (dSq > 1e-6) {
-          const d = Math.sqrt(dSq);
-          const push = minDist - d;
-          this.playerState.x += (dx / d) * push;
-          this.playerState.z += (dz / d) * push;
-        } else {
-          this.playerState.x += minDist;
+        const d = dSq > 1e-6 ? Math.sqrt(dSq) : 1;
+        const nx = dSq > 1e-6 ? dx / d : 1;
+        const nz = dSq > 1e-6 ? dz / d : 0;
+        const push = Math.max(0.05, minDist - (dSq > 1e-6 ? d : 0));
+        this.playerState.x += nx * push;
+        this.playerState.z += nz * push;
+
+        if (v.occupant !== 'player' && Math.abs(v.speed) > 2.8) {
+          const impactSpeed = Math.abs(v.speed);
+          const knockScale = Math.min(11, 3.8 + impactSpeed * 0.42);
+          this.playerState.vx += nx * knockScale;
+          this.playerState.vz += nz * knockScale;
+          this.playerState.vy = Math.max(this.playerState.vy, 2.4 + Math.min(2.2, impactSpeed * 0.14));
+          this.playerState.grounded = false;
+          if (this.timeSinceDamage > 0.85) {
+            this.cameraTrauma = Math.min(1, this.cameraTrauma + Math.min(0.65, impactSpeed / 20));
+            this.audio.playCollision(Math.min(1, impactSpeed / 18));
+            this.spawnImpactParticles(this.playerState.x, this.playerState.y + 0.65, this.playerState.z, 5);
+            this.applyHealthDamage(Math.min(20, 4 + impactSpeed * 0.85));
+            v.speed *= 0.72;
+          }
         }
       }
     }
@@ -4139,7 +4185,10 @@ export class UrbanWorldEngine {
         if (nearVehicle && Math.abs(this.playerState.y - nearVehicle.y) < 3.6) {
           prompts.push({
             kind: 'vehicle',
-            label: `Drive ${nearVehicle.label}`,
+            label:
+              nearVehicle.kind === 'helicopter'
+                ? `Fly ${nearVehicle.label}`
+                : `Drive ${nearVehicle.label}`,
             dist: Math.hypot(nearVehicle.x - this.playerState.x, nearVehicle.z - this.playerState.z),
           });
         }
@@ -4276,6 +4325,7 @@ export class UrbanWorldEngine {
       distanceWalked: this.playerState.distanceWalked,
       elapsedTime: this.playerState.elapsedTime,
       playerX: coordX,
+      playerY: Math.round((activeVehicle ? activeVehicle.y : this.playerState.y) * 10) / 10,
       playerZ: coordZ,
       playerYaw: this.playerState.yaw,
       cameraYaw: this.playerState.cameraYaw,
@@ -4427,6 +4477,8 @@ export class UrbanWorldEngine {
         return;
       }
 
+      this.audio.unlock();
+
       switch (e.code) {
         case 'KeyW':
         case 'ArrowUp':
@@ -4459,6 +4511,7 @@ export class UrbanWorldEngine {
         case 'ShiftLeft':
         case 'ShiftRight':
           this.input.sprint = true;
+          this.drivingInput.dive = true;
           break;
         case 'Space':
           e.preventDefault();
@@ -4503,6 +4556,7 @@ export class UrbanWorldEngine {
         case 'ShiftLeft':
         case 'ShiftRight':
           this.input.sprint = false;
+          this.drivingInput.dive = false;
           break;
         case 'Space':
           this.input.jumpHeld = false;
@@ -4668,27 +4722,8 @@ export class UrbanWorldEngine {
   }
 
   private afterDraw(cb: () => void): void {
-    const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    if (typeof gl.fenceSync === 'function') {
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (this.isDisposed) {
-          if (sync) gl.deleteSync(sync);
-          return;
-        }
-        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          this.frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          this.frameId = window.setTimeout(cb, 80);
-        }
-      };
-      this.frameId = window.setTimeout(poll, 5);
-    } else {
-      this.frameId = window.setTimeout(cb, 80);
-    }
+    // Give CPU software-WebGL (SwiftShader) ample compositor breathing room between frames
+    this.frameId = window.setTimeout(cb, 260);
   }
 
   private startLoop(): void {
@@ -4699,6 +4734,7 @@ export class UrbanWorldEngine {
       const rawDt = Math.max(0.001, (now - this.lastTickTime) / 1000);
       this.lastTickTime = now;
       const dt = Math.min(rawDt, 0.05);
+      const transitionDt = Math.min(rawDt, 0.25);
       const isNightOrDusk = this.timeOfDay === 'malam' || this.timeOfDay === 'sore';
 
       if (this.phase === 'playing' && !this.activeBlueprint && this.previewMode === 'none') {
@@ -5256,7 +5292,7 @@ export class UrbanWorldEngine {
             }
           } else if (this.playerMode === 'entering') {
             this.playerState.elapsedTime += dt;
-            this.transitionTimer += dt;
+            this.transitionTimer += transitionDt;
             const t = Math.min(1, this.transitionTimer / this.transitionDuration);
             const ease = 1 - Math.pow(1 - t, 3);
             const hop = Math.sin(t * Math.PI) * 0.22;
@@ -5277,10 +5313,8 @@ export class UrbanWorldEngine {
 
             const activeV = this.getActiveVehicle();
             if (activeV) {
-              const openRider =
-                VEHICLE_SPECS[activeV.kind].isMotorcycle ||
-                activeV.kind === 'jetski' ||
-                activeV.kind === 'speedboat';
+              const vSpec = VEHICLE_SPECS[activeV.kind];
+              const openRider = Boolean(vSpec.openRider || vSpec.isMotorcycle);
               if (t >= 0.72 && !openRider) {
                 this.playerRig.root.visible = false;
               }
@@ -5291,11 +5325,38 @@ export class UrbanWorldEngine {
               this.playerMode = 'driving';
               document.body.dataset.mode = this.playerMode;
               if (activeV) {
-                const openRider =
-                  VEHICLE_SPECS[activeV.kind].isMotorcycle ||
-                  activeV.kind === 'jetski' ||
-                  activeV.kind === 'speedboat';
-                if (!openRider) {
+                const vSpec = VEHICLE_SPECS[activeV.kind];
+                const openRider = Boolean(vSpec.openRider || vSpec.isMotorcycle);
+                if (openRider) {
+                  const seat = computeVehicleSeatWorldPos(activeV);
+                  stepCharacterAnimRuntime(
+                    this.playerAnimRuntime,
+                    {
+                      speed: Math.abs(activeV.speed),
+                      vy: 0,
+                      grounded: true,
+                      isSprinting: false,
+                      isMoving: Math.abs(activeV.speed) > 0.4,
+                      isDriving: true,
+                      isMotorcycle: Boolean(vSpec.isMotorcycle) || activeV.kind === 'jetski',
+                      onStairs: false,
+                      elapsedTime: this.playerState.elapsedTime,
+                    },
+                    transitionDt,
+                  );
+                  applyArticulatedPoseToRig(
+                    this.playerRig,
+                    this.playerAnimRuntime.pose,
+                    seat.x,
+                    seat.y - 0.55,
+                    seat.z,
+                    activeV.yaw,
+                    seat.y - 0.55,
+                    1,
+                  );
+                  this.playerRig.root.visible = true;
+                  this.playerRig.root.rotation.z = activeV.leanAngle;
+                } else {
                   this.playerRig.root.visible = false;
                 }
               }
@@ -5338,8 +5399,7 @@ export class UrbanWorldEngine {
                 this.progression.topSpeedKmh = kmh;
               }
 
-              const openRider =
-                spec.isMotorcycle || activeV.kind === 'jetski' || activeV.kind === 'speedboat';
+              const openRider = Boolean(spec.openRider || spec.isMotorcycle);
               if (openRider) {
                 const seat = computeVehicleSeatWorldPos(activeV);
                 stepCharacterAnimRuntime(
@@ -5351,7 +5411,7 @@ export class UrbanWorldEngine {
                     isSprinting: false,
                     isMoving: Math.abs(activeV.speed) > 0.4,
                     isDriving: true,
-                    isMotorcycle: activeV.kind === 'motor' || activeV.kind === 'jetski',
+                    isMotorcycle: Boolean(spec.isMotorcycle) || activeV.kind === 'jetski',
                     onStairs: false,
                     elapsedTime: this.playerState.elapsedTime,
                   },
@@ -5382,7 +5442,7 @@ export class UrbanWorldEngine {
             }
           } else if (this.playerMode === 'exiting') {
             this.playerState.elapsedTime += dt;
-            this.transitionTimer += dt;
+            this.transitionTimer += transitionDt;
             const t = Math.min(1, this.transitionTimer / this.transitionDuration);
             const ease = 1 - Math.pow(1 - t, 3);
             const hop = Math.sin(t * Math.PI) * 0.35;
@@ -5423,7 +5483,12 @@ export class UrbanWorldEngine {
                 this.playerState.waterDepth = Math.max(0, exitWater.waterSurfaceY - this.playerState.y);
                 this.playerState.isUnderwater = this.playerState.y < exitWater.waterSurfaceY - 1.48;
               } else {
-                this.playerState.y = getGroundHeightAt(this.playerState.x, this.playerState.z, CITY_LAYOUT);
+                this.playerState.y = getGroundHeightAt(
+                  this.playerState.x,
+                  this.playerState.z,
+                  CITY_LAYOUT,
+                  this.transitionEndPos.y,
+                );
                 this.playerState.inWater = false;
                 this.playerState.isUnderwater = false;
                 this.playerState.waterDepth = 0;
@@ -5566,6 +5631,18 @@ export class UrbanWorldEngine {
             }
           }
 
+          // Realistic vehicle vs pedestrian NPC collisions (knockdown launch & ragdoll recovery)
+          const npcImpacts = resolveVehiclesVsNpcsCollision(this.vehicles, this.npcs, CITY_LAYOUT);
+          for (let i = 0; i < npcImpacts.length; i++) {
+            const imp = npcImpacts[i];
+            this.audio.playCollision(Math.min(1, imp.impactSpeed / 18));
+            this.spawnImpactParticles(imp.npc.x, imp.npc.y + 0.55, imp.npc.z, 5);
+            if (imp.vehicle.occupant === 'player') {
+              this.cameraTrauma = Math.min(1, this.cameraTrauma + Math.min(0.45, imp.impactSpeed / 26));
+              addWantedHeat(this.missionRuntime, 0.75);
+            }
+          }
+
           // Gradual health recovery when calm
           if (this.timeSinceDamage > 5 && this.playerState.health < this.playerState.maxHealth) {
             this.playerState.health = Math.min(
@@ -5629,9 +5706,27 @@ export class UrbanWorldEngine {
 
           // Distance culling & LOD budget by GraphicsQuality
           const q = this.settings.graphicsQuality;
-          const maxActiveNpcs = q === 'low' ? 8 : q === 'medium' ? 12 : this.npcs.length;
-          const npcCullDistSq = q === 'low' ? 68 * 68 : q === 'medium' ? 95 * 95 : 135 * 135;
-          const vehCullDistSq = q === 'low' ? 95 * 95 : q === 'medium' ? 135 * 135 : 185 * 185;
+          const maxActiveNpcs = this.isSoftwareGl
+            ? 10
+            : q === 'low'
+              ? 8
+              : q === 'medium'
+                ? 12
+                : this.npcs.length;
+          const npcCullDistSq = this.isSoftwareGl
+            ? 72 * 72
+            : q === 'low'
+              ? 68 * 68
+              : q === 'medium'
+                ? 95 * 95
+                : 135 * 135;
+          const vehCullDistSq = this.isSoftwareGl
+            ? 105 * 105
+            : q === 'low'
+              ? 95 * 95
+              : q === 'medium'
+                ? 135 * 135
+                : 185 * 185;
 
           for (let i = 0; i < this.npcs.length; i++) {
             const npc = this.npcs[i];
@@ -5657,7 +5752,10 @@ export class UrbanWorldEngine {
             const dx = v.x - this.playerState.x;
             const dz = v.z - this.playerState.z;
             const isImportant =
-              v.occupant === 'player' || v.id === 'veh_player_garage' || (v.isPolice && this.missionRuntime.wantedLevel > 0);
+              v.occupant === 'player' ||
+              v.id === 'veh_player_garage' ||
+              v.kind === 'helicopter' ||
+              (v.isPolice && this.missionRuntime.wantedLevel > 0);
             const visible = isImportant || dx * dx + dz * dz <= vehCullDistSq;
             rig.root.visible = visible;
             if (visible) {

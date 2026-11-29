@@ -23,6 +23,7 @@ import {
   Heart,
   MessageSquare,
   Moon,
+  Music,
   Pause,
   Plane,
   Shirt,
@@ -48,12 +49,14 @@ import { CityMinimap } from './CityMinimap';
 interface GameHudProps {
   snapshot: HudSnapshot;
   muted: boolean;
+  musicEnabled?: boolean;
   activeSession: MultiplayerSessionSnapshot | null;
   connectionState: 'connected' | 'reconnecting' | 'disconnected';
   selfGroupId?: string | null;
   showGroupMarkers?: boolean;
   onPause: () => void;
   onToggleMute: () => void;
+  onToggleMusic?: () => void;
   onCycleTimeOfDay: () => void;
   onCycleWeather?: () => void;
   onOpenPhotoMode: () => void;
@@ -115,12 +118,14 @@ function renderWeatherIcon(weather: WeatherPhase | undefined, className = 'w-4 h
 export const GameHud: FC<GameHudProps> = ({
   snapshot,
   muted,
+  musicEnabled = true,
   activeSession,
   connectionState,
   selfGroupId = null,
   showGroupMarkers = true,
   onPause,
   onToggleMute,
+  onToggleMusic,
   onCycleTimeOfDay,
   onCycleWeather,
   onOpenPhotoMode,
@@ -239,11 +244,13 @@ export const GameHud: FC<GameHudProps> = ({
   const heading = getCardinalLabel(snapshot.cameraYaw);
   const isDriving = snapshot.playerMode === 'driving' || snapshot.playerMode === 'entering';
   const isFlying = snapshot.playerMode === 'flying';
+  const isHelicopter = isDriving && snapshot.currentVehicleKind === 'helicopter';
   const isSubmarine = isDriving && snapshot.currentVehicleKind === 'submarine';
   const isWatercraft =
     isDriving &&
     (snapshot.currentVehicleKind === 'jetski' ||
       snapshot.currentVehicleKind === 'speedboat' ||
+      snapshot.currentVehicleKind === 'yacht' ||
       snapshot.currentVehicleKind === 'submarine');
   const isSwimming = !isDriving && !isFlying && Boolean(snapshot.inWater);
   const waterDepthMeters = (snapshot.waterDepth ?? 0).toFixed(1);
@@ -752,6 +759,23 @@ export const GameHud: FC<GameHudProps> = ({
                 <Volume2 className="w-4 h-4 text-amber-400" />
               )}
             </button>
+            {onToggleMusic && (
+              <button
+                type="button"
+                tabIndex={-1}
+                data-testid="hud-music-btn"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleMusic();
+                }}
+                aria-label={musicEnabled ? 'Turn music off' : 'Turn music on'}
+                title={musicEnabled ? 'Background Music: On' : 'Background Music: Off'}
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+                style={{ backgroundColor: 'rgba(15, 23, 42, 0.84)' }}
+              >
+                <Music className={`w-4 h-4 ${musicEnabled && !muted ? 'text-emerald-400' : 'text-slate-400'}`} />
+              </button>
+            )}
             <button
               type="button"
               tabIndex={-1}
@@ -1027,12 +1051,12 @@ export const GameHud: FC<GameHudProps> = ({
 
             {/* Exit + Sub Dive/Surface + Brake/Reverse + Accelerate */}
             <div className="pointer-events-auto flex items-end" style={{ gap: `${joyMetrics.gapPx}px` }}>
-              {isSubmarine && (
+              {(isSubmarine || isHelicopter) && (
                 <>
                   <button
                     type="button"
-                    data-testid="mobile-sub-dive"
-                    aria-label="Submerge submarine"
+                    data-testid={isHelicopter ? 'mobile-heli-descend' : 'mobile-sub-dive'}
+                    aria-label={isHelicopter ? 'Descend helicopter' : 'Submerge submarine'}
                     {...makeDrivingHoldHandlers('dive')}
                     className="rounded-full border-2 border-cyan-400/60 text-cyan-100 flex flex-col items-center justify-center text-[10px] font-semibold active:bg-cyan-500 active:text-slate-950 touch-none"
                     style={{
@@ -1042,12 +1066,12 @@ export const GameHud: FC<GameHudProps> = ({
                     }}
                   >
                     <ArrowDown className="w-4 h-4" />
-                    <span>Dive</span>
+                    <span>{isHelicopter ? 'Down' : 'Dive'}</span>
                   </button>
                   <button
                     type="button"
-                    data-testid="mobile-sub-ascend"
-                    aria-label="Surface submarine"
+                    data-testid={isHelicopter ? 'mobile-heli-ascend' : 'mobile-sub-ascend'}
+                    aria-label={isHelicopter ? 'Ascend helicopter' : 'Surface submarine'}
                     {...makeDrivingHoldHandlers('ascend')}
                     className="rounded-full border-2 border-sky-400/60 text-sky-100 flex flex-col items-center justify-center text-[10px] font-semibold active:bg-sky-400 active:text-slate-950 touch-none"
                     style={{
@@ -1094,7 +1118,7 @@ export const GameHud: FC<GameHudProps> = ({
                 }}
               >
                 <ArrowDown className="w-5 h-5" />
-                <span>{isWatercraft ? 'Rev' : 'Brake'}</span>
+                <span>{isWatercraft || isHelicopter ? 'Rev' : 'Brake'}</span>
               </button>
 
               <button
@@ -1110,7 +1134,7 @@ export const GameHud: FC<GameHudProps> = ({
                 }}
               >
                 <ArrowUp className="w-6 h-6" />
-                <span>{isWatercraft ? 'Thrust' : 'Gas'}</span>
+                <span>{isWatercraft || isHelicopter ? 'Thrust' : 'Gas'}</span>
               </button>
             </div>
           </div>
@@ -1375,19 +1399,21 @@ export const GameHud: FC<GameHudProps> = ({
           >
             {isFlying
               ? 'Skyline Air Charter · Enjoy the flight view across the bay · Landing automatically at destination airport'
-              : isSubmarine
-                ? 'W/S Thrust · A/D Rudder · Space Surface · Q / Ctrl Dive · E Exit · V Photo · Esc Pause'
-                : isWatercraft
-                  ? 'W/S Throttle · A/D Steer · E Exit · V Photo · G Garage · K Shop · Esc Pause'
-                  : isDriving
-                    ? 'W/S Gas & Reverse · A/D Steer · Space Handbrake · E Exit · V Photo · G Garage · K Shop · Esc Pause'
-                    : isSwimming
-                      ? 'WASD Swim · Shift Fast Swim · Space Surface · Q / Ctrl Dive · E Board Boat · V Photo'
-                      : interior
-                        ? 'WASD Move · Space Jump · E Door / Kiosk / Boarding / Exit · B Emotes · V Photo · K Shop · Esc Pause'
-                        : snapshot.pointerLocked
-                          ? 'WASD Move · Shift Sprint · E Interact · B Emotes · V Photo · K Shop · G Garage · T Time'
-                          : 'Click or Drag Camera · WASD Move · E Interact · B Emotes · V Photo · K Shop · G Garage'}
+              : isHelicopter
+                ? `W/S Fly Forward/Back · A/D Turn · Space Ascend · Shift / Q Descend · Alt ${Math.max(0, Math.round(snapshot.playerY ?? 0))}m · E Exit on Roof/Ground · Esc Pause`
+                : isSubmarine
+                  ? 'W/S Thrust · A/D Rudder · Space Surface · Q / Ctrl Dive · E Exit · V Photo · Esc Pause'
+                  : isWatercraft
+                    ? 'W/S Throttle · A/D Steer · E Exit · V Photo · G Garage · K Shop · Esc Pause'
+                    : isDriving
+                      ? 'W/S Gas & Reverse · A/D Steer · Space Handbrake · E Exit · V Photo · G Garage · K Shop · Esc Pause'
+                      : isSwimming
+                        ? 'WASD Swim · Shift Fast Swim · Space Surface · Q / Ctrl Dive · E Board Boat · V Photo'
+                        : interior
+                          ? 'WASD Move · Space Jump · E Door / Kiosk / Boarding / Exit · B Emotes · V Photo · K Shop · Esc Pause'
+                          : snapshot.pointerLocked
+                            ? 'WASD Move · Shift Sprint · E Interact · B Emotes · V Photo · K Shop · G Garage · T Time'
+                            : 'Click or Drag Camera · WASD Move · E Interact · B Emotes · V Photo · K Shop · G Garage'}
           </div>
         </div>
       </div>

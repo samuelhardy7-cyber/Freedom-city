@@ -71,4 +71,32 @@ describe('saveSystem localStorage persistence', () => {
     assert.equal(parseSaveData('{bad json'), null);
     assert.equal(parseSaveData(JSON.stringify({ version: 99, money: 500 })), null);
   });
+
+  it('persists new vehicles and wide multi-city coordinates within bounds', () => {
+    const storage = createMemoryStorage();
+    const prog = createInitialProgressionState();
+    prog.ownedVehicles.push('hypercar', 'yacht');
+    prog.activeGarageVehicle = 'hypercar';
+    prog.vehicleUpgrades.hypercar.engine = 1;
+
+    const ok = saveGameToStorage(
+      {
+        version: 1,
+        savedAt: 1700000001000,
+        money: 9900,
+        health: 100,
+        completedMissionIds: [],
+        progression: prog,
+        settings: createDefaultSettings(),
+        playerPos: { x: -305, y: 0.14, z: 540, yaw: 0 },
+      },
+      storage,
+    );
+    assert.equal(ok, true);
+    const loaded = loadGameFromStorage(storage);
+    assert.ok(loaded);
+    assert.equal(loaded.progression.activeGarageVehicle, 'hypercar');
+    assert.equal(loaded.playerPos?.x, -305);
+    assert.equal(loaded.playerPos?.z, 540);
+  });
 });

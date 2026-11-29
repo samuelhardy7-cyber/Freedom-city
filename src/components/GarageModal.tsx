@@ -34,9 +34,15 @@ export const GarageModal: FC<GarageModalProps> = ({
   onDeliverVehicle,
 }) => {
   const [tab, setTab] = useState<'garage' | 'challenges'>('garage');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'street' | 'adventure' | 'marine' | 'air'>('all');
   const [inspectedKind, setInspectedKind] = useState<VehicleKind>(
     progression.activeGarageVehicle,
   );
+
+  const filteredCatalog =
+    categoryFilter === 'all'
+      ? GARAGE_CATALOG
+      : GARAGE_CATALOG.filter((g) => (g.category ?? 'street') === categoryFilter);
 
   const selectedItem =
     GARAGE_CATALOG.find((g) => g.kind === inspectedKind) || GARAGE_CATALOG[0];
@@ -55,7 +61,7 @@ export const GarageModal: FC<GarageModalProps> = ({
       data-testid="garage-modal"
     >
       <div
-        className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-xl border border-white/15 shadow-2xl overflow-hidden"
+        className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-xl border border-white/15 shadow-2xl overflow-hidden"
         style={{ backgroundColor: 'rgba(15, 23, 42, 0.96)' }}
       >
         {/* Header */}
@@ -72,6 +78,9 @@ export const GarageModal: FC<GarageModalProps> = ({
                 Cash:{' '}
                 <span data-testid="garage-money" className="font-mono-hud text-emerald-400 font-semibold">
                   ${money}
+                </span>
+                <span className="ml-2 text-slate-500">
+                  ({progression.ownedVehicles.length}/{GARAGE_CATALOG.length} unlocked)
                 </span>
               </div>
             </div>
@@ -116,48 +125,76 @@ export const GarageModal: FC<GarageModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {tab === 'garage' ? (
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-              {/* Vehicle List */}
+              {/* Vehicle List with Category Filters */}
               <div className="md:col-span-5 flex flex-col gap-2">
-                {GARAGE_CATALOG.map((item) => {
-                  const owned = progression.ownedVehicles.includes(item.kind);
-                  const active = progression.activeGarageVehicle === item.kind;
-                  const selected = inspectedKind === item.kind;
-                  return (
+                <div className="grid grid-cols-5 gap-1 rounded-lg border border-white/10 bg-slate-950/60 p-1">
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'street', label: 'Street' },
+                      { id: 'adventure', label: 'Off-Road' },
+                      { id: 'marine', label: 'Marine' },
+                      { id: 'air', label: 'Air' },
+                    ] as const
+                  ).map((cat) => (
                     <button
-                      key={item.kind}
+                      key={cat.id}
                       type="button"
-                      data-testid={`garage-vehicle-${item.kind}`}
-                      onClick={() => setInspectedKind(item.kind)}
-                      className={`w-full text-left rounded-lg border px-3 py-2.5 transition-colors ${
-                        selected
-                          ? 'border-amber-400 bg-slate-800/90'
-                          : 'border-white/10 bg-slate-900/60 hover:bg-slate-800/60'
+                      data-testid={`garage-cat-${cat.id}`}
+                      onClick={() => setCategoryFilter(cat.id)}
+                      className={`px-1 py-1.5 rounded text-[10px] sm:text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                        categoryFilter === cat.id
+                          ? 'bg-sky-500 text-slate-950'
+                          : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-display text-sm font-bold text-white">
-                          {item.name}
-                        </span>
-                        {active ? (
-                          <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                            Active
-                          </span>
-                        ) : owned ? (
-                          <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">
-                            Owned
-                          </span>
-                        ) : (
-                          <span className="font-mono-hud text-xs font-semibold text-amber-400">
-                            ${item.price}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                        {item.description}
-                      </div>
+                      {cat.label}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
+
+                <div className="flex flex-col gap-2 max-h-[48vh] overflow-y-auto pr-1">
+                  {filteredCatalog.map((item) => {
+                    const owned = progression.ownedVehicles.includes(item.kind);
+                    const active = progression.activeGarageVehicle === item.kind;
+                    const selected = inspectedKind === item.kind;
+                    return (
+                      <button
+                        key={item.kind}
+                        type="button"
+                        data-testid={`garage-vehicle-${item.kind}`}
+                        onClick={() => setInspectedKind(item.kind)}
+                        className={`w-full text-left rounded-lg border px-3 py-2 transition-colors ${
+                          selected
+                            ? 'border-amber-400 bg-slate-800/90'
+                            : 'border-white/10 bg-slate-900/60 hover:bg-slate-800/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-sm font-bold text-white">
+                            {item.name}
+                          </span>
+                          {active ? (
+                            <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                              Active
+                            </span>
+                          ) : owned ? (
+                            <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">
+                              Owned
+                            </span>
+                          ) : (
+                            <span className="font-mono-hud text-xs font-semibold text-amber-400">
+                              ${item.price}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
+                          {item.description}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Selected Vehicle Specs, Paint & Upgrades */}

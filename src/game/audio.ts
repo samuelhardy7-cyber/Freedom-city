@@ -13,6 +13,9 @@ export class ProceduralAudio {
 
   private musicTimer: number | null = null;
   private musicStep = 0;
+  private musicGain: GainNode | null = null;
+  private musicFilter: BiquadFilterNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
   private isPlayingPhase = false;
   private lastCollisionSoundTime = 0;
 
@@ -96,22 +99,58 @@ export class ProceduralAudio {
     }
   }
 
+  private ensureMusicBus(): GainNode | null {
+    if (!this.ctx || this.ctx.state !== 'running') return null;
+    if (!this.musicGain || !this.musicFilter) {
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 2600;
+      filter.Q.value = 0.7;
+
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0.0001;
+
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      this.musicFilter = filter;
+      this.musicGain = gain;
+    }
+    if (!this.noiseBuffer) {
+      const len = Math.floor(this.ctx.sampleRate * 0.08);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        ch[i] = Math.random() * 2 - 1;
+      }
+      this.noiseBuffer = buf;
+    }
+    return this.musicFilter;
+  }
+
   private syncAmbientAndMusic(): void {
     const canPlay = !this.muted && this.isPlayingPhase && this.ctx && this.ctx.state === 'running';
     if (this.ctx) {
       if (canPlay) {
         this.ensureAmbientCityBed();
-        this.ambientGain?.gain.setTargetAtTime(0.022, this.ctx.currentTime, 0.35);
+        this.ensureMusicBus();
+        this.ambientGain?.gain.setTargetAtTime(0.018, this.ctx.currentTime, 0.35);
+        this.musicGain?.gain.setTargetAtTime(
+          this.musicEnabled ? 0.52 : 0.0001,
+          this.ctx.currentTime,
+          0.18,
+        );
       } else {
         this.ambientGain?.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.12);
+        this.musicGain?.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
       }
     }
 
     if (canPlay && this.musicEnabled) {
       if (this.musicTimer === null) {
+        this.triggerMusicStep();
         this.musicTimer = window.setInterval(() => {
           this.triggerMusicStep();
-        }, 360);
+        }, 240);
       }
     } else if (this.musicTimer !== null) {
       clearInterval(this.musicTimer);
@@ -123,37 +162,118 @@ export class ProceduralAudio {
     if (this.muted || !this.musicEnabled || !this.isPlayingPhase || !this.ctx || this.ctx.state !== 'running') {
       return;
     }
+    const bus = this.ensureMusicBus();
+    if (!bus) return;
     const now = this.ctx.currentTime;
-    // Smooth warm urban synth progression (C minor / Ab / Eb / Bb)
-    const bassNotes = [65.41, 65.41, 51.91, 51.91, 77.78, 77.78, 58.27, 58.27];
-    const leadNotes = [261.63, 311.13, 392.0, 311.13, 233.08, 311.13, 349.23, 293.66];
-    const idx = this.musicStep % bassNotes.length;
+    const step = this.musicStep % 32;
+    const chordIdx = Math.floor(step / 8); // 4-bar chord loop: Cmaj9 -> Am9 -> Fmaj9 -> G6
     this.musicStep++;
 
-    // Soft bass pulse every step
-    const bass = this.ctx.createOscillator();
-    const bassGain = this.ctx.createGain();
-    bass.type = 'triangle';
-    bass.frequency.setValueAtTime(bassNotes[idx], now);
-    bassGain.gain.setValueAtTime(0.022, now);
-    bassGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.32);
-    bass.connect(bassGain);
-    bassGain.connect(this.ctx.destination);
-    bass.start(now);
-    bass.stop(now + 0.33);
+    // Chord roots & lush electric-piano pad voicings
+    const roots = [130.81, 110.0, 87.31, 98.0]; // C3, A2, F2, G2
+    const chordVoicings: ReadonlyArray<readonly number[]> = [
+      [261.63, 329.63, 392.0, 493.88], // Cmaj7
+      [220.0, 261.63, 329.63, 392.0],  // Am7
+      [174.61, 220.0, 261.63, 329.63], // Fmaj7
+      [196.0, 246.94, 293.66, 329.63], // G6
+    ];
+    // Uplifting pentatonic urban-skyline melody (0 = rest)
+    const melody = [
+      523.25, 0, 659.25, 587.33, 523.25, 0, 392.0, 440.0,
+      523.25, 0, 440.0, 392.0, 329.63, 0, 392.0, 0,
+      440.0, 0, 523.25, 587.33, 659.25, 0, 523.25, 440.0,
+      392.0, 0, 440.0, 493.88, 587.33, 0, 493.88, 392.0,
+    ];
 
-    // Subtle arpeggio lead on alternating beats
-    if (this.musicStep % 2 === 1) {
+    // 1. Warm Electric-Piano Pad Chord on start of each 8-step bar
+    if (step % 8 === 0) {
+      const chord = chordVoicings[chordIdx];
+      for (const freq of chord) {
+        const pad = this.ctx.createOscillator();
+        const padGain = this.ctx.createGain();
+        pad.type = 'sine';
+        pad.frequency.setValueAtTime(freq, now);
+        padGain.gain.setValueAtTime(0.0001, now);
+        padGain.gain.linearRampToValueAtTime(0.022, now + 0.14);
+        padGain.gain.exponentialRampToValueAtTime(0.0008, now + 1.85);
+        pad.connect(padGain);
+        padGain.connect(bus);
+        pad.start(now);
+        pad.stop(now + 1.9);
+      }
+    }
+
+    // 2. Syncopated Warm Bass Groove
+    const localStep = step % 8;
+    if (localStep === 0 || localStep === 3 || localStep === 6) {
+      const rootFreq = roots[chordIdx] * (localStep === 6 ? 1.5 : 1.0) * 0.5;
+      const bass = this.ctx.createOscillator();
+      const bassGain = this.ctx.createGain();
+      bass.type = 'triangle';
+      bass.frequency.setValueAtTime(rootFreq, now);
+      bassGain.gain.setValueAtTime(0.065, now);
+      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      bass.connect(bassGain);
+      bassGain.connect(bus);
+      bass.start(now);
+      bass.stop(now + 0.36);
+    }
+
+    // 3. Melodic Marimba / Chime Lead
+    const melFreq = melody[step];
+    if (melFreq > 0) {
       const lead = this.ctx.createOscillator();
+      const overtone = this.ctx.createOscillator();
       const leadGain = this.ctx.createGain();
-      lead.type = 'sine';
-      lead.frequency.setValueAtTime(leadNotes[idx], now);
-      leadGain.gain.setValueAtTime(0.012, now);
-      leadGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.28);
+      lead.type = 'triangle';
+      overtone.type = 'sine';
+      lead.frequency.setValueAtTime(melFreq, now);
+      overtone.frequency.setValueAtTime(melFreq * 2, now);
+
+      const overGain = this.ctx.createGain();
+      overGain.gain.setValueAtTime(0.22, now);
+
+      leadGain.gain.setValueAtTime(0.0001, now);
+      leadGain.gain.linearRampToValueAtTime(0.042, now + 0.015);
+      leadGain.gain.exponentialRampToValueAtTime(0.0006, now + 0.36);
+
       lead.connect(leadGain);
-      leadGain.connect(this.ctx.destination);
+      overtone.connect(overGain);
+      overGain.connect(leadGain);
+      leadGain.connect(bus);
       lead.start(now);
-      lead.stop(now + 0.3);
+      overtone.start(now);
+      lead.stop(now + 0.38);
+      overtone.stop(now + 0.38);
+    }
+
+    // 4. Gentle Soft Urban Beat (Kick on 0/4 + Subtle Hi-Hat Shimmer on odd steps)
+    if (localStep === 0 || localStep === 4) {
+      const kick = this.ctx.createOscillator();
+      const kickGain = this.ctx.createGain();
+      kick.type = 'sine';
+      kick.frequency.setValueAtTime(105, now);
+      kick.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+      kickGain.gain.setValueAtTime(0.065, now);
+      kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      kick.connect(kickGain);
+      kickGain.connect(bus);
+      kick.start(now);
+      kick.stop(now + 0.14);
+    } else if (step % 2 === 1 && this.noiseBuffer) {
+      const hat = this.ctx.createBufferSource();
+      hat.buffer = this.noiseBuffer;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 5200;
+      const hatGain = this.ctx.createGain();
+      hatGain.gain.setValueAtTime(0.014, now);
+      hatGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.055);
+      hat.connect(hp);
+      hp.connect(hatGain);
+      hatGain.connect(bus);
+      hat.start(now);
+      hat.stop(now + 0.06);
     }
   }
 
@@ -483,6 +603,9 @@ export class ProceduralAudio {
       this.engineSubOsc = null;
     }
     this.engineGain = null;
+    this.musicGain = null;
+    this.musicFilter = null;
+    this.noiseBuffer = null;
     if (this.ctx) {
       void this.ctx.close();
       this.ctx = null;

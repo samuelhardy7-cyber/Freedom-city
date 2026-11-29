@@ -2025,6 +2025,36 @@ export function animateNpcRig(
   const activity = npc.activity ?? (npc.isPaused ? 'idle_look' : 'walk');
   const seed = npc.loopIndex * 1.3 + npc.variant * 0.7;
 
+  if (activity === 'knocked_down' || (npc.knockdownTimer ?? 0) > 0) {
+    const tLeft = npc.knockdownTimer ?? 0;
+    const recover = tLeft < 0.55 ? (0.55 - tLeft) / 0.55 : 0;
+    const fallBlend = 1 - recover * recover;
+    const sign = npc.fallPitchSign ?? -1;
+
+    rig.hips.position.y = 0.89 - 0.72 * fallBlend;
+    rig.hips.rotation.x = sign * 1.48 * fallBlend;
+    rig.hips.rotation.z = sign * 0.2 * fallBlend;
+    rig.torso.rotation.set(0.16 * fallBlend, 0, 0);
+    rig.head.rotation.x = -0.22 * fallBlend;
+    rig.head.rotation.y = 0;
+    rig.leftLeg.rotation.x = 0.34 * fallBlend;
+    rig.rightLeg.rotation.x = -0.24 * fallBlend;
+    rig.leftKnee.rotation.x = -0.35 * fallBlend;
+    rig.rightKnee.rotation.x = -0.58 * fallBlend;
+    rig.leftArm.rotation.x = -0.82 * fallBlend;
+    rig.rightArm.rotation.x = 0.62 * fallBlend;
+    rig.leftArm.rotation.z = 0.44 * fallBlend;
+    rig.rightArm.rotation.z = -0.46 * fallBlend;
+    rig.leftElbow.rotation.x = 0.35;
+    rig.rightElbow.rotation.x = 0.42;
+    return;
+  }
+
+  // Ensure hip pitch & arm roll reset cleanly after recovering from a fall
+  rig.hips.rotation.x = 0;
+  rig.leftArm.rotation.z = 0;
+  rig.rightArm.rotation.z = 0;
+
   if (activity === 'sitting') {
     rig.hips.position.y = npc.seatY ?? 0.50;
     rig.hips.rotation.z = Math.sin(elapsed * 0.8 + seed) * 0.015;

@@ -122,5 +122,50 @@ describe('vehiclePhysics & vehicleData', () => {
     assert.ok(sub!.y > deepY + 0.5, `expected submarine to surface (+Y), got ${sub!.y} from ${deepY}`);
     assert.ok((sub!.pitch ?? 0) > 0, `expected nose-up pitch (> 0) when ascending, got ${sub!.pitch}`);
   });
+
+  it('spawns helicopters atop skyscraper helipads, flies in 3D, and lands/exits safely on rooftops', () => {
+    const vehicles = createInitialVehicles(CITY_LAYOUT);
+    const towerHeli = vehicles.find((v) => v.id === 'veh_heli_freedom_tower');
+    assert.ok(towerHeli, 'expected helicopter spawned on Liberty Tower rooftop helipad');
+    assert.equal(towerHeli.kind, 'helicopter');
+    assert.equal(VEHICLE_SPECS.helicopter.domain, 'air');
+    assert.ok(towerHeli.y > 70, `expected rooftop helicopter altitude > 70m, got ${towerHeli.y}`);
+
+    const padX = towerHeli.x;
+    const padZ = towerHeli.z;
+    const startY = towerHeli.y;
+    const flyInput = createEmptyDrivingInput();
+    flyInput.ascend = true;
+    flyInput.accelerate = true;
+    flyInput.steerLeft = true;
+    for (let i = 0; i < 30; i++) {
+      stepPlayerVehiclePhysics(towerHeli, flyInput, 0.04, CITY_LAYOUT);
+    }
+    assert.ok(towerHeli.y > startY + 6, `expected helicopter climb above ${startY}, got ${towerHeli.y}`);
+    assert.ok(towerHeli.speed > 8, `expected forward flight speed > 8 m/s, got ${towerHeli.speed}`);
+    assert.ok((towerHeli.rotorSpin ?? 0) > 10, 'expected main rotor spun up during flight');
+
+    // Hover & descend back onto rooftop pad cleanly
+    const freedomRoof = CITY_LAYOUT.rooftops.find((r) => r.buildingId === 'freedom_tower')!;
+    towerHeli.x = padX;
+    towerHeli.z = padZ;
+    towerHeli.y = freedomRoof.y + 4;
+    towerHeli.speed = 0;
+    const landInput = createEmptyDrivingInput();
+    landInput.dive = true;
+    for (let i = 0; i < 35; i++) {
+      stepPlayerVehiclePhysics(towerHeli, landInput, 0.04, CITY_LAYOUT);
+    }
+    assert.ok(
+      Math.abs(towerHeli.y - freedomRoof.y) < 0.25,
+      `expected helicopter to land on rooftop ${freedomRoof.y}, got ${towerHeli.y}`,
+    );
+
+    const roofExit = findSafeVehicleExitPos(towerHeli, CITY_LAYOUT);
+    assert.ok(
+      Math.abs(roofExit.y - freedomRoof.y) < 0.25,
+      `expected safe helicopter exit at rooftop height ${freedomRoof.y}, got ${roofExit.y}`,
+    );
+  });
 });
 

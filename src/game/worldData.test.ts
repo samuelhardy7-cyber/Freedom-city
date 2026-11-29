@@ -155,3 +155,26 @@ test('every city has a Nusantara cultural monument and clear outdoor NPC patrol 
     }
   }
 });
+
+test('multi-story towers span all 8 cities and parked vehicles include bus, offroad, classic, and sports', () => {
+  const parkedKinds = new Set(CITY_LAYOUT.parkedVehicles.map((v) => v.kind));
+  for (const expectedKind of ['sedan', 'suv', 'truck', 'sports', 'classic', 'offroad', 'bus'] as const) {
+    assert.ok(parkedKinds.has(expectedKind), `Expected parked showcase vehicle kind "${expectedKind}"`);
+  }
+
+  for (const tallTowerId of [
+    'freedom_tower',
+    'c1_liberty_grand_hotel',
+    'c2_emerald_tower',
+    'c3_aero_observatory',
+    'c4_golden_spire',
+    'c5_menara_garuda',
+    'c6_menara_mataram',
+    'c7_sanur_tower',
+    'c8_menara_bundo',
+  ]) {
+    const bld = CITY_LAYOUT.buildings.find((b) => b.id === tallTowerId);
+    assert.ok(bld, `Expected multi-story tower "${tallTowerId}" in CITY_LAYOUT.buildings`);
+    assert.ok(bld.height >= 28, `Tower "${tallTowerId}" should have height >= 28m, got ${bld.height}`);
+  }
+});

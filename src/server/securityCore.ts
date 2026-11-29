@@ -314,35 +314,90 @@ interface SessionElevatorEntry {
 const CITY_TOWER_FLOOR_COUNT = 22;
 const CITY_TOWER_FLOOR_HEIGHT = 3.6;
 
+const TOWER_22F_IDS = new Set([
+  'freedom_tower',
+  'c2_emerald_tower',
+  'c3_aero_observatory',
+  'c4_golden_spire',
+]);
+
+const TOWER_10F_IDS = new Set([
+  'c5_menara_garuda',
+  'c5_menara_merdeka',
+]);
+
+const TOWER_8F_IDS = new Set([
+  'c1_liberty_grand_hotel',
+  'c2_grand_marina_hotel',
+  'c3_summit_grand_hotel',
+  'c4_suncrest_grand_hotel',
+  'c5_hotel_indonesia_nusa',
+  'c6_menara_mataram',
+  'c6_kraton_grand_tower',
+  'c7_sanur_tower',
+  'c7_nusa_dua_resort_tower',
+  'c8_menara_bundo',
+  'c8_grand_padang_tower',
+]);
+
+const APARTMENT_5F_IDS = new Set([
+  'apt_a_1_3',
+  'c2_lagoon_apt_a',
+  'c2_harbor_suites',
+  'c3_alpine_apt_a',
+  'c4_sunset_apt_a',
+  'c4_coastal_residences',
+  'c5_apt_kemayoran',
+  'c5_apartemen_sudirman',
+  'c6_tamansari_apt',
+  'c6_parahyangan_suites',
+  'c7_seminyak_apt',
+  'c7_canggu_residences',
+  'c8_bukittinggi_apt',
+  'c8_ngarai_residences',
+]);
+
 function buildServerElevatorSpecs(
   buildingId: string,
   elevatorId: string,
 ): { floors: InteriorElevatorFloor[] } {
-  if (
-    buildingId === 'freedom_tower' ||
-    buildingId === 'c2_emerald_tower' ||
-    buildingId === 'c3_aero_observatory' ||
-    buildingId === 'c4_golden_spire' ||
-    elevatorId === 'city_tower_elev'
-  ) {
+  const towerFloors = TOWER_22F_IDS.has(buildingId)
+    ? CITY_TOWER_FLOOR_COUNT
+    : TOWER_10F_IDS.has(buildingId)
+      ? 10
+      : TOWER_8F_IDS.has(buildingId)
+        ? 8
+        : elevatorId === 'city_tower_elev'
+          ? CITY_TOWER_FLOOR_COUNT
+          : 0;
+
+  if (towerFloors > 0) {
     const floors: InteriorElevatorFloor[] = [];
-    for (let f = 1; f <= CITY_TOWER_FLOOR_COUNT; f++) {
+    for (let f = 1; f <= towerFloors; f++) {
       floors.push({
         floorNumber: f,
         y: Number(((f - 1) * CITY_TOWER_FLOOR_HEIGHT).toFixed(2)),
-        label: f === 22 ? 'Floor 22 · Rooftop' : f === 1 ? 'Floor 1 · Lobby' : `Floor ${f}`,
+        label: f === towerFloors ? `Floor ${f} · Rooftop` : f === 1 ? 'Floor 1 · Lobby' : `Floor ${f}`,
         exitX: -1.8,
-        exitZ: -3.9,
+        exitZ: -3.7,
         exitYaw: Math.PI,
       });
     }
     return { floors };
   }
-  const floors: InteriorElevatorFloor[] = [
-    { floorNumber: 1, y: 0, label: 'Floor 1 · Lobby', exitX: 1.5, exitZ: -3.5, exitYaw: Math.PI },
-    { floorNumber: 2, y: 3.6, label: 'Floor 2', exitX: 1.5, exitZ: -3.5, exitYaw: Math.PI },
-    { floorNumber: 3, y: 7.2, label: 'Floor 3', exitX: 1.5, exitZ: -3.5, exitYaw: Math.PI },
-  ];
+
+  const aptFloors = APARTMENT_5F_IDS.has(buildingId) ? 5 : 3;
+  const floors: InteriorElevatorFloor[] = [];
+  for (let f = 1; f <= aptFloors; f++) {
+    floors.push({
+      floorNumber: f,
+      y: Number(((f - 1) * 3.6).toFixed(2)),
+      label: f === 1 ? 'Floor 1 · Lobby' : f === aptFloors ? `Floor ${f} · Penthouse` : `Floor ${f}`,
+      exitX: 1.5,
+      exitZ: -3.5,
+      exitYaw: Math.PI,
+    });
+  }
   return { floors };
 }
 
@@ -355,7 +410,7 @@ export function validatePlayerTransformUpdate(
   nextMovementState?: PlayerMovementState,
 ): { x: number; y: number; z: number; clamped: boolean } {
   const safeX = Number.isFinite(nextPos.x) ? Math.max(-525, Math.min(525, nextPos.x)) : prev.position.x;
-  const safeY = Number.isFinite(nextPos.y) ? Math.max(-20, Math.min(110, nextPos.y)) : prev.position.y;
+  const safeY = Number.isFinite(nextPos.y) ? Math.max(-20, Math.min(200, nextPos.y)) : prev.position.y;
   const safeZ = Number.isFinite(nextPos.z) ? Math.max(-385, Math.min(645, nextPos.z)) : prev.position.z;
 
   // Switching between exterior city and building interior legitimately swaps coordinate space
@@ -364,7 +419,11 @@ export function validatePlayerTransformUpdate(
   }
 
   const effectiveDt = Math.max(0.05, Math.min(2.5, dtSec));
-  const isFlying = nextMovementState === 'flying' || prev.movementState === 'flying';
+  const isFlying =
+    nextMovementState === 'flying' ||
+    prev.movementState === 'flying' ||
+    nextVehicle === 'helicopter' ||
+    prev.vehicleKind === 'helicopter';
   const maxHorizSpeed = isFlying ? 220 : nextVehicle ? 46 : 16; // m/s (with generous latency margin)
   const maxHorizDist = maxHorizSpeed * effectiveDt + (isFlying ? 18 : 3.2);
 

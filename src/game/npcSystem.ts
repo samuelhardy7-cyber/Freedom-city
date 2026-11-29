@@ -9,7 +9,9 @@ import type {
   InteriorDoorState,
   NpcState,
   NpcWorldContext,
+  VehicleState,
 } from './types';
+import { VEHICLE_SPECS } from './vehicleData';
 import { CITY_LAYOUT, getCityAt, getDistrictAt, getGroundHeightAt, resolveCircleAABBCollision } from './worldData';
 
 export const NPC_RADIUS = 0.36;
@@ -176,6 +178,116 @@ function applyNpcSeparation(npcs: NpcState[], floorTolerance: number): void {
   }
 }
 
+export function triggerNpcVehicleHit(
+  npc: NpcState,
+  hitDirX: number,
+  hitDirZ: number,
+  impactSpeed: number,
+  fallPitchSign = -1,
+): boolean {
+  if ((npc.hitCooldown ?? 0) > 0 || impactSpeed < 1.8) {
+    return false;
+  }
+  const len = Math.hypot(hitDirX, hitDirZ) || 1;
+  const nx = hitDirX / len;
+  const nz = hitDirZ / len;
+  const impulse = Math.min(11.5, Math.max(3.8, impactSpeed * 0.62));
+
+  npc.hitVx = nx * impulse;
+  npc.hitVz = nz * impulse;
+  npc.hitVy = Math.min(4.6, 1.9 + impactSpeed * 0.14);
+  npc.knockdownTimer = Math.min(3.5, 2.1 + impactSpeed * 0.06);
+  npc.hitCooldown = 1.45;
+  npc.fallPitchSign = fallPitchSign >= 0 ? 1 : -1;
+  npc.activity = 'knocked_down';
+  npc.isPaused = true;
+  npc.pauseTimer = 0;
+  npc.isTalkingToPlayer = false;
+  return true;
+}
+
+export function resolveVehiclesVsNpcsCollision(
+  vehicles: VehicleState[],
+  npcs: NpcState[],
+  layout: CityLayout = CITY_LAYOUT,
+): Array<{ npc: NpcState; vehicle: VehicleState; impactSpeed: number }> {
+  const impacts: Array<{ npc: NpcState; vehicle: VehicleState; impactSpeed: number }> = [];
+
+  for (let i = 0; i < vehicles.length; i++) {
+    const v = vehicles[i];
+    const absSpeed = Math.abs(v.speed);
+    if (absSpeed < 1.8) continue;
+
+    const spec = VEHICLE_SPECS[v.kind];
+    if (spec.domain === 'water' || spec.domain === 'submersible') continue;
+
+    const fwdX = -Math.sin(v.yaw);
+    const fwdZ = -Math.cos(v.yaw);
+    const velSign = v.speed >= 0 ? 1 : -1;
+    const rad = Math.max(0.55, spec.width * 0.48);
+    const hitDist = rad + NPC_RADIUS + 0.12;
+    const halfOff = spec.isMotorcycle ? 0.35 : Math.max(0.4, spec.length * 0.5 - rad);
+
+    for (let j = 0; j < npcs.length; j++) {
+      const npc = npcs[j];
+      if (Math.abs(npc.y - v.y) > 1.85) continue;
+
+      // Test front, center, and rear hull circles along vehicle axis
+      let closestDistSq = Infinity;
+      let pushX = 0;
+      let pushZ = 0;
+      const sampleOffsets = halfOff > 0.45 ? [halfOff, 0, -halfOff] : [0];
+      for (const off of sampleOffsets) {
+        const cx = v.x + fwdX * off;
+        const cz = v.z + fwdZ * off;
+        const dx = npc.x - cx;
+        const dz = npc.z - cz;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < closestDistSq) {
+          closestDistSq = dSq;
+          pushX = dx;
+          pushZ = dz;
+        }
+      }
+
+      if (closestDistSq < hitDist * hitDist) {
+        const d = Math.sqrt(Math.max(1e-6, closestDistSq));
+        const sepNx = closestDistSq > 1e-6 ? pushX / d : -fwdZ;
+        const sepNz = closestDistSq > 1e-6 ? pushZ / d : fwdX;
+        const overlap = hitDist - d + 0.12;
+
+        // Push NPC clear of bumper immediately so they don't clip inside car
+        const pushed = resolveCircleAABBCollision(
+          npc.x + sepNx * overlap,
+          npc.z + sepNz * overlap,
+          NPC_RADIUS,
+          npc.y,
+          1.75,
+          layout,
+        );
+        npc.x = pushed.x;
+        npc.z = pushed.z;
+
+        // Combine vehicle travel direction + lateral scatter away from bumper
+        const velX = fwdX * velSign;
+        const velZ = fwdZ * velSign;
+        const hitDirX = velX * 0.72 + sepNx * 0.55;
+        const hitDirZ = velZ * 0.72 + sepNz * 0.55;
+        const npcFacingX = -Math.sin(npc.yaw);
+        const npcFacingZ = -Math.cos(npc.yaw);
+        const aheadDot = velX * npcFacingX + velZ * npcFacingZ;
+
+        if (triggerNpcVehicleHit(npc, hitDirX, hitDirZ, absSpeed, aheadDot >= 0 ? -1 : 1)) {
+          v.speed *= 0.86;
+          impacts.push({ npc, vehicle: v, impactSpeed: absSpeed });
+        }
+      }
+    }
+  }
+
+  return impacts;
+}
+
 export function stepNpcs(
   npcs: NpcState[],
   rawDt: number,
@@ -189,6 +301,47 @@ export function stepNpcs(
 
   for (let i = 0; i < npcs.length; i++) {
     const npc = npcs[i];
+    if ((npc.hitCooldown ?? 0) > 0) {
+      npc.hitCooldown = Math.max(0, (npc.hitCooldown ?? 0) - dt);
+    }
+
+    if ((npc.knockdownTimer ?? 0) > 0) {
+      npc.knockdownTimer = Math.max(0, (npc.knockdownTimer ?? 0) - dt);
+      const groundY = getGroundHeightAt(npc.x, npc.z, layout);
+      const vy = (npc.hitVy ?? 0) - 16.5 * dt;
+      npc.hitVy = vy;
+      npc.y += vy * dt;
+
+      const onGround = npc.y <= groundY;
+      if (onGround) {
+        npc.y = groundY;
+        npc.hitVy = vy < -3.2 ? -vy * 0.25 : 0;
+      }
+
+      const damping = Math.exp(-(onGround ? 7.5 : 1.8) * dt);
+      npc.hitVx = (npc.hitVx ?? 0) * damping;
+      npc.hitVz = (npc.hitVz ?? 0) * damping;
+
+      const nextX = npc.x + (npc.hitVx ?? 0) * dt;
+      const nextZ = npc.z + (npc.hitVz ?? 0) * dt;
+      const resolved = resolveCircleAABBCollision(nextX, nextZ, NPC_RADIUS, npc.y, 1.4, layout);
+      npc.x = resolved.x;
+      npc.z = resolved.z;
+
+      npc.activity = 'knocked_down';
+      npc.isPaused = true;
+
+      if ((npc.knockdownTimer ?? 0) <= 0) {
+        npc.y = getGroundHeightAt(npc.x, npc.z, layout);
+        npc.hitVx = 0;
+        npc.hitVy = 0;
+        npc.hitVz = 0;
+        npc.isPaused = false;
+        npc.activity = i % 3 === 0 ? 'stroll' : 'walk';
+      }
+      continue;
+    }
+
     const loop = loops[npc.loopIndex];
     if (!loop || loop.points.length < 2) continue;
 

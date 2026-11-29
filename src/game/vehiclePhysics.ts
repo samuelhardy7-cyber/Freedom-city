@@ -37,8 +37,9 @@ export function resolveVehicleWorldCollision(
   const fwdX = -Math.sin(vehicle.yaw);
   const fwdZ = -Math.cos(vehicle.yaw);
 
-  const isCompact = spec.isMotorcycle || vehicle.kind === 'jetski';
-  const circleRadius = isCompact ? spec.width * 0.55 : spec.width * 0.48;
+  const isAir = spec.domain === 'air';
+  const isCompact = spec.isMotorcycle || vehicle.kind === 'jetski' || isAir;
+  const circleRadius = isAir ? 1.48 : isCompact ? spec.width * 0.55 : spec.width * 0.48;
   const axleOffset = isCompact ? 0 : Math.max(0.4, spec.length * 0.5 - circleRadius);
 
   let totalHitNormalX = 0;
@@ -152,6 +153,42 @@ export function resolveVehiclesPairwise(
   return impacts;
 }
 
+export function getHelicopterSurfaceHeightAt(
+  x: number,
+  z: number,
+  currentY: number,
+  layout: CityLayout = CITY_LAYOUT,
+): number {
+  let bestY = Math.max(WATER_SURFACE_Y + 0.15, getGroundHeightAt(x, z, layout, currentY));
+
+  for (let i = 0; i < layout.rooftops.length; i++) {
+    const r = layout.rooftops[i];
+    if (
+      currentY >= r.y - 1.4 &&
+      x >= r.minX - 0.5 &&
+      x <= r.maxX + 0.5 &&
+      z >= r.minZ - 0.5 &&
+      z <= r.maxZ + 0.5
+    ) {
+      bestY = Math.max(bestY, r.y + (r.hasHelipad ? 0.06 : 0));
+    }
+  }
+
+  for (let i = 0; i < layout.buildings.length; i++) {
+    const b = layout.buildings[i];
+    const topY = layout.sidewalkHeight + b.height;
+    if (
+      currentY >= topY - 1.4 &&
+      Math.abs(x - b.x) <= b.width * 0.5 + 0.3 &&
+      Math.abs(z - b.z) <= b.depth * 0.5 + 0.3
+    ) {
+      bestY = Math.max(bestY, topY);
+    }
+  }
+
+  return bestY;
+}
+
 export function stepPlayerVehiclePhysics(
   vehicle: VehicleState,
   input: DrivingInputState,
@@ -162,6 +199,7 @@ export function stepPlayerVehiclePhysics(
 ): { collided: boolean; impactSpeed: number } {
   const dt = Math.min(Math.max(rawDt, 0), 0.05);
   const spec = getUpgradedVehicleSpec(vehicle.kind, upgrades);
+  const isAir = spec.domain === 'air';
   const isWater = spec.domain === 'water';
   const isSub = spec.domain === 'submersible';
   const isMarine = isWater || isSub;
@@ -173,6 +211,58 @@ export function stepPlayerVehiclePhysics(
   const steerInput = (input.steerLeft ? 1 : 0) - (input.steerRight ? 1 : 0);
   const targetSteerAngle = steerInput * (spec.isMotorcycle || vehicle.kind === 'jetski' ? 0.46 : 0.42);
   vehicle.steerAngle = dampValue(vehicle.steerAngle, targetSteerAngle, 12, dt);
+
+  if (isAir) {
+    // Helicopter flight controls: smooth forward/back cyclic thrust, yaw even when hovering,
+    // Space = ascend, Q / Shift / Ctrl = descend, auto-hover damping when idle
+    vehicle.isBraking = false;
+    if (input.accelerate && !input.brakeReverse) {
+      vehicle.speed = Math.min(spec.maxSpeed, vehicle.speed + spec.accel * dt);
+    } else if (input.brakeReverse && !input.accelerate) {
+      vehicle.speed = Math.max(-spec.reverseSpeed, vehicle.speed - spec.accel * 0.85 * dt);
+    } else {
+      vehicle.speed = dampValue(vehicle.speed, 0, 2.1, dt);
+      if (Math.abs(vehicle.speed) < 0.06) vehicle.speed = 0;
+    }
+
+    if (Math.abs(steerInput) > 0.01) {
+      vehicle.yaw += steerInput * spec.turnRate * dt;
+    }
+
+    const ascendHeld = Boolean(input.ascend);
+    const diveHeld = Boolean(input.dive);
+    const targetVy = ascendHeld && !diveHeld ? 13.5 : diveHeld && !ascendHeld ? -11.5 : 0;
+    vehicle.verticalSpeed = dampValue(vehicle.verticalSpeed ?? 0, targetVy, 5.2, dt);
+
+    const fwdX = -Math.sin(vehicle.yaw);
+    const fwdZ = -Math.cos(vehicle.yaw);
+    vehicle.x += fwdX * vehicle.speed * dt;
+    vehicle.z += fwdZ * vehicle.speed * dt;
+    vehicle.y = Math.min(175, vehicle.y + vehicle.verticalSpeed * dt);
+
+    const surfaceY = getHelicopterSurfaceHeightAt(vehicle.x, vehicle.z, vehicle.y, layout);
+    if (vehicle.y <= surfaceY) {
+      vehicle.y = surfaceY;
+      vehicle.verticalSpeed = Math.max(0, vehicle.verticalSpeed);
+      // Slight ground skid friction when resting on helipad or street
+      if (!input.accelerate && !input.brakeReverse) {
+        vehicle.speed = dampValue(vehicle.speed, 0, 5.5, dt);
+      }
+    }
+
+    const col = resolveVehicleWorldCollision(vehicle, layout);
+    const airborne = vehicle.y > surfaceY + 0.28;
+    const speedRatio = Math.max(-0.4, Math.min(1, vehicle.speed / Math.max(1, spec.maxSpeed)));
+    const targetPitch = airborne ? -speedRatio * 0.22 : -speedRatio * 0.04;
+    const targetRoll = airborne ? steerInput * 0.26 : steerInput * 0.04;
+    vehicle.pitch = dampValue(vehicle.pitch ?? 0, targetPitch, 7, dt);
+    vehicle.leanAngle = dampValue(vehicle.leanAngle, targetRoll, 7, dt);
+
+    const rotorRate =
+      airborne || ascendHeld || Math.abs(vehicle.speed) > 0.5 ? 24.0 : 9.5;
+    vehicle.rotorSpin = ((vehicle.rotorSpin ?? 0) + rotorRate * dt) % (Math.PI * 200);
+    return col;
+  }
 
   // Longitudinal acceleration / braking / reverse
   vehicle.isBraking = false;
@@ -366,9 +456,12 @@ export function findSafeVehicleExitPos(
   ];
 
   const computeExitY = (wx: number, wz: number): number => {
-    if (!isMarine) return getGroundHeightAt(wx, wz, layout);
+    if (spec.domain === 'air') {
+      return getHelicopterSurfaceHeightAt(wx, wz, vehicle.y, layout);
+    }
+    if (!isMarine) return getGroundHeightAt(wx, wz, layout, vehicle.y);
     const wInfo = getWaterInfoAt(wx, wz, vehicle.y, layout);
-    if (!wInfo.inWater) return getGroundHeightAt(wx, wz, layout);
+    if (!wInfo.inWater) return getGroundHeightAt(wx, wz, layout, vehicle.y);
     if (spec.domain === 'submersible') {
       // Exit into water at submarine's current dive depth, safely above seabed
       return Math.max(wInfo.seabedY + 0.15, Math.min(wInfo.waterSurfaceY - 1.15, vehicle.y));

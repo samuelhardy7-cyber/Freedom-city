@@ -3,6 +3,7 @@ import type {
   BuildingSubtype,
   InteriorBlueprint,
   InteriorDoorSpec,
+  InteriorElevatorFloor,
   InteriorFloorSlab,
   InteriorFurnitureProp,
   InteriorLightSpec,
@@ -392,126 +393,111 @@ function buildApartment(
   buildingId: string,
   name: string,
   accentColor: number,
+  floorsCount = 3,
 ): InteriorBlueprint {
   const minX = -7.5;
   const maxX = 7.5;
   const minZ = -6.5;
   const maxZ = 6.5;
-  const f2Y = 3.6;
-  const f3Y = 7.2;
-  const roofY = 10.8;
+  const FLOOR_H = 3.6;
   const walls: InteriorWallBox[] = [];
-
-  addPerimeterBox(walls, 'ap_f1', minX, maxX, minZ, maxZ, 0, f2Y, 0xe3ddd3, 1.85, 2.5, true, true);
-  addPerimeterBox(walls, 'ap_f2', minX, maxX, minZ, maxZ, f2Y, f3Y, 0xe5dfd5, 0, 2.5, true, true);
-  addPerimeterBox(walls, 'ap_f3', minX, maxX, minZ, maxZ, f3Y, roofY, 0xe8e2d8, 0, 2.5, true, true);
-
-  // Stairwell on East (x: 4.4..7.1, z: -3.2..3.0): Floor 1->2 (south->north), Floor 2->3 (south->north)
-  const floorSlabs: InteriorFloorSlab[] = [
-    { id: 'ap_fl1', floorNumber: 1, minX, maxX, minZ, maxZ, y: 0, ceilingY: f2Y, surface: 'tile' },
-    // Floor 2
-    { id: 'ap_fl2_m', floorNumber: 2, minX, maxX: 4.3, minZ, maxZ, y: f2Y, ceilingY: f3Y, surface: 'wood' },
-    { id: 'ap_fl2_n', floorNumber: 2, minX: 4.3, maxX, minZ, maxZ: -3.2, y: f2Y, ceilingY: f3Y, surface: 'wood' },
-    { id: 'ap_fl2_s', floorNumber: 2, minX: 4.3, maxX, minZ: 3.0, maxZ, y: f2Y, ceilingY: f3Y, surface: 'wood' },
-    // Floor 3
-    { id: 'ap_fl3_m', floorNumber: 3, minX, maxX: 4.3, minZ, maxZ, y: f3Y, ceilingY: roofY, surface: 'carpet' },
-    { id: 'ap_fl3_n', floorNumber: 3, minX: 4.3, maxX, minZ, maxZ: -3.2, y: f3Y, ceilingY: roofY, surface: 'carpet' },
-    { id: 'ap_fl3_s', floorNumber: 3, minX: 4.3, maxX, minZ: 3.0, maxZ, y: f3Y, ceilingY: roofY, surface: 'carpet' },
-  ];
-
-  // Stairwell railings on F2 & F3
-  for (const [tag, fy] of [
-    ['f2', f2Y],
-    ['f3', f3Y],
-  ] as const) {
-    walls.push(
-      { id: `ap_rail_${tag}_w`, minX: 4.18, maxX: 4.34, minY: fy, maxY: fy + 1.05, minZ: -3.2, maxZ: 3.0, color: 0x3b4552, kind: 'railing', blocksCamera: false },
-      { id: `ap_rail_${tag}_s`, minX: 4.3, maxX, minY: fy, maxY: fy + 1.05, minZ: 2.92, maxZ: 3.08, color: 0x3b4552, kind: 'railing', blocksCamera: false },
-    );
-  }
-
-  // Floor 2 & Floor 3 Apartment Suite partitions on West half (x = -1.6) with suite entry doors
-  addWallWithDoorGap(walls, 'ap_f2_suite', 'x', -1.6, minZ, maxZ, f2Y, f3Y, 0xd8d1c6, 'partition', 1.8, 1.25, f2Y + 2.35);
-  addWallWithDoorGap(walls, 'ap_f3_suite', 'x', -1.6, minZ, maxZ, f3Y, roofY, 0xd8d1c6, 'partition', 1.8, 1.25, f3Y + 2.35);
-
-  const staircases: InteriorStaircase[] = [
-    { id: 'ap_st_1', fromFloor: 1, toFloor: 2, minX: 4.5, maxX: 7.2, minZ: -3.2, maxZ: 2.9, yStart: 0, yEnd: f2Y, axis: 'z', direction: -1 },
-    { id: 'ap_st_2', fromFloor: 2, toFloor: 3, minX: 4.5, maxX: 7.2, minZ: -3.2, maxZ: 2.9, yStart: f2Y, yEnd: f3Y, axis: 'z', direction: -1 },
-  ];
-
-  const elevators = [
-    {
-      id: 'ap_elev',
-      x: 1.5,
-      z: -5.2,
-      width: 2.1,
-      depth: 2.0,
-      floors: [
-        { floorNumber: 1, y: 0, label: 'Floor 1 · Lobby', exitX: 1.5, exitZ: -3.5, exitYaw: Math.PI },
-        { floorNumber: 2, y: f2Y, label: 'Floor 2 · Suites', exitX: 1.5, exitZ: -3.5, exitYaw: Math.PI },
-        { floorNumber: 3, y: f3Y, label: 'Floor 3 · Penthouse', exitX: 1.5, exitZ: -3.5, exitYaw: Math.PI },
-      ],
-    },
-  ];
-
-  const doors: InteriorDoorSpec[] = [
-    makeExitDoor('exit_door', 1.85, 2.5, maxZ, 'glass', accentColor),
-    {
-      id: 'ap_door_s2',
-      label: 'Suite 201 Door',
-      hingeX: -1.6,
-      y: f2Y,
-      hingeZ: 1.18,
-      closedYaw: Math.PI * 0.5,
-      openAngle: Math.PI * 0.48,
-      width: 1.22,
-      height: 2.3,
-      thickness: 0.08,
-      isExitDoor: false,
-      color: 0x694932,
-      style: 'wood',
-    },
-    {
-      id: 'ap_door_s3',
-      label: 'Penthouse 301 Door',
-      hingeX: -1.6,
-      y: f3Y,
-      hingeZ: 1.18,
-      closedYaw: Math.PI * 0.5,
-      openAngle: Math.PI * 0.48,
-      width: 1.22,
-      height: 2.3,
-      thickness: 0.08,
-      isExitDoor: false,
-      color: 0x523b2c,
-      style: 'wood',
-    },
-  ];
-
+  const floorSlabs: InteriorFloorSlab[] = [];
+  const staircases: InteriorStaircase[] = [];
+  const elevFloors: InteriorElevatorFloor[] = [];
+  const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 1.85, 2.5, maxZ, 'glass', accentColor)];
   const furniture: InteriorFurnitureProp[] = [
     // Floor 1 Lobby
     { id: 'ap_mail', kind: 'mailbox_bank', x: -5.8, y: 0, z: -2.0, rotY: Math.PI * 0.5, width: 2.6, height: 1.9, depth: 0.5, primaryColor: 0x6d7782 },
     { id: 'ap_rec', kind: 'reception_desk', x: -3.6, y: 0, z: -4.2, rotY: 0, width: 2.8, height: 1.05, depth: 0.9, primaryColor: 0x5a4434, accentColor: 0xe6dfd4 },
     { id: 'ap_lounge', kind: 'sofa', x: -4.2, y: 0, z: 2.2, rotY: Math.PI * 0.5, width: 2.4, height: 0.9, depth: 0.95, primaryColor: 0x3b596e },
     { id: 'ap_pl1', kind: 'plant', x: -2.4, y: 0, z: 5.5, rotY: 0, width: 0.65, height: 1.5, depth: 0.65, primaryColor: 0x3d824b, blocksCamera: false },
-    // Floor 2 Suite 201
-    { id: 'ap_f2_sofa', kind: 'sofa', x: -5.6, y: f2Y, z: 2.6, rotY: Math.PI * 0.5, width: 2.2, height: 0.88, depth: 0.9, primaryColor: 0x586b7a },
-    { id: 'ap_f2_bed', kind: 'bed', x: -5.2, y: f2Y, z: -3.6, rotY: 0, width: 2.1, height: 0.78, depth: 2.35, primaryColor: 0x3b6c85, accentColor: 0xf4f1ea },
-    { id: 'ap_f2_kit', kind: 'kitchen_counter', x: -3.0, y: f2Y, z: -5.6, rotY: 0, width: 2.8, height: 0.95, depth: 0.8, primaryColor: 0xe5dfd6 },
-    // Floor 3 Penthouse 301
-    { id: 'ap_f3_sofa', kind: 'sofa', x: -5.6, y: f3Y, z: 2.4, rotY: Math.PI * 0.5, width: 2.4, height: 0.9, depth: 0.95, primaryColor: 0x734b3c },
-    { id: 'ap_f3_din', kind: 'dining_table', x: -3.8, y: f3Y, z: -0.6, rotY: 0, width: 1.9, height: 0.82, depth: 1.2, primaryColor: 0x66452e },
-    { id: 'ap_f3_bed', kind: 'bed', x: -5.2, y: f3Y, z: -4.0, rotY: 0, width: 2.2, height: 0.8, depth: 2.4, primaryColor: 0x2c4b66, accentColor: 0xfaf7f2 },
   ];
-
   const lights: InteriorLightSpec[] = [
     { x: -2.0, y: 3.2, z: 1.0, color: 0xffe8c2, intensity: 2.2, distance: 13 },
     { x: 2.0, y: 3.2, z: -2.2, color: 0xfff1d8, intensity: 2.0, distance: 12 },
-    { x: -4.2, y: f2Y + 3.2, z: 0, color: 0xffe8c2, intensity: 2.2, distance: 13 },
-    { x: 1.5, y: f2Y + 3.2, z: -1.5, color: 0xfff1d8, intensity: 2.0, distance: 12 },
-    { x: -4.2, y: f3Y + 3.2, z: 0, color: 0xffe8c2, intensity: 2.2, distance: 13 },
-    { x: 1.5, y: f3Y + 3.2, z: -1.5, color: 0xfff1d8, intensity: 2.0, distance: 12 },
   ];
+
+  for (let f = 1; f <= floorsCount; f++) {
+    const fy = Number(((f - 1) * FLOOR_H).toFixed(2));
+    const ceilY = Number((fy + FLOOR_H).toFixed(2));
+    const wallCol = f === 1 ? 0xe3ddd3 : f % 2 === 0 ? 0xe5dfd5 : 0xe8e2d8;
+    addPerimeterBox(walls, `ap_f${f}`, minX, maxX, minZ, maxZ, fy, ceilY, wallCol, f === 1 ? 1.85 : 0, 2.5, true, true);
+
+    elevFloors.push({
+      floorNumber: f,
+      y: fy,
+      label: f === 1 ? 'Floor 1 · Lobby' : f === floorsCount ? `Floor ${f} · Penthouse` : `Floor ${f} · Suites`,
+      exitX: 1.5,
+      exitZ: -3.5,
+      exitYaw: Math.PI,
+    });
+
+    if (f === 1) {
+      floorSlabs.push({ id: 'ap_fl1', floorNumber: 1, minX, maxX, minZ, maxZ, y: 0, ceilingY: ceilY, surface: 'tile' });
+    } else {
+      const surf: InteriorFloorSlab['surface'] = f === floorsCount ? 'carpet' : 'wood';
+      floorSlabs.push(
+        { id: `ap_fl${f}_m`, floorNumber: f, minX, maxX: 4.3, minZ, maxZ, y: fy, ceilingY: ceilY, surface: surf },
+        { id: `ap_fl${f}_n`, floorNumber: f, minX: 4.3, maxX, minZ, maxZ: -3.2, y: fy, ceilingY: ceilY, surface: surf },
+        { id: `ap_fl${f}_s`, floorNumber: f, minX: 4.3, maxX, minZ: 3.0, maxZ, y: fy, ceilingY: ceilY, surface: surf },
+      );
+      walls.push(
+        { id: `ap_rail_f${f}_w`, minX: 4.18, maxX: 4.34, minY: fy, maxY: fy + 1.05, minZ: -3.2, maxZ: 3.0, color: 0x3b4552, kind: 'railing', blocksCamera: false },
+        { id: `ap_rail_f${f}_s`, minX: 4.3, maxX, minY: fy, maxY: fy + 1.05, minZ: 2.92, maxZ: 3.08, color: 0x3b4552, kind: 'railing', blocksCamera: false },
+      );
+      addWallWithDoorGap(walls, `ap_f${f}_suite`, 'x', -1.6, minZ, maxZ, fy, ceilY, 0xd8d1c6, 'partition', 1.8, 1.25, fy + 2.35);
+      doors.push({
+        id: `ap_door_s${f}`,
+        label: f === floorsCount ? `Penthouse ${f}01 Door` : `Suite ${f}01 Door`,
+        hingeX: -1.6,
+        y: fy,
+        hingeZ: 1.18,
+        closedYaw: Math.PI * 0.5,
+        openAngle: Math.PI * 0.48,
+        width: 1.22,
+        height: 2.3,
+        thickness: 0.08,
+        isExitDoor: false,
+        color: f === floorsCount ? 0x523b2c : 0x694932,
+        style: 'wood',
+      });
+
+      if (f === floorsCount) {
+        furniture.push(
+          { id: `ap_f${f}_sofa`, kind: 'sofa', x: -5.6, y: fy, z: 2.4, rotY: Math.PI * 0.5, width: 2.4, height: 0.9, depth: 0.95, primaryColor: 0x734b3c },
+          { id: `ap_f${f}_din`, kind: 'dining_table', x: -3.8, y: fy, z: -0.6, rotY: 0, width: 1.9, height: 0.82, depth: 1.2, primaryColor: 0x66452e },
+          { id: `ap_f${f}_bed`, kind: 'bed', x: -5.2, y: fy, z: -4.0, rotY: 0, width: 2.2, height: 0.8, depth: 2.4, primaryColor: 0x2c4b66, accentColor: 0xfaf7f2 },
+        );
+      } else {
+        furniture.push(
+          { id: `ap_f${f}_sofa`, kind: 'sofa', x: -5.6, y: fy, z: 2.6, rotY: Math.PI * 0.5, width: 2.2, height: 0.88, depth: 0.9, primaryColor: f % 2 === 0 ? 0x586b7a : 0x3b6c85 },
+          { id: `ap_f${f}_bed`, kind: 'bed', x: -5.2, y: fy, z: -3.6, rotY: 0, width: 2.1, height: 0.78, depth: 2.35, primaryColor: f % 2 === 0 ? 0x3b6c85 : 0x475569, accentColor: 0xf4f1ea },
+          { id: `ap_f${f}_kit`, kind: 'kitchen_counter', x: -3.0, y: fy, z: -5.6, rotY: 0, width: 2.8, height: 0.95, depth: 0.8, primaryColor: 0xe5dfd6 },
+        );
+      }
+
+      lights.push(
+        { x: -4.2, y: fy + 3.2, z: 0, color: 0xffe8c2, intensity: 2.2, distance: 13 },
+        { x: 1.5, y: fy + 3.2, z: -1.5, color: 0xfff1d8, intensity: 2.0, distance: 12 },
+      );
+    }
+
+    if (f < floorsCount) {
+      staircases.push({
+        id: `ap_st_${f}`,
+        fromFloor: f,
+        toFloor: f + 1,
+        minX: 4.5,
+        maxX: 7.2,
+        minZ: -3.2,
+        maxZ: 2.9,
+        yStart: fy,
+        yEnd: ceilY,
+        axis: 'z',
+        direction: -1,
+      });
+    }
+  }
 
   return {
     id: `int_${buildingId}`,
@@ -519,12 +505,21 @@ function buildApartment(
     name,
     category: 'residential',
     subtype: 'apartment',
-    floorsCount: 3,
+    floorsCount,
     bounds: { minX, maxX, minZ, maxZ },
     spawn: { x: 0, y: 0, z: maxZ - 2.05, yaw: 0 },
     floorSlabs,
     staircases,
-    elevators,
+    elevators: [
+      {
+        id: 'ap_elev',
+        x: 1.5,
+        z: -5.2,
+        width: 2.1,
+        depth: 2.0,
+        floors: elevFloors,
+      },
+    ],
     walls,
     doors,
     furniture,
@@ -879,94 +874,124 @@ function buildOffice(
   buildingId: string,
   name: string,
   accentColor: number,
+  floorsCount = 2,
 ): InteriorBlueprint {
   const minX = -7.0;
   const maxX = 7.0;
   const minZ = -6.0;
   const maxZ = 6.0;
-  const f2Y = 3.6;
-  const roofY = 7.2;
+  const FLOOR_H = 3.6;
   const walls: InteriorWallBox[] = [];
-
-  addPerimeterBox(walls, 'of_f1', minX, maxX, minZ, maxZ, 0, f2Y, 0xdce2e8, 2.0, 2.5, true, true);
-  addPerimeterBox(walls, 'of_f2', minX, maxX, minZ, maxZ, f2Y, roofY, 0xdce2e8, 0, 2.5, true, true);
-
-  // Floor 2 Glass Conference Room (minX..-1.0, minZ..-0.5)
-  addWallWithDoorGap(walls, 'of_conf_e', 'x', -1.0, minZ, -0.5, f2Y, roofY, 0x94a3b8, 'glass', -3.0, 1.35, f2Y + 2.4);
-  addWallWithDoorGap(walls, 'of_conf_s', 'z', -0.5, minX, -1.0, f2Y, roofY, 0x94a3b8, 'glass');
-
-  const floorSlabs: InteriorFloorSlab[] = [
-    { id: 'of_fl1', floorNumber: 1, minX, maxX, minZ, maxZ, y: 0, ceilingY: f2Y, surface: 'tile' },
-    { id: 'of_fl2_m', floorNumber: 2, minX, maxX: 4.1, minZ, maxZ, y: f2Y, ceilingY: roofY, surface: 'carpet' },
-    { id: 'of_fl2_n', floorNumber: 2, minX: 4.1, maxX, minZ, maxZ: -3.0, y: f2Y, ceilingY: roofY, surface: 'carpet' },
-    { id: 'of_fl2_s', floorNumber: 2, minX: 4.1, maxX, minZ: 3.0, maxZ, y: f2Y, ceilingY: roofY, surface: 'carpet' },
-  ];
-
-  walls.push(
-    { id: 'of_rail_w', minX: 3.98, maxX: 4.14, minY: f2Y, maxY: f2Y + 1.05, minZ: -3.0, maxZ: 3.0, color: 0x334155, kind: 'railing', blocksCamera: false },
-    { id: 'of_rail_s', minX: 4.1, maxX, minY: f2Y, maxY: f2Y + 1.05, minZ: 2.92, maxZ: 3.08, color: 0x334155, kind: 'railing', blocksCamera: false },
-  );
-
-  const staircases: InteriorStaircase[] = [
-    { id: 'of_st', fromFloor: 1, toFloor: 2, minX: 4.2, maxX: 6.7, minZ: -3.0, maxZ: 3.0, yStart: 0, yEnd: f2Y, axis: 'z', direction: -1 },
-  ];
-
-  const doors: InteriorDoorSpec[] = [
-    makeExitDoor('exit_door', 2.0, 2.5, maxZ, 'glass', accentColor),
-    {
-      id: 'of_conf_door',
-      label: 'Conference Room Door',
-      hingeX: -1.0,
-      y: f2Y,
-      hingeZ: -3.67,
-      closedYaw: Math.PI * 0.5,
-      openAngle: Math.PI * 0.48,
-      width: 1.34,
-      height: 2.38,
-      thickness: 0.08,
-      isExitDoor: false,
-      color: 0x38bdf8,
-      style: 'glass',
-    },
-    ...(buildingId === 'civic_office_east'
-      ? [
-          {
-            id: 'of_rooftop_door',
-            label: 'Rooftop Garden Terrace Door',
-            hingeX: 4.75,
-            y: f2Y,
-            hingeZ: minZ + 0.08,
-            closedYaw: 0,
-            openAngle: Math.PI * 0.48,
-            width: 1.35,
-            height: 2.35,
-            thickness: 0.08,
-            isExitDoor: false,
-            color: 0x0ea5e9,
-            style: 'metal' as const,
-            rooftopTarget: {
-              rooftopId: 'roof_civic_office',
-              x: -15.0,
-              y: 24.14,
-              z: -27.8,
-              yaw: 0,
-            },
-          },
-        ]
-      : []),
-  ];
-
+  const floorSlabs: InteriorFloorSlab[] = [];
+  const staircases: InteriorStaircase[] = [];
   const furniture: InteriorFurnitureProp[] = [
     // Floor 1 Reception
     { id: 'of_rec', kind: 'reception_desk', x: 0, y: 0, z: -3.2, rotY: 0, width: 3.6, height: 1.08, depth: 0.95, primaryColor: 0x2c4863, accentColor: 0xf1f5f9 },
     { id: 'of_sofa', kind: 'sofa', x: -5.2, y: 0, z: 1.5, rotY: Math.PI * 0.5, width: 2.5, height: 0.9, depth: 0.95, primaryColor: 0x334155 },
     { id: 'of_desk1', kind: 'desk', x: -4.2, y: 0, z: -4.5, rotY: 0, width: 1.8, height: 0.82, depth: 0.85, primaryColor: 0x7c583c },
     { id: 'of_pl1', kind: 'plant', x: -5.8, y: 0, z: 5.0, rotY: 0, width: 0.65, height: 1.5, depth: 0.65, primaryColor: 0x3d824b, blocksCamera: false },
-    // Floor 2 Conference & Open Workstations
-    { id: 'of_conf', kind: 'conference_table', x: -4.1, y: f2Y, z: -3.3, rotY: 0, width: 3.4, height: 0.82, depth: 1.55, primaryColor: 0x5c3e2a },
-    { id: 'of_ws1', kind: 'desk', x: -4.4, y: f2Y, z: 2.8, rotY: Math.PI, width: 1.8, height: 0.82, depth: 0.85, primaryColor: 0xe2e8f0 },
-    { id: 'of_ws2', kind: 'desk', x: 0.6, y: f2Y, z: 2.8, rotY: Math.PI, width: 1.8, height: 0.82, depth: 0.85, primaryColor: 0xe2e8f0 },
   ];
+  const lights: InteriorLightSpec[] = [
+    { x: 0, y: 3.25, z: 0.5, color: 0xf8fafc, intensity: 2.4, distance: 14 },
+  ];
+  const doors: InteriorDoorSpec[] = [
+    makeExitDoor('exit_door', 2.0, 2.5, maxZ, 'glass', accentColor),
+  ];
+
+  for (let f = 1; f <= floorsCount; f++) {
+    const fy = Number(((f - 1) * FLOOR_H).toFixed(2));
+    const ceilY = Number((fy + FLOOR_H).toFixed(2));
+    addPerimeterBox(walls, `of_f${f}`, minX, maxX, minZ, maxZ, fy, ceilY, 0xdce2e8, f === 1 ? 2.0 : 0, 2.5, true, true);
+
+    if (f === 1) {
+      floorSlabs.push({ id: 'of_fl1', floorNumber: 1, minX, maxX, minZ, maxZ, y: 0, ceilingY: ceilY, surface: 'tile' });
+    } else {
+      floorSlabs.push(
+        { id: `of_fl${f}_m`, floorNumber: f, minX, maxX: 4.1, minZ, maxZ, y: fy, ceilingY: ceilY, surface: 'carpet' },
+        { id: `of_fl${f}_n`, floorNumber: f, minX: 4.1, maxX, minZ, maxZ: -3.0, y: fy, ceilingY: ceilY, surface: 'carpet' },
+        { id: `of_fl${f}_s`, floorNumber: f, minX: 4.1, maxX, minZ: 3.0, maxZ, y: fy, ceilingY: ceilY, surface: 'carpet' },
+      );
+      walls.push(
+        { id: `of_rail_w_${f}`, minX: 3.98, maxX: 4.14, minY: fy, maxY: fy + 1.05, minZ: -3.0, maxZ: 3.0, color: 0x334155, kind: 'railing', blocksCamera: false },
+        { id: `of_rail_s_${f}`, minX: 4.1, maxX, minY: fy, maxY: fy + 1.05, minZ: 2.92, maxZ: 3.08, color: 0x334155, kind: 'railing', blocksCamera: false },
+      );
+      if (f === 2) {
+        addWallWithDoorGap(walls, 'of_conf_e', 'x', -1.0, minZ, -0.5, fy, ceilY, 0x94a3b8, 'glass', -3.0, 1.35, fy + 2.4);
+        addWallWithDoorGap(walls, 'of_conf_s', 'z', -0.5, minX, -1.0, fy, ceilY, 0x94a3b8, 'glass');
+        doors.push({
+          id: 'of_conf_door',
+          label: 'Conference Room Door',
+          hingeX: -1.0,
+          y: fy,
+          hingeZ: -3.67,
+          closedYaw: Math.PI * 0.5,
+          openAngle: Math.PI * 0.48,
+          width: 1.34,
+          height: 2.38,
+          thickness: 0.08,
+          isExitDoor: false,
+          color: 0x38bdf8,
+          style: 'glass',
+        });
+        furniture.push(
+          { id: 'of_conf', kind: 'conference_table', x: -4.1, y: fy, z: -3.3, rotY: 0, width: 3.4, height: 0.82, depth: 1.55, primaryColor: 0x5c3e2a },
+          { id: 'of_ws1', kind: 'desk', x: -4.4, y: fy, z: 2.8, rotY: Math.PI, width: 1.8, height: 0.82, depth: 0.85, primaryColor: 0xe2e8f0 },
+          { id: 'of_ws2', kind: 'desk', x: 0.6, y: fy, z: 2.8, rotY: Math.PI, width: 1.8, height: 0.82, depth: 0.85, primaryColor: 0xe2e8f0 },
+        );
+      } else {
+        furniture.push(
+          { id: `of_f${f}_d1`, kind: 'desk', x: -4.4, y: fy, z: -3.3, rotY: 0, width: 2.1, height: 0.82, depth: 0.9, primaryColor: 0x475569 },
+          { id: `of_f${f}_d2`, kind: 'desk', x: -4.4, y: fy, z: 2.8, rotY: Math.PI, width: 2.0, height: 0.82, depth: 0.85, primaryColor: 0xe2e8f0 },
+          { id: `of_f${f}_sf`, kind: 'sofa', x: 0.4, y: fy, z: 2.6, rotY: Math.PI, width: 2.4, height: 0.88, depth: 0.9, primaryColor: 0x334155 },
+        );
+      }
+      lights.push(
+        { x: -3.5, y: fy + 3.25, z: -3.0, color: 0xf8fafc, intensity: 2.3, distance: 13 },
+        { x: 1.0, y: fy + 3.25, z: 2.0, color: 0xf8fafc, intensity: 2.3, distance: 13 },
+      );
+    }
+
+    if (f < floorsCount) {
+      staircases.push({
+        id: f === 1 ? 'of_st' : `of_st_${f}`,
+        fromFloor: f,
+        toFloor: f + 1,
+        minX: 4.2,
+        maxX: 6.7,
+        minZ: -3.0,
+        maxZ: 3.0,
+        yStart: fy,
+        yEnd: ceilY,
+        axis: 'z',
+        direction: -1,
+      });
+    }
+  }
+
+  if (buildingId === 'civic_office_east') {
+    doors.push({
+      id: 'of_rooftop_door',
+      label: 'Rooftop Garden Terrace Door',
+      hingeX: 4.75,
+      y: FLOOR_H,
+      hingeZ: minZ + 0.08,
+      closedYaw: 0,
+      openAngle: Math.PI * 0.48,
+      width: 1.35,
+      height: 2.35,
+      thickness: 0.08,
+      isExitDoor: false,
+      color: 0x0ea5e9,
+      style: 'metal',
+      rooftopTarget: {
+        rooftopId: 'roof_civic_office',
+        x: -15.0,
+        y: 24.14,
+        z: -27.8,
+        yaw: 0,
+      },
+    });
+  }
 
   return {
     id: `int_${buildingId}`,
@@ -974,7 +999,7 @@ function buildOffice(
     name,
     category: 'business',
     subtype: 'office',
-    floorsCount: 2,
+    floorsCount,
     bounds: { minX, maxX, minZ, maxZ },
     spawn: { x: 0, y: 0, z: maxZ - 2.05, yaw: 0 },
     floorSlabs,
@@ -983,11 +1008,7 @@ function buildOffice(
     walls,
     doors,
     furniture,
-    lights: [
-      { x: 0, y: 3.25, z: 0.5, color: 0xf8fafc, intensity: 2.4, distance: 14 },
-      { x: -3.5, y: f2Y + 3.25, z: -3.0, color: 0xf8fafc, intensity: 2.3, distance: 13 },
-      { x: 1.0, y: f2Y + 3.25, z: 2.0, color: 0xf8fafc, intensity: 2.3, distance: 13 },
-    ],
+    lights,
     ambientColor: 0xf4f8fc,
     wallColor: 0xdce2e8,
     ceilingColor: 0xf1f5f9,
@@ -995,17 +1016,30 @@ function buildOffice(
   };
 }
 
-function buildCityTower22F(
+const TOWER_ROOFTOP_TARGETS: Record<string, NonNullable<InteriorDoorSpec['rooftopTarget']>> = {
+  freedom_tower: { rooftopId: 'roof_freedom_tower', x: -20.8, y: 76.14, z: -27.4, yaw: 0 },
+  c2_emerald_tower: { rooftopId: 'roof_emerald_tower', x: 304.8, y: 44.14, z: -27.4, yaw: 0 },
+  c3_aero_observatory: { rooftopId: 'roof_aero_observatory', x: -21.0, y: 48.14, z: -289.4, yaw: 0 },
+  c4_golden_spire: { rooftopId: 'roof_golden_spire', x: -21.0, y: 46.14, z: 276.6, yaw: 0 },
+  c5_menara_garuda: { rooftopId: 'roof_menara_garuda', x: -305.2, y: 36.14, z: 15.1, yaw: 0 },
+  c5_menara_merdeka: { rooftopId: 'roof_menara_merdeka', x: -305.2, y: 38.14, z: -68.9, yaw: 0 },
+  c6_menara_mataram: { rooftopId: 'roof_menara_mataram', x: 304.8, y: 30.14, z: -246.9, yaw: 0 },
+  c7_sanur_tower: { rooftopId: 'roof_sanur_tower', x: 304.8, y: 28.14, z: 235.1, yaw: 0 },
+  c8_menara_bundo: { rooftopId: 'roof_menara_bundo', x: -21.2, y: 30.14, z: 495.1, yaw: 0 },
+};
+
+function buildMultiStoryTower(
   buildingId: string,
   name: string,
   accentColor: number,
+  floorsCount = 22,
 ): InteriorBlueprint {
   const minX = -9.5;
   const maxX = 9.5;
   const minZ = -8.0;
   const maxZ = 8.0;
   const FLOOR_H = 3.6;
-  const FLOORS = 22;
+  const FLOORS = floorsCount;
 
   const walls: InteriorWallBox[] = [];
   const floorSlabs: InteriorFloorSlab[] = [];
@@ -1018,18 +1052,23 @@ function buildCityTower22F(
   const floorSubtitle = (f: number): string => {
     if (f === 1) return 'Floor 1 · Grand Lobby';
     if (f === 2) return 'Floor 2 · Welcome Lounge';
-    if (f === 9) return 'Floor 9 · Engineering Bay';
-    if (f >= 14 && f <= 16) return `Floor ${f} · Sky Lounge`;
-    if (f === 17) return 'Floor 17 · Tech Systems';
-    if (f >= 18 && f <= 20) return `Floor ${f} · Observation Deck`;
-    if (f === 21) return 'Floor 21 · Executive Penthouse';
-    if (f === 22) return 'Floor 22 · Rooftop';
-    return `Floor ${f} · Tower Offices`;
+    if (f === FLOORS) return `Floor ${f} · Rooftop`;
+    if (f === FLOORS - 1) return `Floor ${f} · Executive Penthouse`;
+    if (FLOORS >= 20) {
+      if (f === 9) return 'Floor 9 · Engineering Bay';
+      if (f >= 14 && f <= 16) return `Floor ${f} · Sky Lounge`;
+      if (f === 17) return 'Floor 17 · Tech Systems';
+      if (f >= 18 && f <= 20) return `Floor ${f} · Observation Deck`;
+    } else if (FLOORS >= 8) {
+      if (f === Math.floor(FLOORS * 0.5)) return `Floor ${f} · Sky Lounge`;
+      if (f === FLOORS - 2) return `Floor ${f} · Observation Gallery`;
+    }
+    return `Floor ${f} · Tower Suites`;
   };
 
   for (let f = 1; f <= FLOORS; f++) {
-    const y0 = (f - 1) * FLOOR_H;
-    const y1 = y0 + FLOOR_H;
+    const y0 = Number(((f - 1) * FLOOR_H).toFixed(2));
+    const y1 = Number((y0 + FLOOR_H).toFixed(2));
     const isRooftop = f === FLOORS;
     elevFloors.push({
       floorNumber: f,
@@ -1040,9 +1079,8 @@ function buildCityTower22F(
       exitYaw: Math.PI,
     });
 
-    // Floor slabs (Floor 1 solid except outside bounds; Floors 2..22 cut out elevator shaft [-3.25..-0.35 x -8.0..-4.75] & switchback stairwell [4.5..9.5 x -4.2..4.2])
     const surface: InteriorFloorSlab['surface'] =
-      f === 1 ? 'marble' : f === 9 || f === 17 || isRooftop ? 'concrete' : f >= 18 ? 'wood' : 'carpet';
+      f === 1 ? 'marble' : f === 9 || f === 17 || isRooftop ? 'concrete' : f >= FLOORS - 3 ? 'wood' : 'carpet';
 
     if (f === 1) {
       floorSlabs.push({
@@ -1067,43 +1105,38 @@ function buildCityTower22F(
       );
     }
 
-    // Perimeter walls or Rooftop observation railings
     if (isRooftop) {
       const railColor = 0x38bdf8;
       walls.push(
-        { id: `ct_roof_n`, minX, maxX, minY: y0, maxY: y0 + 1.25, minZ: minZ - 0.12, maxZ: minZ + 0.14, color: railColor, kind: 'railing', blocksCamera: false },
-        { id: `ct_roof_s`, minX, maxX, minY: y0, maxY: y0 + 1.25, minZ: maxZ - 0.14, maxZ: maxZ + 0.12, color: railColor, kind: 'railing', blocksCamera: false },
-        { id: `ct_roof_w`, minX: minX - 0.12, maxX: minX + 0.14, minY: y0, maxY: y0 + 1.25, minZ, maxZ, color: railColor, kind: 'railing', blocksCamera: false },
-        { id: `ct_roof_e`, minX: maxX - 0.14, maxX: maxX + 0.12, minY: y0, maxY: y0 + 1.25, minZ, maxZ, color: railColor, kind: 'railing', blocksCamera: false },
+        { id: 'ct_roof_n', minX, maxX, minY: y0, maxY: y0 + 1.25, minZ: minZ - 0.12, maxZ: minZ + 0.14, color: railColor, kind: 'railing', blocksCamera: false },
+        { id: 'ct_roof_s', minX, maxX, minY: y0, maxY: y0 + 1.25, minZ: maxZ - 0.14, maxZ: maxZ + 0.12, color: railColor, kind: 'railing', blocksCamera: false },
+        { id: 'ct_roof_w', minX: minX - 0.12, maxX: minX + 0.14, minY: y0, maxY: y0 + 1.25, minZ, maxZ, color: railColor, kind: 'railing', blocksCamera: false },
+        { id: 'ct_roof_e', minX: maxX - 0.14, maxX: maxX + 0.12, minY: y0, maxY: y0 + 1.25, minZ, maxZ, color: railColor, kind: 'railing', blocksCamera: false },
       );
-      const rooftopTargets: Record<string, NonNullable<InteriorDoorSpec['rooftopTarget']>> = {
-        freedom_tower: { rooftopId: 'roof_freedom_tower', x: -20.8, y: 76.14, z: -27.4, yaw: 0 },
-        c2_emerald_tower: { rooftopId: 'roof_emerald_tower', x: 304.8, y: 44.14, z: -27.4, yaw: 0 },
-        c3_aero_observatory: { rooftopId: 'roof_aero_observatory', x: -21.0, y: 48.14, z: -289.4, yaw: 0 },
-        c4_golden_spire: { rooftopId: 'roof_golden_spire', x: -21.0, y: 46.14, z: 276.6, yaw: 0 },
-      };
-      doors.push({
-        id: 'ct_rooftop_door',
-        label: `${name} Skydeck Door`,
-        hingeX: -7.1,
-        y: y0,
-        hingeZ: minZ + 0.1,
-        closedYaw: 0,
-        openAngle: Math.PI * 0.48,
-        width: 1.4,
-        height: 2.38,
-        thickness: 0.08,
-        isExitDoor: false,
-        color: 0x0ea5e9,
-        style: 'metal',
-        rooftopTarget: rooftopTargets[buildingId] || rooftopTargets.freedom_tower,
-      });
+      const rooftopTarget = TOWER_ROOFTOP_TARGETS[buildingId];
+      if (rooftopTarget) {
+        doors.push({
+          id: 'ct_rooftop_door',
+          label: `${name} Skydeck Door`,
+          hingeX: -7.1,
+          y: y0,
+          hingeZ: minZ + 0.1,
+          closedYaw: 0,
+          openAngle: Math.PI * 0.48,
+          width: 1.4,
+          height: 2.38,
+          thickness: 0.08,
+          isExitDoor: false,
+          color: 0x0ea5e9,
+          style: 'metal',
+          rooftopTarget,
+        });
+      }
     } else {
       const wallCol = f % 2 === 0 ? 0xdbe3eb : 0xe2e8f0;
       addPerimeterBox(walls, `ct_f${f}`, minX, maxX, minZ, maxZ, y0, y1, wallCol, f === 1 ? 2.2 : 0, 2.6, true, true);
     }
 
-    // Elevator shaft side/back enclosure on all floors so players cannot clip around shaft
     const shaftWallH = isRooftop ? 2.9 : FLOOR_H;
     walls.push(
       { id: `ct_elev_w_${f}`, minX: -3.28, maxX: -3.1, minY: y0, maxY: y0 + shaftWallH, minZ: -7.5, maxZ: -4.8, color: 0x334155, kind: 'wall', blocksCamera: true },
@@ -1111,7 +1144,6 @@ function buildCityTower22F(
       { id: `ct_elev_b_${f}`, minX: -3.28, maxX: -0.32, minY: y0, maxY: y0 + shaftWallH, minZ: -7.5, maxZ: -7.25, color: 0x1e293b, kind: 'wall', blocksCamera: true },
     );
 
-    // Stairwell safety railings on floors 2..22 (leave South edge z=4.2 open for entering/exiting stairs)
     if (f >= 2) {
       walls.push(
         { id: `ct_st_rail_w_${f}`, minX: 4.42, maxX: 4.58, minY: y0, maxY: y0 + 1.08, minZ: -4.2, maxZ: 4.2, color: 0x334155, kind: 'railing', blocksCamera: false },
@@ -1119,7 +1151,6 @@ function buildCityTower22F(
       );
     }
 
-    // Continuous 2-flight Switchback Staircase connecting Floor f -> f+1
     if (f < FLOORS) {
       const midY = y0 + FLOOR_H * 0.5;
       staircases.push(
@@ -1159,7 +1190,6 @@ function buildCityTower22F(
           isSwitchback: true,
         },
       );
-      // Center balustrade between switchback flights
       walls.push({
         id: `ct_st_mid_rail_${f}`,
         minX: 6.84,
@@ -1174,7 +1204,6 @@ function buildCityTower22F(
       });
     }
 
-    // Varied themed floor furnishing (keeping central corridor [-3.0..4.3] walkable)
     if (f === 1) {
       furniture.push(
         { id: 'ct_rec_desk', kind: 'reception_desk', x: -6.2, y: y0, z: -2.4, rotY: 0, width: 3.8, height: 1.12, depth: 1.0, primaryColor: 0x1e293b, accentColor: 0xf59e0b },
@@ -1182,7 +1211,7 @@ function buildCityTower22F(
         { id: 'ct_lobby_pl1', kind: 'plant', x: -7.6, y: y0, z: 6.2, rotY: 0, width: 0.75, height: 1.75, depth: 0.75, primaryColor: 0x3b804a, blocksCamera: false },
         { id: 'ct_lobby_pl2', kind: 'plant', x: 3.2, y: y0, z: 6.2, rotY: 0, width: 0.75, height: 1.75, depth: 0.75, primaryColor: 0x3b804a, blocksCamera: false },
       );
-    } else if (f === 22) {
+    } else if (isRooftop) {
       furniture.push(
         { id: 'ct_roof_bar', kind: 'espresso_bar', x: -6.4, y: y0, z: -3.2, rotY: Math.PI * 0.5, width: 3.6, height: 1.12, depth: 0.95, primaryColor: 0x1e293b, accentColor: 0x38bdf8 },
         { id: 'ct_roof_sofa1', kind: 'sofa', x: -5.8, y: y0, z: 3.6, rotY: Math.PI * 0.5, width: 2.6, height: 0.9, depth: 0.95, primaryColor: 0x0f766e },
@@ -1197,14 +1226,14 @@ function buildCityTower22F(
         { id: `ct_wb_${f}`, kind: 'workbench', x: -6.4, y: y0, z: 3.8, rotY: 0, width: 2.6, height: 0.95, depth: 0.9, primaryColor: 0x475569 },
         { id: `ct_ed_${f}`, kind: 'desk', x: 1.2, y: y0, z: 4.5, rotY: Math.PI, width: 1.8, height: 0.82, depth: 0.85, primaryColor: 0x64748b },
       );
-    } else if (f >= 14 && f <= 16) {
+    } else if ((FLOORS >= 20 && f >= 14 && f <= 16) || (FLOORS < 20 && f === Math.floor(FLOORS * 0.5))) {
       furniture.push(
         { id: `ct_lounge_s_${f}`, kind: 'sofa', x: -6.8, y: y0, z: 1.8, rotY: Math.PI * 0.5, width: 2.6, height: 0.9, depth: 0.95, primaryColor: 0x7c2d12 },
         { id: `ct_lounge_t_${f}`, kind: 'coffee_table', x: -5.0, y: y0, z: 1.8, rotY: 0, width: 1.2, height: 0.45, depth: 0.75, primaryColor: 0x5c3e2a },
         { id: `ct_lounge_d_${f}`, kind: 'dining_table', x: 1.2, y: y0, z: 4.2, rotY: 0, width: 1.8, height: 0.82, depth: 1.2, primaryColor: 0x6f4a32 },
         { id: `ct_lounge_p_${f}`, kind: 'plant', x: -7.8, y: y0, z: -6.0, rotY: 0, width: 0.7, height: 1.6, depth: 0.7, primaryColor: 0x3b804a, blocksCamera: false },
       );
-    } else if (f === 21) {
+    } else if (f === FLOORS - 1) {
       furniture.push(
         { id: `ct_ceo_${f}`, kind: 'desk', x: -6.4, y: y0, z: -3.2, rotY: 0, width: 2.4, height: 0.86, depth: 1.0, primaryColor: 0x4f3524 },
         { id: `ct_board_${f}`, kind: 'conference_table', x: 0.6, y: y0, z: 2.2, rotY: 0, width: 3.6, height: 0.84, depth: 1.5, primaryColor: 0x5c3c28 },
@@ -1218,10 +1247,9 @@ function buildCityTower22F(
       );
     }
 
-    // Two ceiling lights per floor (pooled to 4 active lights in interiorBuilder)
     if (!isRooftop) {
       lights.push(
-        { x: -3.8, y: y0 + 3.25, z: -0.5, color: f >= 14 ? 0xffe8c2 : 0xf8fafc, intensity: 2.5, distance: 16 },
+        { x: -3.8, y: y0 + 3.25, z: -0.5, color: f >= FLOORS - 4 ? 0xffe8c2 : 0xf8fafc, intensity: 2.5, distance: 16 },
         { x: 2.4, y: y0 + 3.25, z: 2.2, color: 0xf8fafc, intensity: 2.3, distance: 15 },
       );
     } else {
@@ -1261,18 +1289,69 @@ function buildCityTower22F(
   };
 }
 
+const TOWER_22F_BUILDINGS = new Set([
+  'freedom_tower',
+  'c2_emerald_tower',
+  'c3_aero_observatory',
+  'c4_golden_spire',
+]);
+
+const TOWER_10F_BUILDINGS = new Set([
+  'c5_menara_garuda',
+  'c5_menara_merdeka',
+]);
+
+const TOWER_8F_BUILDINGS = new Set([
+  'c1_liberty_grand_hotel',
+  'c2_grand_marina_hotel',
+  'c3_summit_grand_hotel',
+  'c4_suncrest_grand_hotel',
+  'c5_hotel_indonesia_nusa',
+  'c6_menara_mataram',
+  'c6_kraton_grand_tower',
+  'c7_sanur_tower',
+  'c7_nusa_dua_resort_tower',
+  'c8_menara_bundo',
+  'c8_grand_padang_tower',
+]);
+
+const APARTMENT_5F_BUILDINGS = new Set([
+  'apt_a_1_3',
+  'c2_lagoon_apt_a',
+  'c2_harbor_suites',
+  'c3_alpine_apt_a',
+  'c4_sunset_apt_a',
+  'c4_coastal_residences',
+  'c5_apt_kemayoran',
+  'c5_apartemen_sudirman',
+  'c6_tamansari_apt',
+  'c6_parahyangan_suites',
+  'c7_seminyak_apt',
+  'c7_canggu_residences',
+  'c8_bukittinggi_apt',
+  'c8_ngarai_residences',
+]);
+
+const OFFICE_4F_BUILDINGS = new Set([
+  'c1_liberty_plaza_office',
+  'c3_tech_hub_office',
+  'c5_balai_kota_office',
+  'c5_graha_nusantara_office',
+]);
+
 function buildCorporate(
   buildingId: string,
   name: string,
   accentColor: number,
 ): InteriorBlueprint {
-  if (
-    buildingId === 'freedom_tower' ||
-    buildingId === 'c2_emerald_tower' ||
-    buildingId === 'c3_aero_observatory' ||
-    buildingId === 'c4_golden_spire'
-  ) {
-    return buildCityTower22F(buildingId, name, accentColor);
+  if (TOWER_22F_BUILDINGS.has(buildingId)) {
+    return buildMultiStoryTower(buildingId, name, accentColor, 22);
+  }
+  if (TOWER_10F_BUILDINGS.has(buildingId)) {
+    return buildMultiStoryTower(buildingId, name, accentColor, 10);
+  }
+  if (TOWER_8F_BUILDINGS.has(buildingId)) {
+    return buildMultiStoryTower(buildingId, name, accentColor, 8);
   }
   const minX = -8.5;
   const maxX = 8.5;
@@ -2015,7 +2094,7 @@ export function createInteriorBlueprintForEntrance(
     case 'modern_house':
       return buildModernHouse(buildingId, name, accentColor);
     case 'apartment':
-      return buildApartment(buildingId, name, accentColor);
+      return buildApartment(buildingId, name, accentColor, APARTMENT_5F_BUILDINGS.has(buildingId) ? 5 : 3);
     case 'convenience_store':
       return buildConvenienceStore(buildingId, name, accentColor);
     case 'reward_shop':
@@ -2027,7 +2106,7 @@ export function createInteriorBlueprintForEntrance(
     case 'mall':
       return buildMall(buildingId, name, accentColor);
     case 'office':
-      return buildOffice(buildingId, name, accentColor);
+      return buildOffice(buildingId, name, accentColor, OFFICE_4F_BUILDINGS.has(buildingId) ? 4 : 2);
     case 'corporate':
       return buildCorporate(buildingId, name, accentColor);
     case 'workshop':

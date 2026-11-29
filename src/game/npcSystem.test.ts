@@ -8,9 +8,11 @@ import {
   isInteriorSpotClearForNpc,
   isOutdoorSpotClearForNpc,
   NPC_RADIUS,
+  resolveVehiclesVsNpcsCollision,
   stepInteriorNpcs,
   stepNpcs,
 } from './npcSystem';
+import { createInitialVehicles } from './vehicleData';
 import { createInitialPlayerState, resolvePlayerVsNpcs } from './playerPhysics';
 import { createInitialPlayerQuizProgress, createSeedQuestionDatabase } from './questionBank';
 import { createInteriorKioskPlacements, OUTDOOR_KIOSK_ANCHORS } from './questionPlacement';
@@ -145,4 +147,40 @@ test('interior NPCs inhabit diverse buildings cleanly without blocking spawn, do
       assert.equal(anyMoved, true, `Expected patrolling interior NPCs to walk in ${entrance.name}`);
     }
   }
+});
+
+test('vehicles striking outdoor NPCs trigger realistic knockback, airborne launch, and upright recovery', () => {
+  const npcs = createInitialNpcs(CITY_LAYOUT);
+  const vehicles = createInitialVehicles(CITY_LAYOUT);
+  const npc = npcs[0];
+  const car = vehicles.find((v) => v.kind === 'sports')!;
+
+  // Position speeding car directly striking the NPC along -Z
+  npc.x = 0;
+  npc.z = 20;
+  npc.y = 0;
+  car.x = 0;
+  car.z = 21.1;
+  car.y = 0;
+  car.yaw = 0; // forward = -Z
+  car.speed = 18;
+  car.occupant = 'player';
+
+  const impacts = resolveVehiclesVsNpcsCollision([car], [npc], CITY_LAYOUT);
+  assert.equal(impacts.length, 1, 'expected collision impact registered');
+  assert.equal(npc.activity, 'knocked_down');
+  assert.ok((npc.knockdownTimer ?? 0) > 1.8, 'expected sustained knockdown state');
+  assert.ok((npc.hitVy ?? 0) > 2.5, 'expected upward launch velocity');
+  assert.ok(Math.hypot(npc.hitVx ?? 0, npc.hitVz ?? 0) > 4, 'expected horizontal knockback impulse');
+  assert.ok(car.speed < 18, 'expected vehicle speed damped by impact');
+
+  // Step through airborne arc and verify NPC settles cleanly on ground and eventually stands back up
+  let sawAirborne = false;
+  for (let i = 0; i < 80; i++) {
+    stepNpcs([npc], 0.04, 999, 999, CITY_LAYOUT);
+    if (npc.y > 0.22) sawAirborne = true;
+  }
+  assert.equal(sawAirborne, true, 'expected knocked NPC to briefly lift off ground');
+  assert.notEqual(npc.activity, 'knocked_down', 'expected NPC to recover back upright after knockdown');
+  assert.ok(npc.y >= -0.05 && npc.y <= 0.3, `expected NPC settled back at ground level, got y=${npc.y}`);
 });

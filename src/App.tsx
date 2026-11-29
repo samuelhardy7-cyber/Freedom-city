@@ -1503,12 +1503,14 @@ export default function App() {
         <GameHud
           snapshot={snapshot}
           muted={muted}
+          musicEnabled={snapshot.settings.musicEnabled}
           activeSession={activeSession}
           connectionState={connectionState}
           selfGroupId={selfGroupId}
           showGroupMarkers={publicTeacherConfig.socialConfig?.groupMinimapMarkers ?? true}
           onPause={handlePause}
           onToggleMute={handleToggleMute}
+          onToggleMusic={handleToggleMusic}
           onCycleTimeOfDay={handleCycleTimeOfDay}
           onCycleWeather={handleCycleWeather}
           onOpenPhotoMode={handleOpenPhotoMode}

@@ -28,7 +28,14 @@ export type VehicleKind =
   | 'motor'
   | 'jetski'
   | 'speedboat'
-  | 'submarine';
+  | 'submarine'
+  | 'hypercar'
+  | 'classic'
+  | 'offroad'
+  | 'bus'
+  | 'vespa'
+  | 'yacht'
+  | 'helicopter';
 
 export type PlayerControlMode = 'on_foot' | 'entering' | 'driving' | 'exiting' | 'flying';
 
@@ -152,7 +159,7 @@ export interface ParkedVehicleSpec {
   y: number;
   z: number;
   rotY: number;
-  kind: 'sedan' | 'suv' | 'truck';
+  kind: 'sedan' | 'suv' | 'truck' | 'sports' | 'classic' | 'bus' | 'offroad';
   color: number;
 }
 
@@ -304,7 +311,8 @@ export type NpcActivity =
   | 'chatting'
   | 'browse'
   | 'working'
-  | 'sitting';
+  | 'sitting'
+  | 'knocked_down';
 
 export type NpcMood = 'curious' | 'happy' | 'focused' | 'relaxed' | 'friendly';
 
@@ -377,12 +385,18 @@ export interface NpcState {
   isTalkingToPlayer?: boolean;
   lastInteractionAt?: number;
   chatCount?: number;
+  knockdownTimer?: number;
+  hitVx?: number;
+  hitVy?: number;
+  hitVz?: number;
+  fallPitchSign?: number;
+  hitCooldown?: number;
 }
 
 export interface VehicleSpec {
   kind: VehicleKind;
   label: string;
-  domain?: 'land' | 'water' | 'submersible';
+  domain?: 'land' | 'water' | 'submersible' | 'air';
   draftDepth?: number;
   maxSpeed: number;
   reverseSpeed: number;
@@ -399,6 +413,7 @@ export interface VehicleSpec {
   seatOffsetZ: number;
   exitOffsetX: number;
   isMotorcycle: boolean;
+  openRider?: boolean;
 }
 
 export interface VehicleState {
@@ -411,6 +426,7 @@ export interface VehicleState {
   yaw: number;
   pitch?: number;
   verticalSpeed?: number;
+  rotorSpin?: number;
   speed: number;
   steerAngle: number;
   wheelSpin: number;
@@ -557,6 +573,7 @@ export interface GarageCatalogItem {
   accelRating: number;
   handlingRating: number;
   defaultColor: number;
+  category?: 'street' | 'adventure' | 'marine' | 'air';
 }
 
 export interface ChallengeDefinition {
@@ -970,6 +987,7 @@ export interface HudSnapshot {
   distanceWalked: number;
   elapsedTime: number;
   playerX: number;
+  playerY?: number;
   playerZ: number;
   playerYaw: number;
   cameraYaw: number;

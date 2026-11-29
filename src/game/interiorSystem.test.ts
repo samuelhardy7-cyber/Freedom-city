@@ -352,3 +352,30 @@ test('all 8 airport terminals create boarding desk interiors with board_flight i
   assert.equal(spireBp.floorsCount, 22);
   assert.equal(spireBp.elevators[0]?.floors.length, 22);
 });
+
+test('expanded multi-story towers (10F, 8F), tall apartments (5F), offices (4F), and 3F apt_a_0_1 build valid floors and rooftops', () => {
+  const expectations: Array<{ buildingId: string; floors: number; hasElevator: boolean; openSkyTop?: boolean }> = [
+    { buildingId: 'c5_menara_garuda', floors: 10, hasElevator: true, openSkyTop: true },
+    { buildingId: 'c1_liberty_grand_hotel', floors: 8, hasElevator: true, openSkyTop: true },
+    { buildingId: 'c5_apt_kemayoran', floors: 5, hasElevator: true },
+    { buildingId: 'c1_liberty_plaza_office', floors: 4, hasElevator: false },
+    { buildingId: 'apt_a_0_1', floors: 3, hasElevator: true },
+  ];
+
+  for (const exp of expectations) {
+    const ent = CITY_LAYOUT.entrances.find((e) => e.buildingId === exp.buildingId);
+    assert.ok(ent, `Expected entrance for ${exp.buildingId}`);
+    const bp = createInteriorBlueprintForEntrance(ent);
+    assert.equal(bp.floorsCount, exp.floors, `${exp.buildingId} should have ${exp.floors} floors`);
+    assert.ok(bp.staircases.length >= exp.floors - 1, `${exp.buildingId} should have stairs for all floors`);
+    if (exp.hasElevator) {
+      assert.equal(bp.elevators[0]?.floors.length, exp.floors, `${exp.buildingId} elevator should reach all floors`);
+    }
+
+    const topSlab = bp.floorSlabs.find((s) => s.floorNumber === exp.floors);
+    assert.ok(topSlab, `${exp.buildingId} must have top floor ${exp.floors} slab`);
+    if (exp.openSkyTop) {
+      assert.equal(topSlab.hasOpenSky, true, `${exp.buildingId} top floor must be open-air rooftop`);
+    }
+  }
+});

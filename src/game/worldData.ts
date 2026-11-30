@@ -22,6 +22,14 @@ import type {
   TrafficSignSpec,
   TreeSpec,
 } from './types.ts';
+import {
+  clampTunnelCamera,
+  getLrtStationPlatformGroundAt,
+  getMrtStationPlatformGroundAt,
+  getRoadTunnelGroundAt,
+  isInsideDrySubterraneanSpace,
+  resolveTunnelWallCollision,
+} from './transitNetwork.ts';
 
 export const DISTRICT_LABELS: Record<DistrictId, string> = {
   downtown: 'Downtown Core',
@@ -5095,6 +5103,9 @@ export function getWaterInfoAt(
   referenceY = 0,
   layout: CityLayout = CITY_LAYOUT,
 ): WaterQueryResult {
+  if (isInsideDrySubterraneanSpace(x, referenceY, z)) {
+    return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
+  }
   if (isOnBridgeSurface(x, z, referenceY, layout)) {
     return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
   }
@@ -5179,6 +5190,20 @@ export function getGroundHeightAt(
         }
       }
     }
+  }
+
+  // Underground/Underwater Expressway Road Tunnels + MRT Underground Platforms + LRT Elevated Platforms
+  const tunnelGround = getRoadTunnelGroundAt(x, z, currentY);
+  if (tunnelGround.onTunnel) {
+    return tunnelGround.y;
+  }
+  const mrtPlatform = getMrtStationPlatformGroundAt(x, z, currentY);
+  if (mrtPlatform.onPlatform) {
+    return mrtPlatform.y;
+  }
+  const lrtPlatform = getLrtStationPlatformGroundAt(x, z, currentY);
+  if (lrtPlatform.onPlatform) {
+    return lrtPlatform.y;
   }
 
   // Coastal Tourist Pier (x = 95..118.5, z in [39..45]) sits above water at sidewalkHeight
@@ -5328,6 +5353,13 @@ export function resolveCircleAABBCollision(
     }
   }
 
+  const tunnelPush = resolveTunnelWallCollision(nx, playerY, nz, radius);
+  if (tunnelPush.collided) {
+    nx = tunnelPush.x;
+    nz = tunnelPush.z;
+    collided = true;
+  }
+
   return { x: nx, z: nz, collided };
 }
 
@@ -5421,13 +5453,27 @@ export function raycastCameraCollision(
   if (bestT < 1.0) {
     const pullT = Math.max(0.05, bestT - margin / segLen);
     const minCamY = oy < WATER_SURFACE_Y ? OCEAN_SEABED_Y + 0.45 : 0.65;
+    const clampedTunnel = clampTunnelCamera(
+      ox,
+      oy,
+      oz,
+      ox + dx * pullT,
+      Math.max(minCamY, oy + dy * pullT),
+      oz + dz * pullT,
+    );
     return {
-      x: ox + dx * pullT,
-      y: Math.max(minCamY, oy + dy * pullT),
-      z: oz + dz * pullT,
+      x: clampedTunnel.x,
+      y: clampedTunnel.y,
+      z: clampedTunnel.z,
       clipped: true,
     };
   }
 
-  return { x: tx, y: ty, z: tz, clipped: false };
+  const clampedTunnel = clampTunnelCamera(ox, oy, oz, tx, ty, tz);
+  return {
+    x: clampedTunnel.x,
+    y: clampedTunnel.y,
+    z: clampedTunnel.z,
+    clipped: clampedTunnel.clamped,
+  };
 }

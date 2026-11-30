@@ -6,6 +6,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { WebSocket, WebSocketServer } from 'ws';
+import type { DailyMissionKind } from './src/game/dailyMissions.ts';
 import type { ClientWsMessage, ServerWsMessage, SessionStatus } from './src/game/multiplayerTypes.ts';
 import type { AnswerKey, QuestionDatabase } from './src/game/questionTypes.ts';
 import type { CharacterCustomization } from './src/game/types.ts';
@@ -210,6 +211,20 @@ async function startServer() {
   };
 
   // --- Conversational & Autonomous-Thinking NPC Endpoints (Server-side Gemini) ---
+  app.get('/api/npc/status', (_req, res) => {
+    const ai = getGeminiClient();
+    res.json({
+      connected: Boolean(ai),
+      model: 'gemini-4-hydrogen',
+      ...(ai
+        ? {}
+        : {
+            reason:
+              'GEMINI_API_KEY belum terpasang di server. Tambahkan di Settings > Secrets untuk mengaktifkan dialog AI.',
+          }),
+    });
+  });
+
   app.post('/api/npc/chat', async (req, res) => {
     const ai = getGeminiClient();
     if (!ai) {
@@ -236,6 +251,8 @@ async function startServer() {
         floorNumber?: number | null;
         weather?: string;
         timeOfDay?: string;
+        dailyMissionsSummary?: string;
+        cityConstructionSummary?: string;
       };
       history?: Array<{ role?: string; text?: string }>;
       playerMessage?: string;
@@ -256,19 +273,31 @@ async function startServer() {
           .join('\n')
       : '';
 
+    const constructionSnapshot = store.getCityConstructionSnapshot();
+    const fallbackConstructionInfo = Object.values(constructionSnapshot.state.sites)
+      .map((s) => `${s.id}: ${Math.round(s.progressPct)}% (${s.currentTaskLabel})`)
+      .join('; ');
+
     const systemInstruction = [
-      `You are ${npc.name || 'a city citizen'}, a ${npc.role || 'resident'} living in the 3D open-world city game Urban Life.`,
-      `Personality: ${npc.personality || 'Friendly, observant, grounded in daily city life.'}`,
+      `You are ${npc.name || 'a city citizen'}, a ${npc.role || 'resident'} living in the 3D open-world educational city game Urban Life.`,
+      `Personality: ${npc.personality || 'Friendly, knowledgeable, observant, grounded in daily city life.'}`,
       `Current location: ${ctx.buildingName ? `${ctx.buildingName} (Floor ${ctx.floorNumber ?? 1}), ` : ''}${ctx.districtName || 'Downtown'}, ${ctx.cityName || 'Liberty Metro'}.`,
       `Environment right now: time=${ctx.timeOfDay || 'siang'}, weather=${ctx.weather || 'sunny'}.`,
+      ctx.dailyMissionsSummary ? `Player Daily Missions (24h reset):\n${String(ctx.dailyMissionsSummary).slice(0, 500)}` : '',
+      ctx.cityConstructionSummary
+        ? `Live City Construction Projects by NPC Builders:\n${String(ctx.cityConstructionSummary).slice(0, 500)}`
+        : `Live City Construction Projects: ${fallbackConstructionInfo}`,
       `Your previous internal thought was: "${npc.currentThought || 'Observing the city.'}". Current goal: ${npc.currentGoal || 'patrol_observe'}.`,
       'Instructions:',
+      '- You support natural Q&A (tanya jawab): if the player asks general knowledge, science, history, math, city tips, daily missions, or NPC construction progress, give a clear, accurate, helpful answer in character.',
       '- Reply naturally in the SAME language the player wrote in (if Indonesian, answer in natural Indonesian; if English, answer in natural English).',
       '- First form a genuine brief private internal thought ("internalThought", 1-2 sentences) reacting to what the player said AND your surroundings/personality.',
-      '- Then give your spoken reply ("reply", 1-3 natural conversational sentences).',
+      '- Then give your spoken reply ("reply", 1-4 clear sentences).',
       '- Decide your updated mood ("curious"|"happy"|"focused"|"relaxed"|"friendly") and autonomous nextGoal ("patrol_observe"|"ponder_weather"|"watch_traffic"|"greet_passerby"|"focus_work"|"explore_shop").',
-      '- Also suggest 2-3 short follow-up prompt chips ("followUpPrompts") the player might click next, in the same language.',
-    ].join('\n');
+      '- Also suggest 2-3 short Q&A follow-up prompt chips ("followUpPrompts") the player might click next, in the same language.',
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     const promptText = recentHistory
       ? `Recent conversation:\n${recentHistory}\n\nPlayer now says: "${playerMessage}"`
@@ -490,6 +519,83 @@ async function startServer() {
       progress: result.progress,
       profile: result.profile,
     });
+  });
+
+  // --- 24h Daily Missions & Bonus Knowledge Points ---
+  app.get('/api/missions/daily', async (req, res) => {
+    const caller = await verifyFirebaseBearer(req.headers.authorization);
+    const playerKey = resolveHttpPlayerKey(req, caller);
+    const dailyMissions = store.getDailyMissionsState(playerKey);
+    res.json({ dailyMissions });
+  });
+
+  app.post('/api/missions/daily/sync', async (req, res) => {
+    const caller = await verifyFirebaseBearer(req.headers.authorization);
+    const playerKey = resolveHttpPlayerKey(req, caller);
+    const { clientState, increment } = (req.body || {}) as {
+      clientState?: unknown;
+      increment?: { kind?: DailyMissionKind; amount?: number };
+    };
+    const dailyMissions = store.syncDailyMissionsForPlayer(playerKey, {
+      clientState,
+      increment:
+        increment?.kind && typeof increment.amount === 'number'
+          ? { kind: increment.kind, amount: increment.amount }
+          : undefined,
+    });
+    res.json({ dailyMissions });
+  });
+
+  app.post('/api/missions/daily/claim', async (req, res) => {
+    const caller = await verifyFirebaseBearer(req.headers.authorization);
+    const playerKey = resolveHttpPlayerKey(req, caller);
+    const { missionId, clientState, displayName } = (req.body || {}) as {
+      missionId?: string;
+      clientState?: unknown;
+      displayName?: string | null;
+    };
+    if (!missionId || typeof missionId !== 'string') {
+      res.status(400).json({ error: 'Valid missionId is required.' });
+      return;
+    }
+    const cleanGuestDisplay =
+      !caller && displayName
+        ? String(displayName).replace(/[\r\n<>]/g, '').trim().slice(0, 22)
+        : undefined;
+    const result = store.claimDailyMissionForPlayer({
+      playerKey,
+      displayName: caller?.displayName || cleanGuestDisplay,
+      missionId: missionId.trim(),
+      clientState,
+      isAuthenticatedUid: Boolean(caller),
+    });
+    if (!result.ok) {
+      res.status(409).json({
+        error:
+          result.reason === 'already_claimed'
+            ? 'Hadiah misi harian ini sudah diklaim.'
+            : result.reason === 'cycle_reset'
+              ? 'Siklus misi harian baru saja di-reset ke hari baru.'
+              : 'Misi harian belum selesai.',
+        dailyMissions: result.dailyMissions,
+        progress: result.progress,
+        profile: result.profile,
+      });
+      return;
+    }
+    res.json({
+      dailyMissions: result.dailyMissions,
+      kpEarned: result.kpEarned,
+      cashEarned: result.cashEarned,
+      progress: result.progress,
+      profile: result.profile,
+    });
+  });
+
+  // --- Autonomous City Construction Snapshot (Advances while player is away) ---
+  app.get('/api/city/construction', (_req, res) => {
+    const snap = store.getCityConstructionSnapshot();
+    res.json(snap);
   });
 
   // --- Authoritative Account-Bound KP Economy, Inventory, Badges & 3D Reward Shop ---

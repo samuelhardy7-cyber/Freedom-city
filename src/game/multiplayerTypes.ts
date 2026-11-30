@@ -24,7 +24,8 @@ export type PlayerMovementState =
   | 'driving'
   | 'flying'
   | 'swimming'
-  | 'diving';
+  | 'diving'
+  | 'riding_transit';
 
 export type PlayerConnectionStatus = 'online' | 'reconnecting' | 'offline';
 
@@ -153,7 +154,7 @@ export interface ChallengeSessionState {
 
 export interface KpTransactionRecord {
   txId: string;
-  kind: 'earn_question' | 'spend_shop' | 'badge_bonus';
+  kind: 'earn_question' | 'earn_mission' | 'spend_shop' | 'badge_bonus';
   amount: number;
   balanceAfter: number;
   refId: string;

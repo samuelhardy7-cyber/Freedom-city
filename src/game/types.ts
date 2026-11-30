@@ -324,12 +324,17 @@ export type NpcGoal =
   | 'focus_work'
   | 'explore_shop';
 
+import type { DailyMissionsState } from './dailyMissions';
+import type { CityConstructionState, ConstructionStage } from './cityConstructionSystem';
+
 export interface NpcWorldContext {
   cityName: string;
   districtName: string;
   buildingName?: string | null;
   weather: WeatherPhase;
   timeOfDay: TimeOfDayPhase;
+  dailyMissionsSummary?: string;
+  cityConstructionSummary?: string;
 }
 
 export interface NpcChatMessage {
@@ -632,6 +637,8 @@ export interface SaveGameData {
     lockedQuestionIds: string[];
     earnedPoints: number;
   };
+  dailyMissions?: DailyMissionsState;
+  cityConstruction?: CityConstructionState;
 }
 
 export interface InteriorFloorSlab {
@@ -1017,9 +1024,22 @@ export interface HudSnapshot {
       | 'rooftop_enter'
       | 'rooftop_exit'
       | 'board_flight'
-      | 'npc_talk';
+      | 'npc_talk'
+      | 'transit_station'
+      | 'transit_board';
     label: string;
   } | null;
+  activeTransitRide?: {
+    trainId: string;
+    lineName: string;
+    mode: 'mrt' | 'lrt' | 'train';
+    currentStationName: string | null;
+    nextStationName: string;
+    speedKmh: number;
+    inTunnel: boolean;
+    stops: Array<{ id: string; name: string; shortCode: string }>;
+  } | null;
+  transitZoneLabel?: string | null;
   activeRooftopName?: string | null;
   isClimbingLadder?: boolean;
   inWater?: boolean;
@@ -1111,4 +1131,21 @@ export interface HudSnapshot {
     animState: string;
     currentActivity: string;
   }>;
+  dailyMissions?: DailyMissionsState;
+  cityConstruction?: {
+    totalBuildingsCompleted: number;
+    totalWorkActions: number;
+    sites: Array<{
+      id: string;
+      name: string;
+      districtName: string;
+      progressPct: number;
+      tier: number;
+      stage: ConstructionStage;
+      taskLabel: string;
+      x: number;
+      z: number;
+    }>;
+  };
+  offlineConstructionSummary?: string | null;
 }

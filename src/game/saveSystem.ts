@@ -1,3 +1,5 @@
+import { normalizeCityConstructionState } from './cityConstructionSystem';
+import { normalizeDailyMissionsState } from './dailyMissions';
 import {
   createDefaultSettings,
   createInitialCustomization,
@@ -208,6 +210,13 @@ export function parseSaveData(raw: string): SaveGameData | null {
           }
         : undefined;
 
+    const dailyMissions = parsed.dailyMissions
+      ? normalizeDailyMissionsState(parsed.dailyMissions)
+      : undefined;
+    const cityConstruction = parsed.cityConstruction
+      ? normalizeCityConstructionState(parsed.cityConstruction)
+      : undefined;
+
     return {
       version: 1,
       savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : Date.now(),
@@ -236,6 +245,8 @@ export function parseSaveData(raw: string): SaveGameData | null {
       settings,
       playerPos,
       quizProgress,
+      dailyMissions,
+      cityConstruction,
     };
   } catch {
     return null;

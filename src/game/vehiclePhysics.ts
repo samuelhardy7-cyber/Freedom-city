@@ -381,7 +381,7 @@ export function stepPlayerVehiclePhysics(
     if (waterLand.inWater && waterLand.depth > 0.9) {
       vehicle.speed *= Math.max(0, 1 - 2.6 * dt);
     }
-    const targetY = getGroundHeightAt(vehicle.x, vehicle.z, layout);
+    const targetY = getGroundHeightAt(vehicle.x, vehicle.z, layout, vehicle.y);
     vehicle.y = dampValue(vehicle.y, targetY, 20, dt);
 
     // Dynamic acceleration squat (+pitch) and braking nose-dive (-pitch)

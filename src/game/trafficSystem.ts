@@ -157,7 +157,7 @@ export function stepTrafficAndPolice(
         v.x += fwdX * v.speed * dt;
         v.z += fwdZ * v.speed * dt;
         resolveVehicleWorldCollision(v, layout);
-        v.y = dampValue(v.y, getGroundHeightAt(v.x, v.z, layout), 20, dt);
+        v.y = dampValue(v.y, getGroundHeightAt(v.x, v.z, layout, v.y), 20, dt);
         v.wheelSpin -= (v.speed * dt) / VEHICLE_SPECS[v.kind].wheelRadius;
       } else {
         v.speed = 0;
@@ -243,7 +243,7 @@ export function stepTrafficAndPolice(
         v.aiStuckTimer = Math.max(0, v.aiStuckTimer - dt * 2);
       }
 
-      v.y = dampValue(v.y, getGroundHeightAt(v.x, v.z, layout), 20, dt);
+      v.y = dampValue(v.y, getGroundHeightAt(v.x, v.z, layout, v.y), 20, dt);
       v.wheelSpin -= (v.speed * dt) / spec.wheelRadius;
       continue;
     }
@@ -271,8 +271,9 @@ export function stepTrafficAndPolice(
     const fwdX = -Math.sin(v.yaw);
     const fwdZ = -Math.cos(v.yaw);
 
-    // Intersection stop & forward obstacle avoidance
-    const redLight = isApproachingRedIntersection(v.x, v.z, fwdX, fwdZ, signal, layout);
+    // Intersection stop & forward obstacle avoidance (skip surface lights when underground)
+    const redLight =
+      v.y > -1.0 ? isApproachingRedIntersection(v.x, v.z, fwdX, fwdZ, signal, layout) : false;
     const obstacleFactor = computeForwardObstacleFactor(
       v,
       fwdX,
@@ -296,7 +297,7 @@ export function stepTrafficAndPolice(
     v.x += fwdX * v.speed * dt;
     v.z += fwdZ * v.speed * dt;
     resolveVehicleWorldCollision(v, layout);
-    v.y = dampValue(v.y, getGroundHeightAt(v.x, v.z, layout), 20, dt);
+    v.y = dampValue(v.y, getGroundHeightAt(v.x, v.z, layout, v.y), 20, dt);
     v.wheelSpin -= (v.speed * dt) / spec.wheelRadius;
   }
 }

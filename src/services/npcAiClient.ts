@@ -15,6 +15,37 @@ export interface NpcThinkApiResponse {
   nextGoal: NpcGoal;
 }
 
+export interface NpcAiStatusResponse {
+  connected: boolean;
+  model: string;
+  reason?: string;
+}
+
+export async function fetchNpcAiStatus(): Promise<NpcAiStatusResponse> {
+  try {
+    const res = await fetch('/api/npc/status');
+    const payload = (await res.json().catch(() => ({}))) as Partial<NpcAiStatusResponse>;
+    if (!res.ok) {
+      return {
+        connected: false,
+        model: 'gemini-4-hydrogen',
+        reason: `Server AI tidak merespons (HTTP ${res.status}).`,
+      };
+    }
+    return {
+      connected: Boolean(payload.connected),
+      model: String(payload.model || 'gemini-4-hydrogen'),
+      reason: payload.reason,
+    };
+  } catch {
+    return {
+      connected: false,
+      model: 'gemini-4-hydrogen',
+      reason: 'Gagal menjangkau endpoint server AI.',
+    };
+  }
+}
+
 export async function sendNpcChatMessage(params: {
   npc: NpcChatOpenPayload;
   history: NpcChatMessage[];

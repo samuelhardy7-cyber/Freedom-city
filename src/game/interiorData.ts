@@ -819,9 +819,9 @@ function buildMall(
             rooftopTarget: {
               rooftopId: 'roof_freedom_mall',
               x: 14.2,
-              y: 11.64,
+              y: 11.72,
               z: -27.6,
-              yaw: 0,
+              yaw: -Math.PI * 0.72,
             },
           },
         ]
@@ -986,9 +986,9 @@ function buildOffice(
       rooftopTarget: {
         rooftopId: 'roof_civic_office',
         x: -15.0,
-        y: 24.14,
+        y: 24.22,
         z: -27.8,
-        yaw: 0,
+        yaw: Math.PI,
       },
     });
   }
@@ -1017,15 +1017,15 @@ function buildOffice(
 }
 
 const TOWER_ROOFTOP_TARGETS: Record<string, NonNullable<InteriorDoorSpec['rooftopTarget']>> = {
-  freedom_tower: { rooftopId: 'roof_freedom_tower', x: -20.8, y: 76.14, z: -27.4, yaw: 0 },
-  c2_emerald_tower: { rooftopId: 'roof_emerald_tower', x: 304.8, y: 44.14, z: -27.4, yaw: 0 },
-  c3_aero_observatory: { rooftopId: 'roof_aero_observatory', x: -21.0, y: 48.14, z: -289.4, yaw: 0 },
-  c4_golden_spire: { rooftopId: 'roof_golden_spire', x: -21.0, y: 46.14, z: 276.6, yaw: 0 },
-  c5_menara_garuda: { rooftopId: 'roof_menara_garuda', x: -305.2, y: 36.14, z: 15.1, yaw: 0 },
-  c5_menara_merdeka: { rooftopId: 'roof_menara_merdeka', x: -305.2, y: 38.14, z: -68.9, yaw: 0 },
-  c6_menara_mataram: { rooftopId: 'roof_menara_mataram', x: 304.8, y: 30.14, z: -246.9, yaw: 0 },
-  c7_sanur_tower: { rooftopId: 'roof_sanur_tower', x: 304.8, y: 28.14, z: 235.1, yaw: 0 },
-  c8_menara_bundo: { rooftopId: 'roof_menara_bundo', x: -21.2, y: 30.14, z: 495.1, yaw: 0 },
+  freedom_tower: { rooftopId: 'roof_freedom_tower', x: -20.8, y: 76.22, z: -27.4, yaw: Math.PI * 0.75 },
+  c2_emerald_tower: { rooftopId: 'roof_emerald_tower', x: 304.8, y: 44.22, z: -27.4, yaw: Math.PI * 0.75 },
+  c3_aero_observatory: { rooftopId: 'roof_aero_observatory', x: -21.0, y: 48.22, z: -289.4, yaw: Math.PI * 0.75 },
+  c4_golden_spire: { rooftopId: 'roof_golden_spire', x: -21.0, y: 46.22, z: 276.6, yaw: Math.PI * 0.75 },
+  c5_menara_garuda: { rooftopId: 'roof_menara_garuda', x: -305.2, y: 36.22, z: 15.1, yaw: Math.PI * 0.75 },
+  c5_menara_merdeka: { rooftopId: 'roof_menara_merdeka', x: -305.2, y: 38.22, z: -68.9, yaw: Math.PI * 0.75 },
+  c6_menara_mataram: { rooftopId: 'roof_menara_mataram', x: 304.8, y: 30.22, z: -246.9, yaw: Math.PI * 0.75 },
+  c7_sanur_tower: { rooftopId: 'roof_sanur_tower', x: 304.8, y: 28.22, z: 235.1, yaw: Math.PI * 0.75 },
+  c8_menara_bundo: { rooftopId: 'roof_menara_bundo', x: -21.2, y: 30.22, z: 495.1, yaw: Math.PI * 0.75 },
 };
 
 function buildMultiStoryTower(
@@ -1614,9 +1614,9 @@ function buildWarehouse(
             rooftopTarget: {
               rooftopId: 'roof_ind_warehouse',
               x: 72.5,
-              y: 7.64,
-              z: -20.5,
-              yaw: 0,
+              y: 7.72,
+              z: -20.6,
+              yaw: 2.425,
             },
           },
         ]

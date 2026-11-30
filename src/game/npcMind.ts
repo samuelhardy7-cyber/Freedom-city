@@ -244,8 +244,11 @@ function pickContextualAutonomousDecision(
   }
 
   if (npc.activity === 'working') {
+    const isBuilder = npc.id.startsWith('npc_builder_');
     return {
-      thought: `Menjaga layanan di ${locationLabel} tetap rapi dan siap membantu pengunjung.`,
+      thought: isBuilder
+        ? `Memastikan struktur dan pengecoran di ${locationLabel} terus berjalan meski kota sepi.`
+        : `Menjaga layanan di ${locationLabel} tetap rapi dan siap membantu pengunjung.`,
       goal: 'focus_work',
       mood: 'focused',
     };

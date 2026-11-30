@@ -354,24 +354,24 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 44.45, z: 86.45 },
     ],
   },
-  // 5. Cross-Town Avenue Loop (North-South x=0 + West Loop)
+  // 5. Cross-Town Avenue Loop (North-South x=0 + East Loop, clear of tunnel ramps on x=-42)
   {
     id: 'lane_central_west',
     points: [
       { x: 2.45, z: 81.55 },
       { x: 2.45, z: -81.55 },
-      { x: -39.55, z: -81.55 },
-      { x: -39.55, z: 81.55 },
+      { x: 39.55, z: -81.55 },
+      { x: 39.55, z: 81.55 },
     ],
   },
-  // 6. Mid-Town East-West Loop (z=0 + z=-42)
+  // 6. Mid-Town East-West Loop (z=0 + z=+42, clear of tunnel ramps on z=-42)
   {
     id: 'lane_downtown_ew',
     points: [
       { x: -81.55, z: 2.45 },
       { x: 81.55, z: 2.45 },
-      { x: 81.55, z: -39.55 },
-      { x: -81.55, z: -39.55 },
+      { x: 81.55, z: 39.55 },
+      { x: -81.55, z: 39.55 },
     ],
   },
   // 7. Grand Harbor Cross-Bridge Intercity Loop (Liberty Metro <-> Emerald Bay)
@@ -386,22 +386,22 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 44.45, z: -2.45 },
     ],
   },
-  // 8. City 2 (Emerald Bay) Downtown & Marina Loop
+  // 8. City 2 (Emerald Bay) Downtown & Marina Loop (clear of tunnel ramps on z=-42)
   {
     id: 'lane_c2_loop',
     points: [
+      { x: 244.45, z: 81.55 },
       { x: 244.45, z: 39.55 },
-      { x: 244.45, z: -39.55 },
-      { x: 323.55, z: -39.55 },
       { x: 323.55, z: 39.55 },
+      { x: 323.55, z: 81.55 },
     ],
   },
-  // 9. City 3 (Aero Highland) Observatory & Tech Loop
+  // 9. City 3 (Aero Highland) Observatory & Tech Loop (clear of tunnel ramps on x=-42)
   {
     id: 'lane_c3_loop',
     points: [
-      { x: -39.55, z: -222.45 },
-      { x: -39.55, z: -301.55 },
+      { x: 2.45, z: -222.45 },
+      { x: 2.45, z: -301.55 },
       { x: 39.55, z: -301.55 },
       { x: 39.55, z: -222.45 },
     ],
@@ -418,12 +418,12 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 2.45, z: 44.45 },
     ],
   },
-  // 11. City 4 (Golden Horizon) Boulevard Loop
+  // 11. City 4 (Golden Horizon) Boulevard Loop (clear of tunnel ramps on x=-42)
   {
     id: 'lane_c4_loop',
     points: [
-      { x: -39.55, z: 301.55 },
-      { x: -39.55, z: 222.45 },
+      { x: 2.45, z: 301.55 },
+      { x: 2.45, z: 222.45 },
       { x: 39.55, z: 222.45 },
       { x: 39.55, z: 301.55 },
     ],
@@ -440,13 +440,13 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: -81.55, z: -2.45 },
     ],
   },
-  // 13. City 5 (Kota Jayakarta) Alun-Alun Boulevard Loop
+  // 13. City 5 (Kota Jayakarta) Alun-Alun Boulevard Loop (clear of tunnel ramps on z=-42)
   {
     id: 'lane_c5_loop',
     points: [
       { x: -365.55, z: 39.55 },
-      { x: -365.55, z: -39.55 },
-      { x: -244.45, z: -39.55 },
+      { x: -365.55, z: 2.45 },
+      { x: -244.45, z: 2.45 },
       { x: -244.45, z: 39.55 },
     ],
   },
@@ -462,14 +462,14 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 81.55, z: -264.45 },
     ],
   },
-  // 15. City 6 (Kota Mataram) Candi Heritage Loop
+  // 15. City 6 (Kota Mataram) Candi Heritage Loop (clear of tunnel ramps on x=326)
   {
     id: 'lane_c6_loop',
     points: [
       { x: 244.45, z: -222.45 },
       { x: 244.45, z: -301.55 },
-      { x: 328.45, z: -301.55 },
-      { x: 328.45, z: -222.45 },
+      { x: 286.45, z: -301.55 },
+      { x: 286.45, z: -222.45 },
     ],
   },
   // 16. Southeast Emerald-Dewata Bridge Intercity Loop
@@ -484,14 +484,14 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 281.55, z: 44.45 },
     ],
   },
-  // 17. City 7 (Kota Dewata) Pura Boulevard Loop
+  // 17. City 7 (Kota Dewata) Pura Boulevard Loop (clear of tunnel ramps on x=326)
   {
     id: 'lane_c7_loop',
     points: [
       { x: 244.45, z: 301.55 },
       { x: 244.45, z: 222.45 },
-      { x: 328.45, z: 222.45 },
-      { x: 328.45, z: 301.55 },
+      { x: 286.45, z: 222.45 },
+      { x: 286.45, z: 301.55 },
     ],
   },
   // 18. South Minang Bridge Intercity Loop (Golden Horizon <-> Kota Minang)
@@ -506,14 +506,54 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 2.45, z: 306.45 },
     ],
   },
-  // 19. City 8 (Kota Minang) Gadang Heritage Loop
+  // 19. City 8 (Kota Minang) Gadang Heritage Loop (clear of tunnel ramps on x=-42)
   {
     id: 'lane_c8_loop',
     points: [
-      { x: -39.55, z: 561.55 },
-      { x: -39.55, z: 482.45 },
+      { x: 2.45, z: 561.55 },
+      { x: 2.45, z: 482.45 },
       { x: 39.55, z: 482.45 },
       { x: 39.55, z: 561.55 },
+    ],
+  },
+  // 20. Subsea East Road Tunnel Expressway (Liberty Metro <-> Emerald Bay via z=-42 tunnel)
+  {
+    id: 'lane_tunnel_east_exp',
+    points: [
+      { x: 44.45, z: -39.55 },
+      { x: 281.55, z: -39.55 },
+      { x: 281.55, z: -44.45 },
+      { x: 44.45, z: -44.45 },
+    ],
+  },
+  // 21. Subsea West Road Tunnel Expressway (Liberty Metro <-> Jayakarta via z=-42 tunnel)
+  {
+    id: 'lane_tunnel_west_exp',
+    points: [
+      { x: -44.45, z: -44.45 },
+      { x: -281.55, z: -44.45 },
+      { x: -281.55, z: -39.55 },
+      { x: -44.45, z: -39.55 },
+    ],
+  },
+  // 22. Subsea North Road Tunnel Expressway (Liberty Metro <-> Aero Highland via x=-42 tunnel)
+  {
+    id: 'lane_tunnel_north_exp',
+    points: [
+      { x: -39.55, z: -44.45 },
+      { x: -39.55, z: -259.55 },
+      { x: -44.45, z: -259.55 },
+      { x: -44.45, z: -44.45 },
+    ],
+  },
+  // 23. Subsea South Road Tunnel Expressway (Liberty Metro <-> Golden Horizon via x=-42 tunnel)
+  {
+    id: 'lane_tunnel_south_exp',
+    points: [
+      { x: -44.45, z: 44.45 },
+      { x: -44.45, z: 259.55 },
+      { x: -39.55, z: 259.55 },
+      { x: -39.55, z: 44.45 },
     ],
   },
 ];

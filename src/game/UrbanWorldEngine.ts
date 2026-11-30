@@ -22,6 +22,31 @@ import {
 } from './characterMesh';
 import { buildCityScene, type BuiltCity } from './cityBuilder';
 import {
+  applyOfflineCityWork,
+  CITY_CONSTRUCTION_SITES,
+  createInitialCityConstructionState,
+  getSiteSummaryList,
+  normalizeCityConstructionState,
+  stepCityConstruction,
+  summarizeConstructionForAi,
+  type CityConstructionState,
+} from './cityConstructionSystem';
+import {
+  createCityConstructionWorldRig,
+  type CityConstructionWorldRig,
+} from './constructionMesh';
+import {
+  claimDailyMissionReward,
+  createDailyMissionsState,
+  mergeDailyMissionsState,
+  normalizeDailyMissionsState,
+  recordDailyMissionProgress,
+  summarizeDailyMissionsForAi,
+  syncDailyMissionsCycle,
+  type DailyMissionKind,
+  type DailyMissionsState,
+} from './dailyMissions';
+import {
   addWantedHeat,
   createInitialMissionRuntime,
   findNearestMissionStart,
@@ -158,6 +183,20 @@ import {
   WEATHER_PRESETS,
 } from './timeOfDay';
 import { stepTrafficAndPolice } from './trafficSystem';
+import {
+  createInitialTrains,
+  evaluateRailLinePose,
+  findNearestBoardableTrain,
+  findNearestStationEntrance,
+  getStationStopDistance,
+  getTransitZoneAt,
+  isInsideDrySubterraneanSpace,
+  RAIL_LINES,
+  RAIL_STATIONS,
+  stepTrains,
+  type RailTrainState,
+} from './transitNetwork';
+import { buildTransitWorld, type TransitWorldRig } from './transitMesh';
 import type {
   AccessoryId,
   AirportSpec,
@@ -403,6 +442,9 @@ export class UrbanWorldEngine {
   private vehicles: VehicleState[] = [];
   private vehicleRigs: VehicleRig[] = [];
   private activeVehicleId: string | null = null;
+  private transitRig!: TransitWorldRig;
+  private trains: RailTrainState[] = [];
+  private activeTransitTrainId: string | null = null;
   private playerMode: PlayerControlMode = 'on_foot';
   private transitionTimer = 0;
   private transitionDuration = 0.24;
@@ -470,6 +512,16 @@ export class UrbanWorldEngine {
   private prevWantedLevel = 0;
   private timeSinceDamage = 10;
   private particlePool: PooledParticle[] = [];
+
+  // Daily Missions & Autonomous NPC City Construction
+  private constructionWorldRig!: CityConstructionWorldRig;
+  private cityConstructionState: CityConstructionState = createInitialCityConstructionState();
+  private dailyMissionsState: DailyMissionsState = createDailyMissionsState();
+  private offlineConstructionSummary: string | null = null;
+  private dailyCycleCheckTimer = 0;
+  private visitedDailyBuildingIds = new Set<string>();
+  private visitedDailyConstructionSites = new Set<string>();
+  private lastDailyTravelDistance = 0;
 
   // Educational Question Bank & 3D Quiz Kiosks (sanitized, never holds answer keys)
   private questionRepo = createLocalQuestionRepository();
@@ -634,6 +686,22 @@ export class UrbanWorldEngine {
     this.skyLifeRig = buildSkyLifeVisuals(this.skyLifeState);
     this.scene.add(this.skyLifeRig.group);
 
+    this.constructionWorldRig = createCityConstructionWorldRig();
+    this.scene.add(this.constructionWorldRig.group);
+    const bootSaved = loadGameFromStorage();
+    if (bootSaved?.dailyMissions) {
+      this.dailyMissionsState = normalizeDailyMissionsState(bootSaved.dailyMissions, Date.now());
+    }
+    if (bootSaved?.cityConstruction) {
+      const normalizedCons = normalizeCityConstructionState(bootSaved.cityConstruction, Date.now());
+      const offlineRes = applyOfflineCityWork(normalizedCons, Date.now());
+      this.cityConstructionState = offlineRes.state;
+      if (offlineRes.report) {
+        this.offlineConstructionSummary = offlineRes.report.summaryText;
+      }
+    }
+    this.constructionWorldRig.update(this.cityConstructionState, 0);
+
     // Intercity Player Flight Jetliner (visible during active city-to-city flight)
     const fjGroup = new THREE.Group();
     const fjWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.24, metalness: 0.32 });
@@ -712,6 +780,12 @@ export class UrbanWorldEngine {
       this.scene.add(vRig.root);
       this.vehicleRigs.push(vRig);
     }
+
+    // Build underground road tunnels, MRT subway tubes/stations, LRT viaducts, Kereta Api tracks/tunnels & live trains
+    this.transitRig = buildTransitWorld(CITY_LAYOUT, !this.isSoftwareGl);
+    this.scene.add(this.transitRig.group);
+    this.trains = createInitialTrains();
+    this.transitRig.updateTrains(this.trains, 0);
 
     // Pre-allocate pooled impact/dust particles (zero runtime allocation)
     const particleGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
@@ -810,7 +884,9 @@ export class UrbanWorldEngine {
       this.disposeKioskRigs(this.outdoorKioskRigs);
       textures.dispose();
       this.builtCity.dispose();
+      this.transitRig.dispose();
       this.skyLifeRig.dispose();
+      this.constructionWorldRig.dispose();
       this.playerRig.dispose();
       this.npcRigs.forEach((nr) => nr.dispose());
       this.vehicleRigs.forEach((vr) => vr.dispose());
@@ -870,11 +946,60 @@ export class UrbanWorldEngine {
         this.playerState.cameraPitch = 0.24;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'tunnel') {
+        this.playerState.x = 46.5;
+        this.playerState.z = -42.0;
+        this.playerState.y = getGroundHeightAt(46.5, -42.0, CITY_LAYOUT);
+        this.playerState.yaw = -Math.PI * 0.5;
+        this.playerState.cameraYaw = -Math.PI * 0.5;
+        this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'tunnel_deep') {
+        this.playerState.x = 128.0;
+        this.playerState.z = -42.0;
+        this.playerState.y = getRoadTunnelGroundAt(128.0, -42.0, -6.0).y;
+        this.playerState.yaw = -Math.PI * 0.5;
+        this.playerState.cameraYaw = -Math.PI * 0.5;
+        this.playerState.cameraPitch = 0.08;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'mrt') {
+        this.playerState.x = -7.5;
+        this.playerState.z = -10.2;
+        this.playerState.y = getGroundHeightAt(-7.5, -10.2, CITY_LAYOUT);
+        this.playerState.yaw = 0;
+        this.playerState.cameraYaw = 0;
+        this.playerState.cameraPitch = 0.16;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'lrt') {
+        this.playerState.x = 18.0;
+        this.playerState.z = 46.2;
+        this.playerState.y = getGroundHeightAt(18.0, 46.2, CITY_LAYOUT);
+        this.playerState.yaw = Math.PI;
+        this.playerState.cameraYaw = Math.PI;
+        this.playerState.cameraPitch = 0.04;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'kereta') {
+        this.playerState.x = -86.2;
+        this.playerState.z = 0.0;
+        this.playerState.y = getGroundHeightAt(-86.2, 0.0, CITY_LAYOUT);
+        this.playerState.yaw = Math.PI * 0.5;
+        this.playerState.cameraYaw = Math.PI * 0.5;
+        this.playerState.cameraPitch = 0.12;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
       } else {
         this.snapCameraBehindPlayer();
       }
     } else {
       this.updateTitleCamera(0);
+    }
+
+    if (autostart && this.offlineConstructionSummary) {
+      this.showActivityToast(this.offlineConstructionSummary, 5.0);
     }
 
     this.renderer.render(this.scene, this.camera);
@@ -1146,6 +1271,15 @@ export class UrbanWorldEngine {
       this.phase === 'playing' &&
       camWater.inWater &&
       this.camera.position.y < WATER_SURFACE_Y - 0.08;
+    const cameraInTunnel =
+      !this.activeBlueprint &&
+      this.phase === 'playing' &&
+      !cameraSubmerged &&
+      isInsideDrySubterraneanSpace(
+        this.camera.position.x,
+        this.camera.position.y,
+        this.camera.position.z,
+      );
 
     _tmpColor.setHex(p.skyTop);
     this.builtCity.skyUniforms.topColor.value.lerp(_tmpColor, alpha);
@@ -1194,6 +1328,25 @@ export class UrbanWorldEngine {
       this.hemiLight.intensity = dampValue(this.hemiLight.intensity, Math.max(0.75, p.hemiIntensity * 1.1), 8, dt);
       this.fillLight.intensity = Math.max(0.24, this.hemiLight.intensity * 0.5);
       this.scene.environmentIntensity = dampValue(this.scene.environmentIntensity, p.envIntensity * 0.65, 8, dt);
+    } else if (cameraInTunnel) {
+      const tunAlpha = 1 - Math.exp(-9.0 * dt);
+      _tmpColor.setHex(0x0f172a);
+      (this.scene.background as THREE.Color).lerp(_tmpColor, tunAlpha);
+      fog.color.lerp(_tmpColor, tunAlpha);
+      fog.density = dampValue(fog.density, 0.0052, 9.0, dt);
+
+      _tmpColor.setHex(0xf8fafc);
+      this.sunLight.color.lerp(_tmpColor, tunAlpha);
+      this.sunLight.intensity = dampValue(this.sunLight.intensity, 0.24, 9.0, dt);
+
+      _tmpColor.setHex(0xe2e8f0);
+      this.hemiLight.color.lerp(_tmpColor, tunAlpha);
+      this.fillLight.color.lerp(_tmpColor, tunAlpha);
+      _tmpColor.setHex(0x334155);
+      this.hemiLight.groundColor.lerp(_tmpColor, tunAlpha);
+      this.hemiLight.intensity = dampValue(this.hemiLight.intensity, 1.12, 9.0, dt);
+      this.fillLight.intensity = 0.45;
+      this.scene.environmentIntensity = dampValue(this.scene.environmentIntensity, 0.65, 9.0, dt);
     } else {
       _tmpColor.setHex(p.fogColor);
       (this.scene.background as THREE.Color).lerp(_tmpColor, alpha);
@@ -1234,7 +1387,7 @@ export class UrbanWorldEngine {
     const rainLambda = p.rainOpacity < this.weatherRainStrength ? 8.5 : lambda;
     this.weatherRainStrength = dampValue(this.weatherRainStrength, p.rainOpacity, rainLambda, dt);
     this.weatherMistStrength = dampValue(this.weatherMistStrength, p.mistOpacity, lambda, dt);
-    this.updateWeatherEffects(dt, cameraSubmerged);
+    this.updateWeatherEffects(dt, cameraSubmerged || cameraInTunnel);
 
     this.sunOffset.x = dampValue(this.sunOffset.x, p.sunPosition[0], lambda, dt);
     this.sunOffset.y = dampValue(this.sunOffset.y, p.sunPosition[1], lambda, dt);
@@ -1458,6 +1611,126 @@ export class UrbanWorldEngine {
       this.knowledgePoints = safeKp;
       this.pushHudSnapshot(true);
     }
+  }
+
+  public getDailyMissionsState(): DailyMissionsState {
+    const synced = syncDailyMissionsCycle(this.dailyMissionsState, Date.now());
+    this.dailyMissionsState = synced.state;
+    return this.dailyMissionsState;
+  }
+
+  public getCityConstructionState(): CityConstructionState {
+    return this.cityConstructionState;
+  }
+
+  public recordDailyProgress(kind: DailyMissionKind, amount = 1): void {
+    const res = recordDailyMissionProgress(this.dailyMissionsState, kind, amount, Date.now());
+    this.dailyMissionsState = res.state;
+    if (!res.changed) return;
+    if (res.newlyCompleted.length > 0) {
+      const m = res.newlyCompleted[0];
+      this.audio.playCheckpoint();
+      this.showActivityToast(`Misi Harian Selesai: ${m.title} (+${m.rewardKp} KP siap diklaim!)`, 4.2);
+    }
+    if (this.phase === 'playing') {
+      this.saveGame(true);
+    }
+    this.pushHudSnapshot(true);
+  }
+
+  public applyServerDailyMissions(remote: DailyMissionsState): void {
+    this.dailyMissionsState = mergeDailyMissionsState(this.dailyMissionsState, remote, Date.now());
+    this.pushHudSnapshot(true);
+  }
+
+  public applyServerCityConstruction(
+    remoteState: CityConstructionState,
+    offlineSummary?: string | null,
+  ): void {
+    const normalizedRemote = normalizeCityConstructionState(remoteState, Date.now());
+    if (
+      normalizedRemote.totalBuildingsCompleted > this.cityConstructionState.totalBuildingsCompleted ||
+      normalizedRemote.totalWorkActions > this.cityConstructionState.totalWorkActions
+    ) {
+      this.cityConstructionState = normalizedRemote;
+      this.constructionWorldRig.update(this.cityConstructionState, this.worldElapsed);
+    }
+    if (offlineSummary && !this.offlineConstructionSummary) {
+      this.offlineConstructionSummary = offlineSummary;
+      if (this.phase === 'playing') {
+        this.showActivityToast(offlineSummary, 5.0);
+      }
+    }
+    this.pushHudSnapshot(true);
+  }
+
+  public claimDailyMissionLocal(missionId: string): {
+    claimed: boolean;
+    kpEarned: number;
+    cashEarned: number;
+    state: DailyMissionsState;
+    title?: string;
+  } {
+    const res = claimDailyMissionReward(this.dailyMissionsState, missionId, Date.now());
+    this.dailyMissionsState = res.state;
+    if (res.ok) {
+      this.missionRuntime.money += res.cashEarned;
+      this.knowledgePoints = Math.max(0, this.knowledgePoints + res.kpEarned);
+      this.quizProgress = {
+        ...this.quizProgress,
+        earnedPoints: Math.max(0, this.quizProgress.earnedPoints + res.kpEarned),
+      };
+      this.questionRepo.savePlayerProgress(this.quizProgress);
+      this.audio.playCash();
+      this.playRewardAnimation('kp');
+      const itemTitle = res.state.items.find((i) => i.id === missionId)?.title || 'Misi Harian';
+      this.showActivityToast(`Klaim Harian: +${res.kpEarned} KP & +$${res.cashEarned} (${itemTitle})!`, 4.0);
+      this.saveGame(true);
+      this.pushHudSnapshot(true);
+      return {
+        claimed: true,
+        kpEarned: res.kpEarned,
+        cashEarned: res.cashEarned,
+        state: this.dailyMissionsState,
+        title: itemTitle,
+      };
+    }
+    return {
+      claimed: false,
+      kpEarned: 0,
+      cashEarned: 0,
+      state: this.dailyMissionsState,
+    };
+  }
+
+  public creditDailyRewardFromServer(
+    updatedState: DailyMissionsState,
+    kpEarned: number,
+    cashEarned: number,
+    title: string,
+    authoritativeTotalKp?: number,
+  ): void {
+    this.dailyMissionsState = normalizeDailyMissionsState(updatedState, Date.now());
+    this.missionRuntime.money += cashEarned;
+    if (typeof authoritativeTotalKp === 'number' && Number.isFinite(authoritativeTotalKp)) {
+      this.knowledgePoints = Math.max(0, Math.round(authoritativeTotalKp));
+      this.quizProgress = {
+        ...this.quizProgress,
+        earnedPoints: Math.max(0, Math.round(authoritativeTotalKp)),
+      };
+    } else {
+      this.knowledgePoints = Math.max(0, this.knowledgePoints + kpEarned);
+      this.quizProgress = {
+        ...this.quizProgress,
+        earnedPoints: Math.max(0, this.quizProgress.earnedPoints + kpEarned),
+      };
+    }
+    this.questionRepo.savePlayerProgress(this.quizProgress);
+    this.audio.playCash();
+    this.playRewardAnimation('kp');
+    this.showActivityToast(`Klaim Harian: +${kpEarned} KP & +$${cashEarned} (${title})!`, 4.0);
+    this.saveGame(true);
+    this.pushHudSnapshot(true);
   }
 
   public applySyncedCustomization(next: CharacterCustomization): void {
@@ -1887,7 +2160,9 @@ export class UrbanWorldEngine {
   public getLocalMultiplayerState() {
     const activeVehicle = this.getActiveVehicle();
     let movementState: PlayerMovementState = 'idle';
-    if (this.playerMode === 'flying') {
+    if (this.activeTransitTrainId) {
+      movementState = 'riding_transit';
+    } else if (this.playerMode === 'flying') {
       movementState = 'flying';
     } else if (this.playerMode === 'driving') {
       movementState = 'driving';
@@ -1899,7 +2174,13 @@ export class UrbanWorldEngine {
       movementState = this.playerState.isSprinting ? 'running' : 'walking';
     }
 
-    const currentActivity = this.playerMode === 'flying'
+    const activeTrain = this.activeTransitTrainId
+      ? this.trains.find((t) => t.id === this.activeTransitTrainId)
+      : null;
+
+    const currentActivity = activeTrain
+      ? `Naik ${activeTrain.label}`
+      : this.playerMode === 'flying'
       ? `Flying to ${this.flightSequence?.destCityName ?? 'City'}`
       : this.previewMode === 'quiz'
         ? 'Answering Quiz'
@@ -2047,6 +2328,11 @@ export class UrbanWorldEngine {
     const city = getCityAt(coordX, coordZ, CITY_LAYOUT);
     const district = getDistrictAt(coordX, coordZ, CITY_LAYOUT);
 
+    if (npc.id.startsWith('npc_builder_') && !this.visitedDailyConstructionSites.has(npc.id)) {
+      this.visitedDailyConstructionSites.add(npc.id);
+      this.recordDailyProgress('city_builder', 1);
+    }
+
     this.setPreviewMode('npc_chat');
     this.callbacks.onOpenNpcChat?.({
       npcId: npc.id,
@@ -2064,6 +2350,8 @@ export class UrbanWorldEngine {
         floorNumber: this.activeBlueprint ? this.currentInteriorFloor : null,
         weather: this.weather,
         timeOfDay: this.timeOfDay,
+        dailyMissionsSummary: summarizeDailyMissionsForAi(this.dailyMissionsState),
+        cityConstructionSummary: summarizeConstructionForAi(this.cityConstructionState),
       },
     });
   }
@@ -2299,6 +2587,12 @@ export class UrbanWorldEngine {
       this.progression = createInitialProgressionState();
       this.explorationTracker = createInitialExplorationTracker();
       this.quizProgress = this.questionRepo.resetPlayerProgress();
+      this.dailyMissionsState = createDailyMissionsState();
+      this.cityConstructionState = createInitialCityConstructionState();
+      this.offlineConstructionSummary = null;
+      this.visitedDailyBuildingIds.clear();
+      this.visitedDailyConstructionSites.clear();
+      this.lastDailyTravelDistance = 0;
       this.rebuildOutdoorQuizKiosks();
       this.lastMilestoneDistance = 0;
       this.prevWantedLevel = 0;
@@ -2307,6 +2601,7 @@ export class UrbanWorldEngine {
     applyCharacterCustomization(this.playerRig, this.progression.customization);
     this.syncGarageVehicleInWorld(false);
     this.activeVehicleId = null;
+    this.activeTransitTrainId = null;
     this.flightSequence = null;
     this.flightJetGroup.visible = false;
     this.playerMode = 'on_foot';
@@ -2600,6 +2895,11 @@ export class UrbanWorldEngine {
             yaw: this.playerState.yaw,
           },
       quizProgress: this.quizProgress,
+      dailyMissions: this.dailyMissionsState,
+      cityConstruction: {
+        ...this.cityConstructionState,
+        lastUpdatedAt: Date.now(),
+      },
     };
     const ok = saveGameToStorage(payload);
     if (ok) {
@@ -2635,7 +2935,17 @@ export class UrbanWorldEngine {
         history: [],
       };
       this.questionRepo.savePlayerProgress(this.quizProgress);
+      this.knowledgePoints = Math.max(this.knowledgePoints, saved.quizProgress.earnedPoints);
     }
+    const nowMs = Date.now();
+    this.dailyMissionsState = normalizeDailyMissionsState(saved.dailyMissions, nowMs);
+    const normalizedCons = normalizeCityConstructionState(saved.cityConstruction, nowMs);
+    const offlineWork = applyOfflineCityWork(normalizedCons, nowMs);
+    this.cityConstructionState = offlineWork.state;
+    this.offlineConstructionSummary = offlineWork.report ? offlineWork.report.summaryText : null;
+    this.constructionWorldRig.update(this.cityConstructionState, this.worldElapsed);
+    this.lastDailyTravelDistance = this.progression.totalDistance;
+
     this.settings = { ...saved.settings };
     this.lastSavedAt = saved.savedAt;
 
@@ -2675,7 +2985,10 @@ export class UrbanWorldEngine {
     this.snapCameraBehindPlayer();
     this.lastTickTime = performance.now();
     this.setPhase('playing', true);
-    this.showActivityToast('Saved game loaded!');
+    this.showActivityToast(
+      offlineWork.report ? offlineWork.report.summaryText : 'Saved game loaded!',
+      offlineWork.report ? 5.0 : 3.2,
+    );
     this.renderer.domElement.focus();
     return true;
   }
@@ -2774,9 +3087,93 @@ export class UrbanWorldEngine {
     return this.vehicles.find((v) => v.id === this.activeVehicleId) || null;
   }
 
+  public jumpTrainToStation(stationId: string): void {
+    if (!this.activeTransitTrainId) return;
+    const tr = this.trains.find((t) => t.id === this.activeTransitTrainId);
+    const st = RAIL_STATIONS.find((s) => s.id === stationId);
+    if (!tr || !st || st.lineId !== tr.lineId) return;
+    const line = RAIL_LINES.find((l) => l.id === tr.lineId);
+    if (!line) return;
+
+    const targetDist = getStationStopDistance(tr.lineId, st.id);
+    tr.distanceAlong = targetDist;
+    tr.speed = 0;
+    tr.dwellTimer = 3.5;
+    tr.currentStationId = st.id;
+    const pose = evaluateRailLinePose(line, tr.distanceAlong, tr.direction);
+    tr.x = pose.x;
+    tr.y = pose.y;
+    tr.z = pose.z;
+    tr.yaw = pose.yaw;
+    tr.pitch = pose.pitch;
+    tr.inTunnel = pose.inTunnel;
+
+    this.playerState.x = tr.x;
+    this.playerState.y = tr.y + 0.45;
+    this.playerState.z = tr.z;
+    this.playerState.yaw = tr.yaw;
+    this.transitRig.updateTrains(this.trains, this.worldElapsed);
+    this.camInitialized = false;
+    this.audio.playCheckpoint();
+    this.showActivityToast(`Tiba di ${st.name}!`);
+    this.pushHudSnapshot(true);
+  }
+
+  public disembarkActiveTrain(): void {
+    if (!this.activeTransitTrainId) return;
+    const tr = this.trains.find((t) => t.id === this.activeTransitTrainId);
+    this.activeTransitTrainId = null;
+    this.playerRig.root.visible = true;
+    this.drivingCamOrbitYaw = 0;
+
+    if (tr) {
+      // Drop cleanly onto current station platform, or nearest station on line if mid-tunnel
+      let targetSt = tr.currentStationId
+        ? RAIL_STATIONS.find((s) => s.id === tr.currentStationId)
+        : undefined;
+      if (!targetSt) {
+        let bestD = Infinity;
+        for (const s of RAIL_STATIONS) {
+          if (s.lineId !== tr.lineId) continue;
+          const d = Math.hypot(s.platformX - tr.x, s.platformZ - tr.z);
+          if (d < bestD) {
+            bestD = d;
+            targetSt = s;
+          }
+        }
+      }
+      if (targetSt) {
+        this.playerState.x = targetSt.platformX;
+        this.playerState.y = targetSt.platformY;
+        this.playerState.z = targetSt.platformZ;
+        this.playerState.yaw = targetSt.platformYaw;
+        this.playerState.cameraYaw = targetSt.platformYaw;
+        this.showActivityToast(`Turun di ${targetSt.name}`);
+      } else {
+        this.playerState.y = getGroundHeightAt(tr.x, tr.z, CITY_LAYOUT, tr.y);
+      }
+    }
+
+    this.playerState.vx = 0;
+    this.playerState.vy = 0;
+    this.playerState.vz = 0;
+    this.playerState.speed = 0;
+    this.playerState.grounded = true;
+    this.playerState.inWater = false;
+    this.playerState.isUnderwater = false;
+    this.camInitialized = false;
+    this.snapCameraBehindPlayer();
+    this.audio.playDoorLatch(false);
+    this.pushHudSnapshot(true);
+  }
+
   public triggerInteract(): void {
     if (this.phase !== 'playing' || this.buildingTransition || this.previewMode !== 'none') return;
     this.audio.unlock();
+    if (this.activeTransitTrainId) {
+      this.disembarkActiveTrain();
+      return;
+    }
 
     // Indoor interactions: exit door, interior partition doors, elevator call/panel, seats, or collectibles
     if (this.activeBlueprint) {
@@ -3036,6 +3433,19 @@ export class UrbanWorldEngine {
       this.outdoorKiosks,
     );
     const nearGateJet = this.findNearestOutdoorGateJet();
+    const nearTrain = findNearestBoardableTrain(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      this.trains,
+      9.5,
+    );
+    const nearStation = findNearestStationEntrance(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      3.6,
+    );
     const nearNpc = findNearestTalkableNpc(
       this.playerState.x,
       this.playerState.y,
@@ -3045,9 +3455,21 @@ export class UrbanWorldEngine {
     );
 
     const candidates: Array<{
-      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk';
+      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station';
       dist: number;
     }> = [];
+    if (nearTrain) {
+      candidates.push({
+        kind: 'transit_board',
+        dist: Math.hypot(nearTrain.x - this.playerState.x, nearTrain.z - this.playerState.z) * 0.45,
+      });
+    }
+    if (nearStation) {
+      candidates.push({
+        kind: 'transit_station',
+        dist: nearStation.distance,
+      });
+    }
     if (nearGateJet) {
       candidates.push({
         kind: 'board_flight',
@@ -3093,7 +3515,44 @@ export class UrbanWorldEngine {
     candidates.sort((a, b) => a.dist - b.dist);
 
     const chosen = candidates[0]?.kind;
-    if (chosen === 'board_flight') {
+    if (chosen === 'transit_board' && nearTrain) {
+      this.activeSitSpot = null;
+      this.activeTransitTrainId = nearTrain.id;
+      this.playerRig.root.visible = false;
+      this.drivingCamOrbitYaw = 0;
+      this.audio.playDoorLatch(true);
+      this.showActivityToast(`Naik ${nearTrain.label} → ${nearTrain.nextStationName}`);
+      this.recordDailyProgress('city_travel', 50);
+      this.pushHudSnapshot(true);
+    } else if (chosen === 'transit_station' && nearStation) {
+      const st = nearStation.station;
+      this.activeSitSpot = null;
+      if (nearStation.atPlatform) {
+        this.playerState.x = st.entranceX;
+        this.playerState.y = st.entranceY;
+        this.playerState.z = st.entranceZ;
+        this.playerState.yaw = st.entranceYaw;
+        this.playerState.cameraYaw = st.entranceYaw;
+        this.showActivityToast(`Keluar ke Jalan Raya (${st.name})`);
+      } else {
+        this.playerState.x = st.platformX;
+        this.playerState.y = st.platformY;
+        this.playerState.z = st.platformZ;
+        this.playerState.yaw = st.platformYaw;
+        this.playerState.cameraYaw = st.platformYaw;
+        this.showActivityToast(`Masuk Peron ${st.name}`);
+      }
+      this.playerState.vx = 0;
+      this.playerState.vy = 0;
+      this.playerState.vz = 0;
+      this.playerState.grounded = true;
+      this.playerState.inWater = false;
+      this.playerState.isUnderwater = false;
+      this.camInitialized = false;
+      this.snapCameraBehindPlayer();
+      this.audio.playDoorLatch(true);
+      this.pushHudSnapshot(true);
+    } else if (chosen === 'board_flight') {
       this.openFlightModalForCurrentAirport();
     } else if (chosen === 'rooftop_enter' && nearRooftopDoor) {
       const targetEntrance = CITY_LAYOUT.entrances.find(
@@ -3196,6 +3655,7 @@ export class UrbanWorldEngine {
       this.exitInteriorToCity();
     }
     this.clearHeldInputs();
+    this.activeTransitTrainId = null;
     this.activeLadder = null;
     this.activeSitSpot = null;
     this.buildingTransition = null;
@@ -3299,6 +3759,11 @@ export class UrbanWorldEngine {
     if (recordVisitedBuilding(this.explorationTracker, entrance.buildingId, startFloor)) {
       this.showActivityToast(`Discovered ${entrance.name}!`);
     }
+    const visitKey = `bld_${entrance.buildingId}`;
+    if (!this.visitedDailyBuildingIds.has(visitKey)) {
+      this.visitedDailyBuildingIds.add(visitKey);
+      this.recordDailyProgress('building_explore', 1);
+    }
 
     // Hide exterior city & world entities
     this.builtCity.group.visible = false;
@@ -3306,6 +3771,7 @@ export class UrbanWorldEngine {
       this.weatherEffectsGroup.visible = false;
     }
     this.skyLifeRig.group.visible = false;
+    this.constructionWorldRig.group.visible = false;
     this.outdoorKioskRigs.forEach((kr) => {
       kr.group.visible = false;
     });
@@ -3395,6 +3861,8 @@ export class UrbanWorldEngine {
 
     this.builtCity.group.visible = true;
     this.skyLifeRig.group.visible = true;
+    this.constructionWorldRig.group.visible = true;
+    this.constructionWorldRig.update(this.cityConstructionState, this.worldElapsed);
     this.outdoorKioskRigs.forEach((kr) => {
       kr.group.visible = true;
     });
@@ -3419,6 +3887,11 @@ export class UrbanWorldEngine {
       );
       if (this.activeRooftop) {
         this.showActivityToast(`Stepped out onto ${this.activeRooftop.name}!`);
+        const roofKey = `roof_${this.activeRooftop.id}`;
+        if (!this.visitedDailyBuildingIds.has(roofKey)) {
+          this.visitedDailyBuildingIds.add(roofKey);
+          this.recordDailyProgress('building_explore', 1);
+        }
       }
     } else if (entrance) {
       const safeOut = findSafeOutdoorExitPos(entrance, CITY_LAYOUT);
@@ -3444,6 +3917,34 @@ export class UrbanWorldEngine {
     this.playerState.speed = 0;
     this.playerState.isMoving = false;
     this.playerRig.root.visible = true;
+
+    const isNightOrDusk = this.timeOfDay === 'malam' || this.timeOfDay === 'sore';
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      const rig = this.vehicleRigs[i];
+      const dx = v.x - this.playerState.x;
+      const dz = v.z - this.playerState.z;
+      const isImportant =
+        v.occupant === 'player' ||
+        v.id === 'veh_player_garage' ||
+        v.kind === 'helicopter' ||
+        (v.isPolice && this.missionRuntime.wantedLevel > 0);
+      const visible = isImportant || dx * dx + dz * dz <= 185 * 185;
+      rig.root.visible = visible;
+      if (visible) {
+        animateVehicleRig(rig, v, this.missionRuntime.wantedLevel, isNightOrDusk);
+      }
+    }
+    for (let i = 0; i < this.npcs.length; i++) {
+      const npc = this.npcs[i];
+      const rig = this.npcRigs[i];
+      const distSq = (npc.x - this.playerState.x) ** 2 + (npc.z - this.playerState.z) ** 2;
+      const visible = distSq <= 135 * 135;
+      rig.root.visible = visible;
+      if (visible) {
+        animateNpcRig(rig, npc, this.worldElapsed, distSq <= 100);
+      }
+    }
 
     delete document.body.dataset.interior;
     const gy = getGroundHeightAt(this.playerState.x, this.playerState.z, CITY_LAYOUT, this.playerState.y);
@@ -4088,6 +4589,11 @@ export class UrbanWorldEngine {
           };
         }
       }
+    } else if (this.activeTransitTrainId) {
+      interactPrompt = {
+        kind: 'transit_board',
+        label: 'Turun di Stasiun Terdekat [E]',
+      };
     } else if (this.playerMode === 'on_foot' && !this.buildingTransition) {
       if (this.activeLadder) {
         interactPrompt = {
@@ -4131,6 +4637,19 @@ export class UrbanWorldEngine {
           this.outdoorKiosks,
         );
         const nearGateJet = this.findNearestOutdoorGateJet();
+        const nearTrain = findNearestBoardableTrain(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          this.trains,
+          9.5,
+        );
+        const nearStation = findNearestStationEntrance(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          3.6,
+        );
         const nearNpc = findNearestTalkableNpc(
           this.playerState.x,
           this.playerState.y,
@@ -4144,6 +4663,22 @@ export class UrbanWorldEngine {
           label: string;
           dist: number;
         }> = [];
+        if (nearTrain) {
+          prompts.push({
+            kind: 'transit_board',
+            label: `Naik ${nearTrain.label} (${nearTrain.nextStationName})`,
+            dist: Math.hypot(nearTrain.x - this.playerState.x, nearTrain.z - this.playerState.z) * 0.45,
+          });
+        }
+        if (nearStation) {
+          prompts.push({
+            kind: 'transit_station',
+            label: nearStation.atPlatform
+              ? `Keluar Stasiun (${nearStation.station.shortCode})`
+              : `Masuk ${nearStation.station.name}`,
+            dist: nearStation.distance,
+          });
+        }
         if (nearGateJet) {
           prompts.push({
             kind: 'board_flight',
@@ -4336,6 +4871,40 @@ export class UrbanWorldEngine {
       currentVehicleKind: activeVehicle ? activeVehicle.kind : null,
       currentVehicleLabel: activeVehicle ? activeVehicle.label : null,
       interactPrompt,
+      activeTransitRide: (() => {
+        if (!this.activeTransitTrainId) return null;
+        const tr = this.trains.find((t) => t.id === this.activeTransitTrainId);
+        if (!tr) return null;
+        const line = RAIL_LINES.find((l) => l.id === tr.lineId);
+        const curSt = tr.currentStationId
+          ? RAIL_STATIONS.find((s) => s.id === tr.currentStationId)
+          : null;
+        return {
+          trainId: tr.id,
+          lineName: line?.name ?? tr.label,
+          mode: tr.mode,
+          currentStationName: curSt?.name ?? null,
+          nextStationName: tr.nextStationName,
+          speedKmh: Math.round(tr.speed * 3.6),
+          inTunnel: tr.inTunnel,
+          stops: (line?.stationIds ?? []).map((sid) => {
+            const st = RAIL_STATIONS.find((s) => s.id === sid);
+            return {
+              id: sid,
+              name: st?.name ?? sid,
+              shortCode: st?.shortCode ?? sid,
+            };
+          }),
+        };
+      })(),
+      transitZoneLabel:
+        !this.activeBlueprint
+          ? getTransitZoneAt(
+              coordX,
+              activeVehicle ? activeVehicle.y : this.playerState.y,
+              coordZ,
+            )?.label ?? null
+          : null,
       activeRooftopName: this.activeRooftop ? this.activeRooftop.name : null,
       isClimbingLadder: Boolean(this.activeLadder),
       photoModeActive: this.previewMode === 'photo',
@@ -4405,6 +4974,13 @@ export class UrbanWorldEngine {
         }))
         .sort((a, b) => a.distance - b.distance)
         .slice(0, 6),
+      dailyMissions: this.dailyMissionsState,
+      cityConstruction: {
+        totalBuildingsCompleted: this.cityConstructionState.totalBuildingsCompleted,
+        totalWorkActions: this.cityConstructionState.totalWorkActions,
+        sites: getSiteSummaryList(this.cityConstructionState),
+      },
+      offlineConstructionSummary: this.offlineConstructionSummary,
     });
   }
 
@@ -4752,6 +5328,38 @@ export class UrbanWorldEngine {
         this.updateTimeOfDayLighting(dt);
       }
 
+      // Autonomous NPC City Construction runs continuously across title, indoor & outdoor states
+      const consStep = stepCityConstruction(this.cityConstructionState, dt, Date.now());
+      this.cityConstructionState = consStep.state;
+      if (consStep.newlyCompletedSiteNames.length > 0 && this.phase === 'playing') {
+        this.showActivityToast(
+          `Pekerja NPC merampungkan: ${consStep.newlyCompletedSiteNames[0]}!`,
+          4.0,
+        );
+      }
+      if (!this.activeBlueprint) {
+        this.constructionWorldRig.group.visible = true;
+        this.constructionWorldRig.update(this.cityConstructionState, this.worldElapsed);
+      } else {
+        this.constructionWorldRig.group.visible = false;
+      }
+
+      // Periodically verify 24h UTC Daily Missions reset while active
+      this.dailyCycleCheckTimer += dt;
+      if (this.dailyCycleCheckTimer >= 5) {
+        this.dailyCycleCheckTimer = 0;
+        const cycleSync = syncDailyMissionsCycle(this.dailyMissionsState, Date.now());
+        if (cycleSync.didReset) {
+          this.dailyMissionsState = cycleSync.state;
+          this.visitedDailyBuildingIds.clear();
+          this.visitedDailyConstructionSites.clear();
+          if (this.phase === 'playing') {
+            this.showActivityToast('Misi Harian 24 jam telah direset!', 3.8);
+            this.pushHudSnapshot(true);
+          }
+        }
+      }
+
       if (this.phase === 'title') {
         this.titleElapsed += dt;
         this.worldElapsed += dt;
@@ -4763,6 +5371,7 @@ export class UrbanWorldEngine {
         stepTrafficAndPolice(this.vehicles, dt, this.worldElapsed, 0, 999, 999, false, CITY_LAYOUT);
         resolveVehiclesPairwise(this.vehicles);
         for (let i = 0; i < this.npcs.length; i++) {
+          this.npcRigs[i].root.visible = true;
           animateNpcRig(this.npcRigs[i], this.npcs[i], this.titleElapsed);
         }
         for (let i = 0; i < this.vehicles.length; i++) {
@@ -5157,13 +5766,64 @@ export class UrbanWorldEngine {
             }
           });
 
-          // Step Sky Wildlife, Aircraft, Boats & Airport Radar outdoors
+          // Step Sky Wildlife, Aircraft, Boats, Airport Radar & Intercity Rail Trains (MRT/LRT/KA)
           this.skyLifeRig.group.visible = true;
           stepSkyLifeState(this.skyLifeState, dt);
           this.skyLifeRig.update(this.skyLifeState);
           this.builtCity.updateEnvironment(this.worldElapsed);
+          stepTrains(this.trains, dt);
+          this.transitRig.updateTrains(this.trains, this.worldElapsed);
 
-          if (this.playerMode === 'on_foot') {
+          if (this.activeTransitTrainId) {
+            const ridingTrain = this.trains.find((t) => t.id === this.activeTransitTrainId);
+            if (ridingTrain) {
+              this.playerState.elapsedTime += dt;
+              this.playerState.x = ridingTrain.x;
+              this.playerState.y = ridingTrain.y + 0.45;
+              this.playerState.z = ridingTrain.z;
+              this.playerState.yaw = ridingTrain.yaw;
+              this.playerState.speed = ridingTrain.speed;
+              this.playerState.grounded = true;
+              this.playerState.inWater = false;
+              this.playerState.isUnderwater = false;
+              this.progression.totalDistance += ridingTrain.speed * dt;
+              this.playerRig.root.visible = false;
+              this.audio.updateFootsteps(0, false, false, false);
+              this.audio.updateEngineSound(false, 0, 1);
+
+              const camYaw = ridingTrain.yaw + this.drivingCamOrbitYaw;
+              const dist = ridingTrain.inTunnel ? 13.5 : 19.5;
+              const pitch = ridingTrain.inTunnel ? 0.14 : 0.24;
+              const horizDist = dist * Math.cos(pitch);
+              const originX = ridingTrain.x;
+              const originY = ridingTrain.y + 1.85;
+              const originZ = ridingTrain.z;
+              const desiredX = originX + Math.sin(camYaw) * horizDist;
+              const desiredY = originY + dist * Math.sin(pitch) + 1.4;
+              const desiredZ = originZ + Math.cos(camYaw) * horizDist;
+              const safe = raycastCameraCollision(
+                originX,
+                originY,
+                originZ,
+                desiredX,
+                desiredY,
+                desiredZ,
+                CITY_LAYOUT.colliders,
+              );
+              this.camPos.x = dampValue(this.camPos.x, safe.x, 12, dt);
+              this.camPos.y = dampValue(this.camPos.y, safe.y, 12, dt);
+              this.camPos.z = dampValue(this.camPos.z, safe.z, 12, dt);
+              this.camTarget.x = dampValue(this.camTarget.x, originX, 16, dt);
+              this.camTarget.y = dampValue(this.camTarget.y, originY, 16, dt);
+              this.camTarget.z = dampValue(this.camTarget.z, originZ, 16, dt);
+              this.camera.position.copy(this.camPos);
+              this.camera.lookAt(this.camTarget);
+              this.playerState.cameraYaw = camYaw;
+            } else {
+              this.activeTransitTrainId = null;
+              this.playerRig.root.visible = true;
+            }
+          } else if (this.playerMode === 'on_foot') {
             const prevX = this.playerState.x;
             const prevZ = this.playerState.z;
             const prevYaw = this.playerState.yaw;
@@ -5671,12 +6331,30 @@ export class UrbanWorldEngine {
           if (missionEvents.missionCompleted) {
             this.progression.missionsCompletedCount++;
             this.audio.playMissionResult(true);
+            this.recordDailyProgress('mission_complete', 1);
             this.saveGame(true);
             this.pushHudSnapshot(true);
           }
           if (missionEvents.missionFailed) {
             this.audio.playMissionResult(false);
             this.pushHudSnapshot(true);
+          }
+
+          // Daily mission tracking: city travel distance & visiting autonomous NPC construction sites
+          if (this.progression.totalDistance - this.lastDailyTravelDistance >= 25) {
+            const steps = Math.floor((this.progression.totalDistance - this.lastDailyTravelDistance) / 25);
+            this.lastDailyTravelDistance += steps * 25;
+            this.recordDailyProgress('city_travel', steps * 25);
+          }
+          for (let s = 0; s < CITY_CONSTRUCTION_SITES.length; s++) {
+            const site = CITY_CONSTRUCTION_SITES[s];
+            if (!this.visitedDailyConstructionSites.has(site.id)) {
+              const distToSite = Math.hypot(this.playerState.x - site.x, this.playerState.z - site.z);
+              if (distToSite <= 8.5) {
+                this.visitedDailyConstructionSites.add(site.id);
+                this.recordDailyProgress('city_builder', 1);
+              }
+            }
           }
 
           // District discovery, street activity payday & automatic challenge rewards

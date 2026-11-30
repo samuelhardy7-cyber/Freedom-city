@@ -68,10 +68,22 @@ test('outdoor NPCs patrol sidewalks, pause clear of doors, and steer smoothly ar
   }
 
   assert.equal(sawPause, true, 'NPCs should pause occasionally while patrolling');
-  const movedCount = npcs.filter(
-    (n, idx) => Math.hypot(n.x - startPos[idx].x, n.z - startPos[idx].z) > 1.0,
+  const patrolIndices = npcs
+    .map((n, idx) => ({ n, idx }))
+    .filter(({ n }) => !n.id.startsWith('npc_builder_'));
+  const movedPatrolCount = patrolIndices.filter(
+    ({ n, idx }) => Math.hypot(n.x - startPos[idx].x, n.z - startPos[idx].z) > 1.0,
   ).length;
-  assert.ok(movedCount >= npcs.length - 2, 'NPCs should travel along their sidewalk routes');
+  assert.ok(
+    movedPatrolCount >= patrolIndices.length - 2,
+    'Patrolling NPCs should travel along their sidewalk routes',
+  );
+  const builderNpcs = npcs.filter((n) => n.id.startsWith('npc_builder_'));
+  assert.ok(builderNpcs.length >= 8, 'Expected 8 construction worker NPCs');
+  assert.ok(
+    builderNpcs.every((n) => n.activity === 'working'),
+    'Construction worker NPCs should remain actively working on sites',
+  );
 
   // Verify player-in-front causes lateral dodge rather than hard stalling
   const targetNpc = npcs[0];

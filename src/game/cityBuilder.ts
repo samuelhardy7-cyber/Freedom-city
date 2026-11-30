@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { buildExteriorEntranceDoor, type ExteriorDoorRig } from './interiorBuilder';
 import type { CityTextures } from './textures';
+import {
+  getCitySurfaceCutouts,
+  RAIL_LINES,
+  ROAD_TUNNELS,
+  subtractRectsFromRect,
+  type Rect2D,
+} from './transitNetwork';
 import type { BuildingSpec, CityLayout, HouseSpec, ParkedVehicleSpec } from './types';
 import { getSingleBridgeHeight, OCEAN_SEABED_Y, WATER_SURFACE_Y } from './worldData';
 
@@ -134,6 +141,14 @@ export function buildCityScene(
       depthWrite: false,
     }),
   );
+  const waterCutoutChecks = layout.cities
+    .flatMap((c) => getCitySurfaceCutouts(c))
+    .map(
+      (r) =>
+        `if (vWaterWorldPos.x >= ${r.minX.toFixed(1)} && vWaterWorldPos.x <= ${r.maxX.toFixed(1)} && vWaterWorldPos.z >= ${r.minZ.toFixed(1)} && vWaterWorldPos.z <= ${r.maxZ.toFixed(1)}) discard;`,
+    )
+    .join('\n         ');
+
   bayMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = bayShaderUniforms.uTime;
     shader.vertexShader = shader.vertexShader
@@ -167,6 +182,7 @@ export function buildCityScene(
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+         ${waterCutoutChecks}
          float inEastChannel = step(93.0, vWaterWorldPos.x) * step(vWaterWorldPos.x, 236.0) * step(-115.0, vWaterWorldPos.z) * step(vWaterWorldPos.z, 115.0);
          float inNSStrait = step(-115.0, vWaterWorldPos.x) * step(vWaterWorldPos.x, 115.0) * (step(-220.0, vWaterWorldPos.z) * step(vWaterWorldPos.z, -93.0) + step(93.0, vWaterWorldPos.z) * step(vWaterWorldPos.z, 220.0));
          float flowA = sin(vWaterWorldPos.x * 0.34 - uTime * (1.55 + inNSStrait * 0.95) + sin(vWaterWorldPos.z * 0.22 + uTime * 1.1) * 1.35);
@@ -281,29 +297,105 @@ export function buildCityScene(
     new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.92 }),
   );
 
-  // Island embankments under each city (extending down to seabed so underwater views look solid)
+  // Collect all subterranean road & rail tunnel corridors so perimeter underwater cliff walls never block them
+  const tunnelWallClearances: Rect2D[] = [];
+  for (const t of ROAD_TUNNELS) {
+    const hw = t.roadWidth * 0.5 + 2.2;
+    if (t.axis === 'x') {
+      tunnelWallClearances.push({
+        minX: t.start,
+        maxX: t.end,
+        minZ: t.crossCenter - hw,
+        maxZ: t.crossCenter + hw,
+      });
+    } else {
+      tunnelWallClearances.push({
+        minX: t.crossCenter - hw,
+        maxX: t.crossCenter + hw,
+        minZ: t.start,
+        maxZ: t.end,
+      });
+    }
+  }
+  for (const line of RAIL_LINES) {
+    for (const seg of line.tunnelSegments ?? []) {
+      const hw = seg.halfWidth + 2.2;
+      if (seg.axis === 'x') {
+        tunnelWallClearances.push({
+          minX: seg.start,
+          maxX: seg.end,
+          minZ: seg.crossCenter - hw,
+          maxZ: seg.crossCenter + hw,
+        });
+      } else {
+        tunnelWallClearances.push({
+          minX: seg.crossCenter - hw,
+          maxX: seg.crossCenter + hw,
+          minZ: seg.start,
+          maxZ: seg.end,
+        });
+      }
+    }
+  }
+
+  // Island embankments under each city (cut out at road tunnel ramps & hollowed underground for MRT/road tunnels)
   for (const city of layout.cities) {
-    const cw = city.landMaxX - city.landMinX + 4;
-    const cd = city.landMaxZ - city.landMinZ + 4;
-    const cx = (city.landMinX + city.landMaxX) * 0.5;
-    const cz = (city.landMinZ + city.landMaxZ) * 0.5;
-    const islandSlab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(cw, 0.9, cd)), seawallEdgeMat);
-    islandSlab.position.set(cx, -0.49, cz);
-    islandSlab.receiveShadow = enableShadows;
-    group.add(islandSlab);
+    const surfaceCutouts = getCitySurfaceCutouts(city);
+    const slabOuter: Rect2D = {
+      minX: city.landMinX - 2,
+      maxX: city.landMaxX + 2,
+      minZ: city.landMinZ - 2,
+      maxZ: city.landMaxZ + 2,
+    };
+    for (const r of subtractRectsFromRect(slabOuter, surfaceCutouts)) {
+      const rw = r.maxX - r.minX;
+      const rd = r.maxZ - r.minZ;
+      const islandSlab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rw, 0.9, rd)), seawallEdgeMat);
+      islandSlab.position.set((r.minX + r.maxX) * 0.5, -0.49, (r.minZ + r.maxZ) * 0.5);
+      islandSlab.receiveShadow = enableShadows;
+      group.add(islandSlab);
+    }
 
-    const islandDeepBase = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(cw - 1.5, 13.6, cd - 1.5)),
-      underwaterRockWallMat,
-    );
-    islandDeepBase.position.set(cx, -7.5, cz);
-    group.add(islandDeepBase);
+    const grassOuter: Rect2D = {
+      minX: city.landMinX - 1.4,
+      maxX: city.landMaxX + 1.4,
+      minZ: city.landMinZ - 1.4,
+      maxZ: city.landMaxZ + 1.4,
+    };
+    for (const r of subtractRectsFromRect(grassOuter, surfaceCutouts)) {
+      const rw = r.maxX - r.minX;
+      const rd = r.maxZ - r.minZ;
+      const grassCap = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(rw, rd)), outerLandMat);
+      grassCap.rotation.x = -Math.PI / 2;
+      grassCap.position.set((r.minX + r.maxX) * 0.5, -0.025, (r.minZ + r.maxZ) * 0.5);
+      grassCap.receiveShadow = enableShadows;
+      group.add(grassCap);
+    }
 
-    const grassCap = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(cw - 1.2, cd - 1.2)), outerLandMat);
-    grassCap.rotation.x = -Math.PI / 2;
-    grassCap.position.set(cx, -0.025, cz);
-    grassCap.receiveShadow = enableShadows;
-    group.add(grassCap);
+    // Perimeter underwater cliff walls (4m thick borders, open hollow interior for underground road tunnels & MRT)
+    const wallThick = 4.0;
+    const minWX = city.landMinX - 1.2;
+    const maxWX = city.landMaxX + 1.2;
+    const minWZ = city.landMinZ - 1.2;
+    const maxWZ = city.landMaxZ + 1.2;
+    const borderWalls: Rect2D[] = [
+      { minX: minWX, maxX: minWX + wallThick, minZ: minWZ, maxZ: maxWZ },
+      { minX: maxWX - wallThick, maxX: maxWX, minZ: minWZ, maxZ: maxWZ },
+      { minX: minWX + wallThick, maxX: maxWX - wallThick, minZ: minWZ, maxZ: minWZ + wallThick },
+      { minX: minWX + wallThick, maxX: maxWX - wallThick, minZ: maxWZ - wallThick, maxZ: maxWZ },
+    ];
+    for (const wallStrip of borderWalls) {
+      for (const r of subtractRectsFromRect(wallStrip, tunnelWallClearances)) {
+        const rw = r.maxX - r.minX;
+        const rd = r.maxZ - r.minZ;
+        const deepWall = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(rw, 13.6, rd)),
+          underwaterRockWallMat,
+        );
+        deepWall.position.set((r.minX + r.maxX) * 0.5, -7.5, (r.minZ + r.maxZ) * 0.5);
+        group.add(deepWall);
+      }
+    }
   }
 
   // Far-West, Far-North & Far-South Horizon Parkland + Rolling Hills (clear of all 8 cities, bridges & airports)
@@ -847,17 +939,36 @@ export function buildCityScene(
     sailboats.push({ group: sb, baseY: -0.22, phase: i * 1.9 });
   }
 
-  // 3. Multi-City Asphalt Road Bases (y = 0) + Markings + Crosswalks
+  // 3. Multi-City Asphalt Road Bases (y = 0) + Markings + Crosswalks (with cutouts for tunnel ramps)
   for (const city of layout.cities) {
     const w = city.landMaxX - city.landMinX;
     const d = city.landMaxZ - city.landMinZ;
-    const cx = (city.landMinX + city.landMaxX) * 0.5;
-    const cz = (city.landMinZ + city.landMaxZ) * 0.5;
-    const cityAsphalt = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(w, d)), roadMat);
-    cityAsphalt.rotation.x = -Math.PI / 2;
-    cityAsphalt.position.set(cx, 0.005, cz);
-    cityAsphalt.receiveShadow = enableShadows;
-    group.add(cityAsphalt);
+    const surfaceCutouts = getCitySurfaceCutouts(city);
+    const roadOuter: Rect2D = {
+      minX: city.landMinX,
+      maxX: city.landMaxX,
+      minZ: city.landMinZ,
+      maxZ: city.landMaxZ,
+    };
+    for (const r of subtractRectsFromRect(roadOuter, surfaceCutouts)) {
+      const rw = r.maxX - r.minX;
+      const rd = r.maxZ - r.minZ;
+      const geo = trackGeo(new THREE.PlaneGeometry(rw, rd));
+      const uvAttr = geo.attributes.uv;
+      if (uvAttr) {
+        const sx = rw / Math.max(1, w);
+        const sy = rd / Math.max(1, d);
+        for (let i = 0; i < uvAttr.count; i++) {
+          uvAttr.setXY(i, uvAttr.getX(i) * sx, uvAttr.getY(i) * sy);
+        }
+        uvAttr.needsUpdate = true;
+      }
+      const cityAsphalt = new THREE.Mesh(geo, roadMat);
+      cityAsphalt.rotation.x = -Math.PI / 2;
+      cityAsphalt.position.set((r.minX + r.maxX) * 0.5, 0.005, (r.minZ + r.maxZ) * 0.5);
+      cityAsphalt.receiveShadow = enableShadows;
+      group.add(cityAsphalt);
+    }
   }
 
   const stripeMat = trackMat(
@@ -891,10 +1002,16 @@ export function buildCityScene(
     const maxX = city.roadCentersX[city.roadCentersX.length - 1] + 4;
     const minZ = city.roadCentersZ[0] - 4;
     const maxZ = city.roadCentersZ[city.roadCentersZ.length - 1] + 4;
+    const cityCutouts = getCitySurfaceCutouts(city);
+    const inCutout = (px: number, pz: number) =>
+      cityCutouts.some(
+        (c) => px >= c.minX - 1.6 && px <= c.maxX + 1.6 && pz >= c.minZ - 1.6 && pz <= c.maxZ + 1.6,
+      );
 
     for (const rcx of city.roadCentersX) {
       for (let pos = minZ; pos <= maxZ; pos += 6.0) {
         if (city.roadCentersZ.some((ic) => Math.abs(pos - ic) < 6.2)) continue;
+        if (inCutout(rcx, pos)) continue;
         dummy.position.set(rcx, 0.025, pos);
         dummy.rotation.set(-Math.PI / 2, 0, 0);
         dummy.scale.set(1, 1, 1);
@@ -905,6 +1022,7 @@ export function buildCityScene(
     for (const rcz of city.roadCentersZ) {
       for (let pos = minX; pos <= maxX; pos += 6.0) {
         if (city.roadCentersX.some((ic) => Math.abs(pos - ic) < 6.2)) continue;
+        if (inCutout(pos, rcz)) continue;
         dummy.position.set(pos, 0.025, rcz);
         dummy.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
         dummy.scale.set(1, 1, 1);

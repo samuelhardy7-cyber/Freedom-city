@@ -1,3 +1,4 @@
+import { createConstructionWorkerNpcs } from './cityConstructionSystem';
 import { resolveInteriorCollision } from './interiorSystem';
 import { assignNpcPersona, stepNpcAutonomousMind } from './npcMind';
 import { dampValue, shortestAngleDelta } from './playerPhysics';
@@ -146,6 +147,14 @@ export function createInitialNpcs(layout: CityLayout = CITY_LAYOUT): NpcState[] 
       npcs.push(npc);
     }
   }
+
+  // Station 2 active construction worker NPCs at each city construction site
+  const builders = createConstructionWorkerNpcs();
+  for (const b of builders) {
+    assignNpcPersona(b);
+    npcs.push(b);
+  }
+
   return npcs;
 }
 
@@ -342,9 +351,6 @@ export function stepNpcs(
       continue;
     }
 
-    const loop = loops[npc.loopIndex];
-    if (!loop || loop.points.length < 2) continue;
-
     const pdx = playerX - npc.x;
     const pdz = playerZ - npc.z;
     const pDist = Math.hypot(pdx, pdz);
@@ -373,6 +379,24 @@ export function stepNpcs(
       },
       dt,
     );
+
+    // Stationed outdoor construction crew NPCs keep working continuously at their site
+    if (npc.id.startsWith('npc_builder_') && npc.homeX !== undefined && npc.homeZ !== undefined) {
+      npc.isPaused = true;
+      npc.activity = 'working';
+      if (pDist < 2.4) {
+        const faceYaw = Math.atan2(-pdx, -pdz);
+        npc.yaw += shortestAngleDelta(npc.yaw, faceYaw) * (1 - Math.exp(-4 * dt));
+      } else if (npc.homeYaw !== undefined) {
+        npc.yaw += shortestAngleDelta(npc.yaw, npc.homeYaw) * (1 - Math.exp(-3.5 * dt));
+      }
+      npc.x = dampValue(npc.x, npc.homeX, 4, dt);
+      npc.z = dampValue(npc.z, npc.homeZ, 4, dt);
+      continue;
+    }
+
+    const loop = loops[npc.loopIndex];
+    if (!loop || loop.points.length < 2) continue;
 
     // If player walks right up to a paused NPC, politely step aside instead of standing like a blocker
     if (npc.pauseTimer > 0) {

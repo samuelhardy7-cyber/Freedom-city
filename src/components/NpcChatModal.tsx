@@ -6,6 +6,7 @@ interface NpcChatModalProps {
   npc: NpcChatOpenPayload;
   messages: NpcChatMessage[];
   suggestedPrompts: string[];
+  aiStatus?: { connected: boolean; model: string; reason?: string } | null;
   isSending: boolean;
   isThinking: boolean;
   errorMessage: string | null;
@@ -35,6 +36,7 @@ export const NpcChatModal: FC<NpcChatModalProps> = ({
   npc,
   messages,
   suggestedPrompts,
+  aiStatus = null,
   isSending,
   isThinking,
   errorMessage,
@@ -66,9 +68,9 @@ export const NpcChatModal: FC<NpcChatModalProps> = ({
     suggestedPrompts.length > 0
       ? suggestedPrompts
       : [
-          'Halo! Lagi mikirin apa barusan?',
-          'Gimana kondisi kota dan kendaraan di sekitar sini?',
-          'Ada rekomendasi tempat menarik di kota ini?',
+          'Tanya jawab: Mengapa langit berwarna biru di siang hari?',
+          'Bagaimana progres pembangunan kota oleh pekerja NPC saat ini?',
+          'Apa tips menyelesaikan Misi Harian hari ini?',
         ];
 
   return (
@@ -89,6 +91,33 @@ export const NpcChatModal: FC<NpcChatModalProps> = ({
                 {npc.name}
               </h2>
               <span className="text-xs font-medium text-amber-300">{npc.role}</span>
+              <span
+                data-testid="npc-ai-status-badge"
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[10px] font-semibold ${
+                  aiStatus?.connected
+                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                    : aiStatus
+                      ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
+                      : 'border-slate-600/60 bg-slate-800 text-slate-300'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    aiStatus?.connected
+                      ? 'bg-emerald-400'
+                      : aiStatus
+                        ? 'bg-amber-400'
+                        : 'bg-slate-400'
+                  }`}
+                />
+                <span>
+                  {aiStatus?.connected
+                    ? 'AI Server Terhubung · Gemini'
+                    : aiStatus
+                      ? 'AI Server Perlu API Key'
+                      : 'Memeriksa AI Server...'}
+                </span>
+              </span>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
               <span className="inline-flex items-center gap-1">

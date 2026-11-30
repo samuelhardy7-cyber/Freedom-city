@@ -30,6 +30,8 @@ import type {
   QuestionDatabase,
   TeacherConfig,
 } from '../game/questionTypes';
+import type { CityConstructionState, OfflineCityWorkReport } from '../game/cityConstructionSystem';
+import type { DailyMissionKind, DailyMissionsState } from '../game/dailyMissions';
 import { REWARD_SHOP_CATALOG, type RewardShopItem } from '../game/rewardShopCatalog';
 import type { CharacterCustomization, VehicleKind } from '../game/types';
 import {
@@ -357,6 +359,58 @@ export async function syncPlayerProgressOnServer(
     idToken,
     body: JSON.stringify(params),
   });
+}
+
+export async function fetchDailyMissionsFromServer(
+  idToken?: string | null,
+): Promise<{ dailyMissions: DailyMissionsState }> {
+  return apiJson('/api/missions/daily', { idToken });
+}
+
+export async function syncDailyMissionsToServer(
+  idToken: string | null | undefined,
+  payload: {
+    clientState?: DailyMissionsState;
+    increment?: { kind: DailyMissionKind; amount: number };
+  },
+): Promise<{ dailyMissions: DailyMissionsState }> {
+  return apiJson('/api/missions/daily/sync', {
+    method: 'POST',
+    idToken,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function claimDailyMissionOnServer(
+  idToken: string | null | undefined,
+  params: {
+    missionId: string;
+    clientState?: DailyMissionsState;
+    displayName?: string | null;
+  },
+): Promise<{
+  dailyMissions: DailyMissionsState;
+  kpEarned: number;
+  cashEarned: number;
+  progress: PlayerQuizProgress;
+  profile?: PlayerAccountProfile;
+}> {
+  return apiJson('/api/missions/daily/claim', {
+    method: 'POST',
+    idToken,
+    body: JSON.stringify({
+      missionId: params.missionId,
+      clientState: params.clientState,
+      displayName: idToken ? undefined : params.displayName || getSavedGuestDisplayName() || undefined,
+    }),
+  });
+}
+
+export async function fetchCityConstructionFromServer(): Promise<{
+  state: CityConstructionState;
+  offlineReport: OfflineCityWorkReport | null;
+}> {
+  return apiJson('/api/city/construction');
 }
 
 export async function fetchTeacherReports(

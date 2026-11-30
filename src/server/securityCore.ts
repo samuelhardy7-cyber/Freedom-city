@@ -60,6 +60,24 @@ import {
   leaveSocialGroup,
   validateAndFilterChatMessage,
 } from '../game/socialSystem.ts';
+import {
+  applyOfflineCityWork,
+  createInitialCityConstructionState,
+  normalizeCityConstructionState,
+  stepCityConstruction,
+  type CityConstructionState,
+  type OfflineCityWorkReport,
+} from '../game/cityConstructionSystem.ts';
+import {
+  claimDailyMissionReward,
+  createDailyMissionsState,
+  mergeDailyMissionsState,
+  normalizeDailyMissionsState,
+  recordDailyMissionProgress,
+  syncDailyMissionsCycle,
+  type DailyMissionKind,
+  type DailyMissionsState,
+} from '../game/dailyMissions.ts';
 import type { CharacterCustomization, InteriorElevatorFloor, VehicleKind } from '../game/types.ts';
 
 export const BOOTSTRAPPED_TEACHER_EMAIL = 'samuelhardy7@gmail.com';
@@ -272,6 +290,8 @@ interface PersistedServerState {
   groupsBySession?: Record<string, SocialGroupSnapshot[]>;
   chatBySession?: Record<string, ChatMessageRecord[]>;
   moderationReports?: ModerationReportRecord[];
+  dailyMissionsByPlayer?: Record<string, DailyMissionsState>;
+  cityConstructionState?: CityConstructionState;
 }
 
 function generateJoinCode(): string {
@@ -424,15 +444,17 @@ export function validatePlayerTransformUpdate(
     prev.movementState === 'flying' ||
     nextVehicle === 'helicopter' ||
     prev.vehicleKind === 'helicopter';
-  const maxHorizSpeed = isFlying ? 220 : nextVehicle ? 46 : 16; // m/s (with generous latency margin)
-  const maxHorizDist = maxHorizSpeed * effectiveDt + (isFlying ? 18 : 3.2);
+  const isRidingTransit =
+    nextMovementState === 'riding_transit' || prev.movementState === 'riding_transit';
+  const maxHorizSpeed = isFlying ? 220 : isRidingTransit ? 52 : nextVehicle ? 46 : 16; // m/s (with generous latency margin)
+  const maxHorizDist = maxHorizSpeed * effectiveDt + (isFlying ? 18 : isRidingTransit ? 12 : 3.2);
 
   const dx = safeX - prev.position.x;
   const dz = safeZ - prev.position.z;
   const horizDist = Math.hypot(dx, dz);
 
   const dy = safeY - prev.position.y;
-  const maxVertDist = (isFlying ? 80 : 14) * effectiveDt + (isFlying ? 10 : 2.8);
+  const maxVertDist = (isFlying ? 80 : isRidingTransit ? 24 : 18) * effectiveDt + (isFlying || isRidingTransit ? 14 : 14);
   const clampedY =
     Math.abs(dy) > maxVertDist
       ? prev.position.y + Math.sign(dy) * maxVertDist
@@ -479,6 +501,8 @@ export class GameBackendStore {
   private chatBySession = new Map<string, ChatMessageRecord[]>();
   private lastChatMsByPlayer = new Map<string, number>();
   private moderationReports: ModerationReportRecord[] = [];
+  private dailyMissionsByPlayer = new Map<string, DailyMissionsState>();
+  private cityConstructionState: CityConstructionState = createInitialCityConstructionState();
 
   constructor(options?: { persistPath?: string | null; envPinHash?: string }) {
     this.persistPath = options?.persistPath ?? null;
@@ -616,6 +640,14 @@ export class GameBackendStore {
       if (Array.isArray(parsed.moderationReports)) {
         this.moderationReports = parsed.moderationReports;
       }
+      if (parsed.dailyMissionsByPlayer) {
+        for (const [k, v] of Object.entries(parsed.dailyMissionsByPlayer)) {
+          this.dailyMissionsByPlayer.set(k, normalizeDailyMissionsState(v));
+        }
+      }
+      if (parsed.cityConstructionState) {
+        this.cityConstructionState = normalizeCityConstructionState(parsed.cityConstructionState);
+      }
     } catch {
       // Fallback safely to initialized defaults
     }
@@ -660,6 +692,8 @@ export class GameBackendStore {
         groupsBySession: Object.fromEntries(this.groupsBySession.entries()),
         chatBySession: Object.fromEntries(this.chatBySession.entries()),
         moderationReports: this.moderationReports.slice(-200),
+        dailyMissionsByPlayer: Object.fromEntries(this.dailyMissionsByPlayer.entries()),
+        cityConstructionState: this.cityConstructionState,
       };
       fs.writeFileSync(this.persistPath, JSON.stringify(payload), 'utf8');
     } catch {
@@ -1170,6 +1204,132 @@ export class GameBackendStore {
       this.saveToDisk();
     }
     return profile;
+  }
+
+  // --- 24h Daily Missions & Bonus KP ---
+  public getDailyMissionsState(playerKey: string, now = Date.now()): DailyMissionsState {
+    const existing = this.dailyMissionsByPlayer.get(playerKey);
+    if (!existing) {
+      const fresh = createDailyMissionsState(now);
+      this.dailyMissionsByPlayer.set(playerKey, fresh);
+      return fresh;
+    }
+    const synced = syncDailyMissionsCycle(existing, now);
+    if (synced.didReset) {
+      this.dailyMissionsByPlayer.set(playerKey, synced.state);
+      this.saveToDisk();
+    }
+    return synced.state;
+  }
+
+  public syncDailyMissionsForPlayer(
+    playerKey: string,
+    payload: {
+      clientState?: unknown;
+      increment?: { kind: DailyMissionKind; amount: number };
+    },
+    now = Date.now(),
+  ): DailyMissionsState {
+    let cur = this.getDailyMissionsState(playerKey, now);
+    if (payload.clientState) {
+      const normClient = normalizeDailyMissionsState(payload.clientState, now);
+      cur = mergeDailyMissionsState(normClient, cur, now);
+    }
+    if (payload.increment && payload.increment.amount > 0) {
+      cur = recordDailyMissionProgress(cur, payload.increment.kind, payload.increment.amount, now).state;
+    }
+    this.dailyMissionsByPlayer.set(playerKey, cur);
+    this.saveToDisk();
+    return cur;
+  }
+
+  public claimDailyMissionForPlayer(params: {
+    playerKey: string;
+    displayName?: string;
+    missionId: string;
+    clientState?: unknown;
+    isAuthenticatedUid?: boolean;
+    now?: number;
+  }): {
+    ok: boolean;
+    reason?: string;
+    dailyMissions: DailyMissionsState;
+    kpEarned: number;
+    cashEarned: number;
+    progress: PlayerQuizProgress;
+    profile?: PlayerAccountProfile;
+  } {
+    const now = params.now ?? Date.now();
+    let cur = this.getDailyMissionsState(params.playerKey, now);
+    if (params.clientState) {
+      cur = mergeDailyMissionsState(normalizeDailyMissionsState(params.clientState, now), cur, now);
+    }
+
+    const claim = claimDailyMissionReward(cur, params.missionId, now);
+    this.dailyMissionsByPlayer.set(params.playerKey, claim.state);
+
+    const progress = this.getPlayerProgress(params.playerKey);
+    let profile: PlayerAccountProfile | undefined;
+
+    if (claim.ok && claim.kpEarned > 0) {
+      progress.earnedPoints += claim.kpEarned;
+      this.progressByPlayer.set(params.playerKey, progress);
+      if (params.isAuthenticatedUid || this.profilesByPlayer.has(params.playerKey)) {
+        profile = this.getOrCreatePlayerProfile(params.playerKey, params.displayName);
+        profile.knowledgePoints += claim.kpEarned;
+        profile.lifetimeKpEarned += claim.kpEarned;
+        profile.unlockedBadges = evaluateEarnedBadges({
+          lifetimeKpEarned: profile.lifetimeKpEarned,
+          completedQuestionsCount: profile.completedQuestionIds.length,
+          towerMaxFloor: profile.towerMaxFloor,
+          ownedItemIds: profile.ownedItemIds,
+        });
+        const tx: KpTransactionRecord = {
+          txId: `daily_${claim.state.dayKey}_${params.missionId}`,
+          kind: 'earn_mission',
+          amount: claim.kpEarned,
+          balanceAfter: profile.knowledgePoints,
+          refId: params.missionId,
+          description: `Daily Mission: ${claim.mission?.title || params.missionId} (+${claim.kpEarned} KP)`,
+          createdAt: now,
+        };
+        profile.recentTransactions = [tx, ...profile.recentTransactions].slice(0, 40);
+        profile.updatedAt = now;
+      }
+      this.saveToDisk();
+    } else if (params.clientState) {
+      this.saveToDisk();
+    }
+
+    return {
+      ok: claim.ok,
+      reason: claim.reason,
+      dailyMissions: claim.state,
+      kpEarned: claim.kpEarned,
+      cashEarned: claim.cashEarned,
+      progress,
+      profile,
+    };
+  }
+
+  // --- Autonomous City & Building Construction (Persists and advances while player is away) ---
+  public getCityConstructionSnapshot(now = Date.now()): {
+    state: CityConstructionState;
+    offlineReport: OfflineCityWorkReport | null;
+  } {
+    const elapsedSec = Math.max(0, (now - this.cityConstructionState.lastUpdatedAt) / 1000);
+    if (elapsedSec >= 5) {
+      const applied = applyOfflineCityWork(this.cityConstructionState, now);
+      this.cityConstructionState = applied.state;
+      this.saveToDisk();
+      return { state: this.cityConstructionState, offlineReport: applied.report };
+    }
+    if (elapsedSec >= 1) {
+      const stepped = stepCityConstruction(this.cityConstructionState, elapsedSec, now);
+      this.cityConstructionState = stepped.state;
+      return { state: this.cityConstructionState, offlineReport: null };
+    }
+    return { state: this.cityConstructionState, offlineReport: null };
   }
 
   // --- Multiplayer Sessions ---

@@ -1,4 +1,5 @@
 import type { FC } from 'react';
+import { RAIL_LINES, RAIL_STATIONS, ROAD_TUNNELS } from '../game/transitNetwork';
 import type { HudSnapshot } from '../game/types';
 import { CITY_LAYOUT } from '../game/worldData';
 
@@ -229,6 +230,67 @@ export const CityMinimap: FC<CityMinimapProps> = ({
                     fill="#f59e0b"
                   />
                 ))}
+              </g>
+            );
+          })}
+
+          {/* Underground Intercity Road Tunnels */}
+          {ROAD_TUNNELS.map((t) => {
+            const x1 = toSvgX(t.axis === 'x' ? t.start : t.crossCenter);
+            const z1 = toSvgZ(t.axis === 'x' ? t.crossCenter : t.start);
+            const x2 = toSvgX(t.axis === 'x' ? t.end : t.crossCenter);
+            const z2 = toSvgZ(t.axis === 'x' ? t.crossCenter : t.end);
+            return (
+              <line
+                key={t.id}
+                x1={x1}
+                y1={z1}
+                x2={x2}
+                y2={z2}
+                stroke="#22d3ee"
+                strokeWidth="1.35"
+                strokeDasharray="1.8 1.2"
+                opacity="0.78"
+              />
+            );
+          })}
+
+          {/* Rail Lines: MRT Bawah Tanah, LRT Layang, and Kereta Api Ekspres */}
+          {RAIL_LINES.map((line) => {
+            const pts = line.waypoints
+              .map((wp) => `${toSvgX(wp.x).toFixed(1)},${toSvgZ(wp.z).toFixed(1)}`)
+              .join(' ');
+            return (
+              <polyline
+                key={line.id}
+                points={pts}
+                fill="none"
+                stroke={line.colorHex}
+                strokeWidth={line.mode === 'train' ? '1.3' : '1.05'}
+                strokeDasharray={line.mode === 'mrt' ? '1.6 1.1' : undefined}
+                opacity="0.88"
+              />
+            );
+          })}
+
+          {/* Transit Station Dots (MRT / LRT / Kereta Api) */}
+          {RAIL_STATIONS.map((st) => {
+            const sx = toSvgX(st.entranceX);
+            const sz = toSvgZ(st.entranceZ);
+            if (!isInRadar(sx, sz, 4)) return null;
+            const fill =
+              st.mode === 'mrt' ? '#ef4444' : st.mode === 'lrt' ? '#10b981' : '#f59e0b';
+            return (
+              <g key={st.id} data-minimap-station={st.id}>
+                <title>{st.name}</title>
+                <circle
+                  cx={sx}
+                  cy={sz}
+                  r="1.9"
+                  fill={fill}
+                  stroke="#0f172a"
+                  strokeWidth="0.7"
+                />
               </g>
             );
           })}

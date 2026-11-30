@@ -78,7 +78,12 @@ import type {
   VehicleUpgradeLevels,
 } from './game/types';
 import { DISTRICT_LABELS } from './game/worldData';
-import { requestNpcAutonomousThought, sendNpcChatMessage } from './services/npcAiClient';
+import {
+  fetchNpcAiStatus,
+  requestNpcAutonomousThought,
+  sendNpcChatMessage,
+  type NpcAiStatusResponse,
+} from './services/npcAiClient';
 import {
   FirestoreLiveRoomClient,
   type LiveRoomTransportCallbacks,
@@ -87,8 +92,11 @@ import {
 import {
   MultiplayerWsClient,
   checkJoinSession,
+  claimDailyMissionOnServer,
   createQuickPinRoom,
   fetchAuthProfile,
+  fetchCityConstructionFromServer,
+  fetchDailyMissionsFromServer,
   fetchPlayerProfile,
   fetchPublicQuizState,
   fetchShopCatalog,
@@ -100,6 +108,7 @@ import {
   saveGuestDisplayName,
   saveTeacherDatabase,
   submitQuizAnswerToServer,
+  syncDailyMissionsToServer,
   syncPlayerProgressOnServer,
   updatePlayerCustomizationOnServer,
 } from './services/multiplayerClient';
@@ -290,6 +299,8 @@ export default function App() {
   const [npcChatSending, setNpcChatSending] = useState(false);
   const [npcChatThinking, setNpcChatThinking] = useState(false);
   const [npcChatError, setNpcChatError] = useState<string | null>(null);
+  const [npcAiStatus, setNpcAiStatus] = useState<NpcAiStatusResponse | null>(null);
+  const [claimingDailyMissionId, setClaimingDailyMissionId] = useState<string | null>(null);
   const mutedPlayerIdSet = useMemo(() => new Set(mutedPlayerIds), [mutedPlayerIds]);
   const lastSyncedBuildingRef = useRef<string | null>(null);
   const lastSyncedFloorRef = useRef<number>(1);
@@ -366,6 +377,7 @@ export default function App() {
           setActiveNpcChat(payload);
           setNpcChatError(null);
           setActiveModal('npc_chat');
+          void fetchNpcAiStatus().then(setNpcAiStatus).catch(() => {});
         },
         onElevatorAction: (action) => {
           wsClientRef.current?.sendElevatorAction(action);
@@ -391,6 +403,20 @@ export default function App() {
       .catch(() => {
         // Fallback already initialized from public seed inside engine
       });
+
+    void fetchNpcAiStatus().then(setNpcAiStatus).catch(() => {});
+
+    void fetchDailyMissionsFromServer(null)
+      .then(({ dailyMissions }) => {
+        engine.applyServerDailyMissions(dailyMissions);
+      })
+      .catch(() => {});
+
+    void fetchCityConstructionFromServer()
+      .then(({ state, offlineReport }) => {
+        engine.applyServerCityConstruction(state, offlineReport?.summaryText ?? null);
+      })
+      .catch(() => {});
 
     void fetchShopCatalog()
       .then(({ items, teacherConfig }) => {
@@ -463,9 +489,10 @@ export default function App() {
           if (user.emailVerified) {
             void syncUserProfileToFirestore(user, profile.role).catch(() => {});
           }
-          const [publicState, accountRes] = await Promise.all([
+          const [publicState, accountRes, dailyRes] = await Promise.all([
             fetchPublicQuizState(token).catch(() => null),
             fetchPlayerProfile(token).catch(() => null),
+            fetchDailyMissionsFromServer(token).catch(() => null),
           ]);
           if (publicState) {
             engineRef.current?.applyPublicQuestionDatabase(
@@ -481,6 +508,9 @@ export default function App() {
             setPlayerProfile(accountRes.profile);
             engineRef.current?.setKnowledgePoints(accountRes.profile.knowledgePoints);
             engineRef.current?.applySyncedCustomization(accountRes.profile.customization);
+          }
+          if (dailyRes?.dailyMissions) {
+            engineRef.current?.applyServerDailyMissions(dailyRes.dailyMissions);
           }
         })
         .catch(() => {
@@ -1156,13 +1186,18 @@ export default function App() {
           mood: res.mood,
           nextGoal: res.nextGoal,
         });
+        engineRef.current?.recordDailyProgress('npc_qa', 1);
+        const token = authUser ? await authUser.getIdToken().catch(() => null) : null;
+        void syncDailyMissionsToServer(token, {
+          clientState: engineRef.current?.getDailyMissionsState(),
+        }).catch(() => {});
       } catch (err) {
         setNpcChatError(err instanceof Error ? err.message : 'Gagal berkomunikasi dengan NPC.');
       } finally {
         setNpcChatSending(false);
       }
     },
-    [activeNpcChat, npcChatSending, npcHistories],
+    [activeNpcChat, authUser, npcChatSending, npcHistories],
   );
 
   const handleTriggerNpcAutonomousThink = useCallback(async () => {
@@ -1439,6 +1474,10 @@ export default function App() {
         engineRef.current?.setKnowledgePoints(progress.earnedPoints);
       }
       engineRef.current?.applyServerQuizOutcome(progress, outcome);
+      engineRef.current?.recordDailyProgress('quiz_answer', 1);
+      void syncDailyMissionsToServer(freshIdToken, {
+        clientState: engineRef.current?.getDailyMissionsState(),
+      }).catch(() => {});
       wsClientRef.current?.syncQuizScore?.(
         progress.completedQuestionIds.length,
         progress.earnedPoints,
@@ -1447,6 +1486,41 @@ export default function App() {
       return outcome;
     },
     [authUser, activeSession],
+  );
+
+  const handleClaimDailyMission = useCallback(
+    async (missionId: string) => {
+      if (claimingDailyMissionId) return;
+      setClaimingDailyMissionId(missionId);
+      const clientDailyState = engineRef.current?.getDailyMissionsState();
+      const targetItem = clientDailyState?.items.find((i) => i.id === missionId);
+      const title = targetItem?.title || 'Misi Harian';
+      try {
+        const freshIdToken = authUser ? await authUser.getIdToken() : null;
+        const res = await claimDailyMissionOnServer(freshIdToken, {
+          missionId,
+          clientState: clientDailyState,
+          displayName: guestDisplayName,
+        });
+        if (res.profile) {
+          setPlayerProfile(res.profile);
+        }
+        engineRef.current?.creditDailyRewardFromServer(
+          res.dailyMissions,
+          res.kpEarned,
+          res.cashEarned,
+          title,
+          res.profile ? res.profile.knowledgePoints : res.progress.earnedPoints,
+        );
+        setSavedExists(hasSavedGame());
+      } catch {
+        engineRef.current?.claimDailyMissionLocal(missionId);
+        setSavedExists(hasSavedGame());
+      } finally {
+        setClaimingDailyMissionId(null);
+      }
+    },
+    [authUser, claimingDailyMissionId, guestDisplayName],
   );
 
   const isOverlayOpen =
@@ -1508,6 +1582,8 @@ export default function App() {
           connectionState={connectionState}
           selfGroupId={selfGroupId}
           showGroupMarkers={publicTeacherConfig.socialConfig?.groupMinimapMarkers ?? true}
+          claimingDailyMissionId={claimingDailyMissionId}
+          onClaimDailyMission={(missionId) => void handleClaimDailyMission(missionId)}
           onPause={handlePause}
           onToggleMute={handleToggleMute}
           onToggleMusic={handleToggleMusic}
@@ -1525,6 +1601,8 @@ export default function App() {
           onTriggerEmote={handleTriggerEmote}
           onToggleSit={handleToggleSit}
           onOpenElevatorPanel={handleOpenElevatorPanel}
+          onJumpTrainStation={(stationId) => engineRef.current?.jumpTrainToStation(stationId)}
+          onDisembarkTrain={() => engineRef.current?.disembarkActiveTrain()}
           onMobileMove={handleMobileMove}
           onMobileSprint={handleMobileSprint}
           onMobileJump={handleMobileJump}
@@ -1669,6 +1747,7 @@ export default function App() {
           npc={activeNpcChat}
           messages={npcHistories[activeNpcChat.npcId] || []}
           suggestedPrompts={npcPromptsByNpc[activeNpcChat.npcId] || []}
+          aiStatus={npcAiStatus}
           isSending={npcChatSending}
           isThinking={npcChatThinking}
           errorMessage={npcChatError}

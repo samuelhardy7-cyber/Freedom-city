@@ -732,3 +732,54 @@ test('GameBackendStore preserves high-altitude helicopter coordinates across cit
   assert.equal(flyingHeli.vehicleKind, 'helicopter');
   assert.equal(flyingHeli.position.y, 128);
 });
+
+test('GameBackendStore permits riding_transit intercity train speeds and station elevation transitions', () => {
+  const store = new GameBackendStore({ persistPath: null });
+  store.joinSession({
+    joinCode: PUBLIC_OPEN_WORLD_CODE,
+    playerId: 'rail_rider',
+    displayName: 'Bima',
+  });
+  const avatar = store.buildSessionSnapshot(PUBLIC_OPEN_WORLD_SESSION_ID)!.players[0].avatar;
+  const t0 = Date.now();
+
+  const onPlatform = store.updateRemotePlayerState(
+    PUBLIC_OPEN_WORLD_SESSION_ID,
+    'rail_rider',
+    {
+      position: { x: -10, y: -11.05, z: -18 },
+      rotation: { yaw: 0 },
+      movementState: 'riding_transit',
+      vehicleKind: null,
+      currentBuilding: null,
+      currentFloor: 1,
+      currentActivity: 'Menunggu MRT Sentral Liberty',
+      avatar,
+    },
+    t0 + 1000,
+  );
+  assert.ok(onPlatform);
+  assert.equal(onPlatform.movementState, 'riding_transit');
+  assert.equal(onPlatform.position.y, -11.05);
+
+  // Intercity express speed (36 m/s across 1.0s) should not be clamped back
+  const ridingExpress = store.updateRemotePlayerState(
+    PUBLIC_OPEN_WORLD_SESSION_ID,
+    'rail_rider',
+    {
+      position: { x: 26, y: -11.05, z: -18 },
+      rotation: { yaw: -Math.PI * 0.5 },
+      movementState: 'riding_transit',
+      vehicleKind: null,
+      currentBuilding: null,
+      currentFloor: 1,
+      currentActivity: 'Naik MRT Lin Timur-Barat',
+      avatar,
+    },
+    t0 + 2000,
+  );
+  assert.ok(ridingExpress);
+  assert.equal(ridingExpress.position.x, 26);
+  assert.equal(ridingExpress.movementState, 'riding_transit');
+});
+

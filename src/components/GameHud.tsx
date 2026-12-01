@@ -47,6 +47,7 @@ import { computeResponsiveJoystickMetrics } from '../game/joystickUtils';
 import type { MultiplayerSessionSnapshot } from '../game/multiplayerTypes';
 import type { DrivingInputState, HudSnapshot, TimeOfDayPhase, WeatherPhase } from '../game/types';
 import { CityMinimap } from './CityMinimap';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface GameHudProps {
   snapshot: HudSnapshot;
@@ -298,14 +299,30 @@ export const GameHud: FC<GameHudProps> = ({
   return (
     <div
       ref={hudRootRef}
-      className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2.5 sm:p-5"
+      className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2.5 sm:p-4"
+      style={{
+        paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
+        paddingBottom: 'max(0.45rem, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(0.55rem, env(safe-area-inset-left))',
+        paddingRight: 'max(0.55rem, env(safe-area-inset-right))',
+      }}
     >
       {/* Top Row: Left District/Money/Health/Wanted/Mission | Right Minimap & Controls */}
-      <div className="flex items-start justify-between gap-2.5 sm:gap-4 min-h-0">
-        <div className="flex flex-col gap-2 max-h-[calc(100vh-132px)] overflow-y-auto pr-0.5">
+      <div className="flex items-start justify-between gap-2 sm:gap-4 min-h-0">
+        <div
+          className={`flex flex-col gap-1 sm:gap-2 overflow-y-auto no-scrollbar pr-0.5 ${
+            joyMetrics.compactLandscape
+              ? 'max-h-[calc(100dvh-166px)]'
+              : 'max-h-[calc(100dvh-138px)]'
+          }`}
+        >
           {/* Top-Left District + Cash + Health + Wanted + Stamina/Speed Card */}
           <div
-            className="rounded-lg border border-white/15 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-md min-w-[172px] max-w-[196px] sm:max-w-none sm:min-w-[264px]"
+            className={`rounded-lg border border-white/15 shadow-md ${
+              joyMetrics.compactLandscape
+                ? 'px-2 py-1.5 min-w-[168px] max-w-[198px]'
+                : 'px-2.5 py-2 sm:px-3.5 sm:py-2.5 min-w-[168px] max-w-[196px] sm:max-w-none sm:min-w-[264px]'
+            }`}
             style={{ backgroundColor: 'rgba(15, 23, 42, 0.86)' }}
           >
             <div className="flex items-center justify-between gap-1.5 sm:gap-2">
@@ -743,7 +760,7 @@ export const GameHud: FC<GameHudProps> = ({
                     </div>
                   ))}
                 </div>
-              ) : (
+              ) : !joyMetrics.compactLandscape ? (
                 (() => {
                   const nextObj =
                     snapshot.explorationObjectives.find((o) => !o.completed) ||
@@ -757,7 +774,7 @@ export const GameHud: FC<GameHudProps> = ({
                     </div>
                   ) : null;
                 })()
-              )}
+              ) : null}
             </div>
           )}
 
@@ -885,6 +902,7 @@ export const GameHud: FC<GameHudProps> = ({
                     })}
                   </div>
                 ) : (
+                  !joyMetrics.compactLandscape &&
                   focusItem && (
                     <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] text-slate-200">
                       <span className="truncate">{focusItem.title}</span>
@@ -914,7 +932,7 @@ export const GameHud: FC<GameHudProps> = ({
           })()}
 
           {/* Autonomous NPC City Construction Live Tracker */}
-          {snapshot.cityConstruction && snapshot.cityConstruction.sites.length > 0 && (
+          {snapshot.cityConstruction && snapshot.cityConstruction.sites.length > 0 && !joyMetrics.compactLandscape && (
             <div
               data-testid="city-construction-panel"
               className="pointer-events-auto rounded-lg border border-sky-400/25 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-md max-w-[214px] sm:max-w-[264px]"
@@ -928,11 +946,14 @@ export const GameHud: FC<GameHudProps> = ({
                   e.currentTarget.blur();
                   setConstructionExpanded((prev) => !prev);
                 }}
-                className="w-full flex items-center justify-between gap-2 text-left text-[10px] sm:text-[11px] font-semibold text-slate-100 hover:text-white"
+                className="w-full flex items-center justify-between gap-1.5 text-left text-[10px] sm:text-[11px] font-semibold text-slate-100 hover:text-white"
               >
-                <span className="inline-flex items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-1 min-w-0">
                   <Wrench className="w-3 h-3 text-sky-400 shrink-0" />
-                  <span className="truncate">Konstruksi NPC</span>
+                  <span className="truncate">
+                    <span className="sm:hidden">Konstruksi</span>
+                    <span className="hidden sm:inline">Konstruksi NPC</span>
+                  </span>
                 </span>
                 <span className="inline-flex items-center gap-1 font-mono-hud text-[10px] text-sky-300 shrink-0">
                   <span>{snapshot.cityConstruction.totalBuildingsCompleted} selesai</span>
@@ -977,8 +998,14 @@ export const GameHud: FC<GameHudProps> = ({
         </div>
 
         {/* Top-Right Minimap, Garage/Style Shortcuts & Utility Actions */}
-        <div className="flex items-start gap-2 sm:gap-2.5">
-          <div className="flex flex-col gap-1.5 sm:gap-2 pointer-events-auto">
+        <div className="flex items-start gap-1.5 sm:gap-2.5 shrink-0">
+          <div
+            className={`pointer-events-auto ${
+              joyMetrics.compactLandscape
+                ? 'grid grid-cols-2 gap-1.5'
+                : 'flex flex-col gap-1.5 sm:gap-2'
+            }`}
+          >
             <button
               type="button"
               tabIndex={-1}
@@ -988,7 +1015,7 @@ export const GameHud: FC<GameHudProps> = ({
               }}
               aria-label="Pause game"
               title="Pause (Esc / P)"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
               style={{ backgroundColor: 'rgba(15, 23, 42, 0.84)' }}
             >
               <Pause className="w-4 h-4" />
@@ -1002,7 +1029,7 @@ export const GameHud: FC<GameHudProps> = ({
               }}
               aria-label={muted ? 'Unmute audio' : 'Mute audio'}
               title="Toggle Sound (M)"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
               style={{ backgroundColor: 'rgba(15, 23, 42, 0.84)' }}
             >
               {muted ? (
@@ -1022,7 +1049,7 @@ export const GameHud: FC<GameHudProps> = ({
                 }}
                 aria-label={musicEnabled ? 'Turn music off' : 'Turn music on'}
                 title={musicEnabled ? 'Background Music: On' : 'Background Music: Off'}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+                className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
                 style={{ backgroundColor: 'rgba(15, 23, 42, 0.84)' }}
               >
                 <Music className={`w-4 h-4 ${musicEnabled && !muted ? 'text-emerald-400' : 'text-slate-400'}`} />
@@ -1038,7 +1065,7 @@ export const GameHud: FC<GameHudProps> = ({
               }}
               aria-label={`Change time of day (${snapshot.timeLabel})`}
               title={`Time: ${snapshot.timeLabel} (T)`}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
               style={{ backgroundColor: 'rgba(15, 23, 42, 0.84)' }}
             >
               {renderTimeIcon(snapshot.timeOfDay)}
@@ -1054,7 +1081,7 @@ export const GameHud: FC<GameHudProps> = ({
                 }}
                 aria-label={`Change weather (${snapshot.weather || 'sunny'})`}
                 title={`Weather: ${snapshot.timeLabel} (Y)`}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+                className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
                 style={{ backgroundColor: 'rgba(15, 23, 42, 0.84)' }}
               >
                 {renderWeatherIcon(snapshot.weather)}
@@ -1070,11 +1097,15 @@ export const GameHud: FC<GameHudProps> = ({
               }}
               aria-label="Open Photo Studio Mode"
               title="Photo Studio Mode (V)"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-amber-400/35 flex items-center justify-center text-amber-300 hover:bg-slate-800 hover:border-amber-400 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-amber-400/35 flex items-center justify-center text-amber-300 hover:bg-slate-800 hover:border-amber-400 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
               style={{ backgroundColor: 'rgba(15, 23, 42, 0.86)' }}
             >
               <Camera className="w-4 h-4" />
             </button>
+            <PWAInstallButton
+              variant="compact"
+              className="!w-8 !h-8 sm:!w-9 sm:!h-9 lg:!w-10 lg:!h-10"
+            />
           </div>
 
           <div className="flex flex-col items-end gap-1.5">
@@ -1089,6 +1120,7 @@ export const GameHud: FC<GameHudProps> = ({
               remotePlayerMarkers={snapshot.remotePlayerMarkers}
               selfGroupId={selfGroupId}
               showGroupMarkers={showGroupMarkers}
+              compact={joyMetrics.compactLandscape}
             />
 
             {/* Garage, Style, Reward Shop, Social & Classroom Session Quick Buttons */}
@@ -1183,21 +1215,25 @@ export const GameHud: FC<GameHudProps> = ({
         </div>
       </div>
 
+      {/* Floating Top-Center Activity Toast (clear of prompts & joysticks on compact screens) */}
+      {snapshot.activityToast && (
+        <div
+          className="fixed left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-[90vw] px-2"
+          style={{ top: 'max(0.45rem, env(safe-area-inset-top))' }}
+        >
+          <div
+            data-testid="activity-toast"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/45 px-3 py-1 text-[11px] sm:text-xs font-semibold text-emerald-300 shadow-lg backdrop-blur-sm"
+            style={{ backgroundColor: 'rgba(15, 23, 42, 0.92)' }}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="truncate max-w-[75vw] sm:max-w-md">{snapshot.activityToast}</span>
+          </div>
+        </div>
+      )}
+
       {/* Bottom Area: Banners, Contextual Prompt, Mobile & Desktop Controls */}
       <div className="flex flex-col gap-2 w-full">
-        {/* Economy / Challenge / Save Activity Toast */}
-        {snapshot.activityToast && (
-          <div className="flex justify-center">
-            <div
-              data-testid="activity-toast"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/45 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 shadow-lg"
-              style={{ backgroundColor: 'rgba(15, 23, 42, 0.92)' }}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span>{snapshot.activityToast}</span>
-            </div>
-          </div>
-        )}
 
         {/* Mission Result Banner */}
         {snapshot.missionBanner && (
@@ -1642,10 +1678,10 @@ export const GameHud: FC<GameHudProps> = ({
 
         {/* Compact On-Foot Emote & Sit Quick-Bar */}
         {snapshot.playerMode === 'on_foot' && !snapshot.activeTransitRide && (
-          <div className="flex justify-center">
+          <div className="flex justify-center max-w-full">
             <div
               data-testid="hud-emote-bar"
-              className="pointer-events-auto inline-flex items-center gap-1 rounded-lg border border-white/15 px-1.5 py-1 shadow-md"
+              className="pointer-events-auto inline-flex items-center gap-1 rounded-lg border border-white/15 px-1.5 py-1 shadow-md max-w-[calc(100vw-20px)] overflow-x-auto no-scrollbar whitespace-nowrap"
               style={{ backgroundColor: 'rgba(15, 23, 42, 0.8)' }}
             >
               {(

@@ -5,10 +5,12 @@ import {
   RAIL_LINES,
   RAIL_STATIONS,
   ROAD_TUNNELS,
+  subtractRectsFromRect,
   type RailLineSpec,
   type RailMode,
   type RailStationSpec,
   type RailTrainState,
+  type Rect2D,
   type RoadTunnelSpec,
 } from './transitNetwork';
 import type { CityLayout } from './types';
@@ -41,13 +43,13 @@ function createTransitSignTexture(
   ctx.fillRect(0, 0, 512, 160);
 
   ctx.fillStyle = accentCss;
-  ctx.fillRect(0, 0, 512, 16);
+  ctx.fillRect(0, 0, 512, 14);
   ctx.fillRect(0, 148, 512, 12);
 
   // Left mode badge
   ctx.fillStyle = accentCss;
   ctx.beginPath();
-  ctx.roundRect(18, 34, 108, 92, 14);
+  ctx.roundRect(18, 32, 108, 96, 14);
   ctx.fill();
 
   ctx.fillStyle = '#0f172a';
@@ -57,13 +59,116 @@ function createTransitSignTexture(
   ctx.fillText(badgeText, 72, 82);
 
   ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 30px sans-serif';
+  ctx.font = 'bold 24px sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(title.slice(0, 26), 144, 66);
+  ctx.fillText(title.slice(0, 32), 140, 62);
 
   ctx.fillStyle = '#cbd5e1';
-  ctx.font = '600 22px sans-serif';
-  ctx.fillText(subtitle.slice(0, 34), 144, 110);
+  ctx.font = '600 18px sans-serif';
+  ctx.fillText(subtitle.slice(0, 38), 140, 108);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createFidsBoardTexture(
+  stationCode: string,
+  stationName: string,
+  accentCss: string,
+  modeLabel: string,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(0, 0, 512, 192);
+  ctx.strokeStyle = accentCss;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 504, 184);
+
+  // Header
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(8, 8, 496, 44);
+  ctx.fillStyle = accentCss;
+  ctx.font = 'bold 20px monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`${stationCode} · ${modeLabel}`, 18, 30);
+  ctx.fillStyle = '#f8fafc';
+  ctx.textAlign = 'right';
+  ctx.fillText(stationName.slice(0, 22).toUpperCase(), 492, 30);
+
+  // Timetable rows
+  const rows = [
+    ['JALUR 1', 'EKSPRES SENTRAL', '2 MNT', '#4ade80'],
+    ['JALUR 2', 'KORIDOR NUSANTARA', '5 MNT', '#facc15'],
+    ['JALUR 3', 'LINTAS PESISIR', '8 MNT', '#38bdf8'],
+  ];
+  rows.forEach(([line, dest, eta, etaColor], idx) => {
+    const y = 76 + idx * 38;
+    ctx.fillStyle = idx % 2 === 0 ? '#0f172a' : '#131c2e';
+    ctx.fillRect(12, y - 15, 488, 32);
+    ctx.fillStyle = accentCss;
+    ctx.font = 'bold 17px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(line, 20, y + 1);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(dest, 118, y + 1);
+    ctx.fillStyle = etaColor;
+    ctx.textAlign = 'right';
+    ctx.fillText(eta, 488, y + 1);
+  });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createStationClockTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.arc(128, 128, 120, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#1e293b';
+  ctx.stroke();
+
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = i % 3 === 0 ? 7 : 3;
+    ctx.beginPath();
+    ctx.moveTo(128 + Math.sin(a) * 88, 128 - Math.cos(a) * 88);
+    ctx.lineTo(128 + Math.sin(a) * 106, 128 - Math.cos(a) * 106);
+    ctx.stroke();
+  }
+  // Hour & minute hands (10:10 iconic railway clock pose)
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(128, 128);
+  ctx.lineTo(82, 92);
+  ctx.stroke();
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(128, 128);
+  ctx.lineTo(186, 78);
+  ctx.stroke();
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(128, 128, 9, 0, Math.PI * 2);
+  ctx.fill();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -91,8 +196,7 @@ function buildRailSlopePoints(
   return pts;
 }
 
-function isPierBlockingRoadOrTunnel(x: number, z: number, layout: CityLayout): boolean {
-  const halfRoad = layout.roadWidth * 0.5 + 1.4;
+function getCityContainingPoint(x: number, z: number, layout: CityLayout) {
   for (const city of layout.cities) {
     if (
       x >= city.landMinX - 2 &&
@@ -100,12 +204,34 @@ function isPierBlockingRoadOrTunnel(x: number, z: number, layout: CityLayout): b
       z >= city.landMinZ - 2 &&
       z <= city.landMaxZ + 2
     ) {
+      return city;
+    }
+  }
+  return null;
+}
+
+function isLrtPortalPierBlocked(
+  x: number,
+  z: number,
+  isAlongX: boolean,
+  layout: CityLayout,
+): boolean {
+  const halfRoad = layout.roadWidth * 0.5 + 2.2;
+  const city = getCityContainingPoint(x, z, layout);
+  if (city) {
+    if (isAlongX) {
       for (const rx of city.roadCentersX) {
         if (Math.abs(x - rx) < halfRoad) return true;
       }
+    } else {
       for (const rz of city.roadCentersZ) {
         if (Math.abs(z - rz) < halfRoad) return true;
       }
+    }
+  }
+  for (const st of RAIL_STATIONS) {
+    if (st.mode === 'lrt' && Math.hypot(x - st.platformX, z - st.platformZ) < 15.5) {
+      return true;
     }
   }
   for (const t of ROAD_TUNNELS) {
@@ -194,6 +320,45 @@ export function buildTransitWorld(
   );
   const guardrailMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.42, metalness: 0.72 }),
+  );
+  const bronzeSteelMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.76 }),
+  );
+  const graniteMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.65, metalness: 0.12 }),
+  );
+  const warmLobbyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      emissive: 0xfbbf24,
+      emissiveIntensity: 0.48,
+      roughness: 0.35,
+    }),
+  );
+  const skylightGlassMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.18,
+      transparent: true,
+      opacity: 0.6,
+      roughness: 0.12,
+      metalness: 0.45,
+      side: THREE.DoubleSide,
+    }),
+  );
+  const shedZincMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.58, side: THREE.DoubleSide }),
+  );
+  const brushedSteelMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.85 }),
+  );
+  const seawallStoneMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x717882, roughness: 0.9, metalness: 0.04 }),
+  );
+  const sharedClockTex = trackTex(createStationClockTexture());
+  const sharedClockMat = trackMat(
+    new THREE.MeshBasicMaterial({ map: sharedClockTex }),
   );
 
   const ledMatrices: THREE.Matrix4[] = [];
@@ -625,32 +790,102 @@ export function buildTransitWorld(
         }
       }
 
-      // LRT Elevated Viaduct T-Piers (every 26m, skipping road crossings)
+      // LRT Elevated Viaduct Piers: Twin-Column Concrete Portal Straddle Piers on city land (sidewalk ±5.85m), Marine T-Piers over open water
       if (line.mode === 'lrt') {
-        const pierCount = Math.max(1, Math.floor(segLen / 26));
+        const isAlongX = Math.abs(b.x - a.x) >= Math.abs(b.z - a.z);
+        const deckY = a.y;
+        const pierCount = Math.max(1, Math.floor(segLen / 22));
         for (let p = 1; p <= pierCount; p++) {
           const u = p / (pierCount + 1);
           const px = a.x + (b.x - a.x) * u;
           const pz = a.z + (b.z - a.z) * u;
-          if (isPierBlockingRoadOrTunnel(px, pz, layout)) continue;
+          if (isLrtPortalPierBlocked(px, pz, isAlongX, layout)) continue;
 
-          const pierCol = new THREE.Mesh(
-            trackGeo(new THREE.CylinderGeometry(0.75, 0.95, 19.6, 10)),
-            concreteMat,
-          );
-          pierCol.position.set(px, -0.6, pz);
-          pierCol.castShadow = enableShadows;
-          const pierCap = new THREE.Mesh(
-            trackGeo(new THREE.BoxGeometry(a.z === b.z ? 1.5 : 4.8, 0.7, a.x === b.x ? 1.5 : 4.8)),
-            darkConcreteMat,
-          );
-          pierCap.position.set(px, 8.7, pz);
-          lGroup.add(pierCol, pierCap);
+          const city = getCityContainingPoint(px, pz, layout);
+          if (city) {
+            // Twin sidewalk columns straddling the 10m road cleanly (offset ±5.85m)
+            const colH = deckY - 0.88;
+            for (const side of [-1, 1]) {
+              const cx = isAlongX ? px : px + side * 5.85;
+              const cz = isAlongX ? pz + side * 5.85 : pz;
+              const footing = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.15, 0.45, 1.15)), darkConcreteMat);
+              footing.position.set(cx, 0.22, cz);
+              const col = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.72, colH, 0.72)), concreteMat);
+              col.position.set(cx, colH * 0.5 + 0.05, cz);
+              col.castShadow = enableShadows;
+              lGroup.add(footing, col);
+            }
+            // Crosshead portal girder spanning across road right beneath the viaduct deck
+            const girder = new THREE.Mesh(
+              trackGeo(isAlongX ? new THREE.BoxGeometry(1.05, 0.86, 12.6) : new THREE.BoxGeometry(12.6, 0.86, 1.05)),
+              darkConcreteMat,
+            );
+            girder.position.set(px, deckY - 1.12, pz);
+            girder.castShadow = enableShadows;
+            const saddle = new THREE.Mesh(
+              trackGeo(isAlongX ? new THREE.BoxGeometry(1.1, 0.25, 4.9) : new THREE.BoxGeometry(4.9, 0.25, 1.1)),
+              bronzeSteelMat,
+            );
+            saddle.position.set(px, deckY - 0.86, pz);
+            lGroup.add(girder, saddle);
+          } else {
+            // Over open ocean: single sturdy marine T-pier rooted down to seabed (y = -13.8)
+            const topY = deckY - 0.9;
+            const marineH = topY + 13.8;
+            const pierCol = new THREE.Mesh(
+              trackGeo(new THREE.CylinderGeometry(0.72, 0.95, marineH, 10)),
+              concreteMat,
+            );
+            pierCol.position.set(px, -13.8 + marineH * 0.5, pz);
+            pierCol.castShadow = enableShadows;
+            const waterlineCollar = new THREE.Mesh(
+              trackGeo(new THREE.CylinderGeometry(1.15, 1.25, 1.6, 10)),
+              darkConcreteMat,
+            );
+            waterlineCollar.position.set(px, -0.45, pz);
+            const pierCap = new THREE.Mesh(
+              trackGeo(isAlongX ? new THREE.BoxGeometry(1.55, 0.8, 4.9) : new THREE.BoxGeometry(4.9, 0.8, 1.55)),
+              darkConcreteMat,
+            );
+            pierCap.position.set(px, deckY - 1.05, pz);
+            lGroup.add(pierCol, waterlineCollar, pierCap);
+          }
         }
       }
 
-      // Surface Kereta Api Catenary Portals
+      // Surface Kereta Api Coastal Stone Seawall Embankments & Catenary Portals
       if (line.mode === 'train' && !a.isTunnel && !b.isTunnel && !isSlope) {
+        const isAlongX = Math.abs(b.x - a.x) >= Math.abs(b.z - a.z);
+        const embMinX = isAlongX ? Math.min(a.x, b.x) : a.x - 3.35;
+        const embMaxX = isAlongX ? Math.max(a.x, b.x) : a.x + 3.35;
+        const embMinZ = isAlongX ? a.z - 3.35 : Math.min(a.z, b.z);
+        const embMaxZ = isAlongX ? a.z + 3.35 : Math.max(a.z, b.z);
+        const tunnelCuts: Rect2D[] = (line.tunnelSegments ?? []).map((seg) =>
+          seg.axis === 'x'
+            ? { minX: seg.start, maxX: seg.end, minZ: seg.crossCenter - 5, maxZ: seg.crossCenter + 5 }
+            : { minX: seg.crossCenter - 5, maxX: seg.crossCenter + 5, minZ: seg.start, maxZ: seg.end },
+        );
+        for (const r of subtractRectsFromRect(
+          { minX: embMinX, maxX: embMaxX, minZ: embMinZ, maxZ: embMaxZ },
+          tunnelCuts,
+        )) {
+          const rw = r.maxX - r.minX;
+          const rd = r.maxZ - r.minZ;
+          const cx = (r.minX + r.maxX) * 0.5;
+          const cz = (r.minZ + r.maxZ) * 0.5;
+          // Solid coastal seawall plinth from seabed (-13.8) up to +0.08 so surface tracks never float over ocean
+          const seawall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rw, 13.88, rd)), seawallStoneMat);
+          seawall.position.set(cx, -6.86, cz);
+          seawall.receiveShadow = enableShadows;
+          const coping = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(rw + 0.16, 0.22, rd + 0.16)),
+            graniteMat,
+          );
+          coping.position.set(cx, 0.04, cz);
+          coping.receiveShadow = enableShadows;
+          lGroup.add(seawall, coping);
+        }
+
         const gantries = Math.max(1, Math.floor(segLen / 28));
         const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z));
         for (let g = 1; g <= gantries; g++) {
@@ -685,21 +920,48 @@ export function buildTransitWorld(
       const flatCenter = (flatStart + flatEnd) * 0.5;
       const wallH = seg.ceilingY - seg.floorY + 0.55;
 
-      // Flat middle tube ceiling
-      const roof = new THREE.Mesh(
-        trackGeo(
-          seg.axis === 'x'
-            ? new THREE.BoxGeometry(flatLen, 0.5, seg.halfWidth * 2 + 0.8)
-            : new THREE.BoxGeometry(seg.halfWidth * 2 + 0.8, 0.5, flatLen),
-        ),
-        tunnelCeilingMat,
-      );
-      roof.position.set(
-        seg.axis === 'x' ? flatCenter : seg.crossCenter,
-        seg.ceilingY + 0.25,
-        seg.axis === 'x' ? seg.crossCenter : flatCenter,
-      );
-      lGroup.add(roof);
+      const cutInterval = (start: number, end: number, cuts: Array<[number, number]>): Array<[number, number]> => {
+        let spans: Array<[number, number]> = [[start, end]];
+        for (const [cs, ce] of cuts) {
+          const next: Array<[number, number]> = [];
+          for (const [sa, sb] of spans) {
+            if (ce <= sa + 0.1 || cs >= sb - 0.1) {
+              next.push([sa, sb]);
+            } else {
+              if (sa < cs - 0.1) next.push([sa, cs]);
+              if (ce < sb - 0.1) next.push([ce, sb]);
+            }
+          }
+          spans = next;
+        }
+        return spans.filter(([sa, sb]) => sb - sa > 0.5);
+      };
+
+      const mrtStations = line.mode === 'mrt' ? RAIL_STATIONS.filter((s) => s.lineId === line.id) : [];
+      const mrtRoofCuts: Array<[number, number]> = mrtStations.map((s) => {
+        const along = seg.axis === 'x' ? s.platformX : s.platformZ;
+        return [along - 15.2, along + 15.2];
+      });
+
+      // Flat middle tube ceiling (cut open inside MRT station caverns)
+      for (const [rStart, rEnd] of cutInterval(flatStart, flatEnd, mrtRoofCuts)) {
+        const rLen = rEnd - rStart;
+        const rCenter = (rStart + rEnd) * 0.5;
+        const roof = new THREE.Mesh(
+          trackGeo(
+            seg.axis === 'x'
+              ? new THREE.BoxGeometry(rLen, 0.5, seg.halfWidth * 2 + 0.8)
+              : new THREE.BoxGeometry(seg.halfWidth * 2 + 0.8, 0.5, rLen),
+          ),
+          tunnelCeilingMat,
+        );
+        roof.position.set(
+          seg.axis === 'x' ? rCenter : seg.crossCenter,
+          seg.ceilingY + 0.25,
+          seg.axis === 'x' ? seg.crossCenter : rCenter,
+        );
+        lGroup.add(roof);
+      }
 
       // Sloped waterproof concrete roof canopies over Kereta Api ramp mouths (from y=+0.55 at shoreline down to seg.ceilingY)
       if (isKa) {
@@ -735,38 +997,55 @@ export function buildTransitWorld(
       }
 
       const fullTubeLen = Math.max(4, tEnd - tStart);
-      const fullTubeCenter = (tStart + tEnd) * 0.5;
       const effectiveWallH = isKa ? Math.max(wallH, 0.65 - seg.floorY + 0.5) : wallH;
+      const wallSpanStart = tStart - openLen * 0.7;
+      const wallSpanEnd = tEnd + openLen * 0.7;
+      void fullTubeLen;
       for (const side of [-1, 1]) {
-        const wall = new THREE.Mesh(
-          trackGeo(
-            seg.axis === 'x'
-              ? new THREE.BoxGeometry(fullTubeLen + openLen * 1.4, effectiveWallH, 0.48)
-              : new THREE.BoxGeometry(0.48, effectiveWallH, fullTubeLen + openLen * 1.4),
-          ),
-          tunnelWallMat,
-        );
-        wall.position.set(
-          seg.axis === 'x' ? fullTubeCenter : seg.crossCenter + side * (seg.halfWidth + 0.2),
-          seg.floorY + effectiveWallH * 0.5 - 0.3,
-          seg.axis === 'x' ? seg.crossCenter + side * (seg.halfWidth + 0.2) : fullTubeCenter,
-        );
-        lGroup.add(wall);
+        const wallCuts: Array<[number, number]> = mrtStations
+          .filter((s) => Math.sign((seg.axis === 'x' ? s.platformZ : s.platformX) - seg.crossCenter) === side)
+          .map((s) => {
+            const along = seg.axis === 'x' ? s.platformX : s.platformZ;
+            return [along - 15.2, along + 15.2];
+          });
 
-        const stripe = new THREE.Mesh(
-          trackGeo(
-            seg.axis === 'x'
-              ? new THREE.BoxGeometry(flatLen, 0.18, 0.1)
-              : new THREE.BoxGeometry(0.1, 0.18, flatLen),
-          ),
-          lineAccentMat,
-        );
-        stripe.position.set(
-          seg.axis === 'x' ? flatCenter : seg.crossCenter + side * (seg.halfWidth - 0.08),
-          seg.floorY + 1.4,
-          seg.axis === 'x' ? seg.crossCenter + side * (seg.halfWidth - 0.08) : flatCenter,
-        );
-        lGroup.add(stripe);
+        for (const [wStart, wEnd] of cutInterval(wallSpanStart, wallSpanEnd, wallCuts)) {
+          const wLen = wEnd - wStart;
+          const wCenter = (wStart + wEnd) * 0.5;
+          const wall = new THREE.Mesh(
+            trackGeo(
+              seg.axis === 'x'
+                ? new THREE.BoxGeometry(wLen, effectiveWallH, 0.48)
+                : new THREE.BoxGeometry(0.48, effectiveWallH, wLen),
+            ),
+            tunnelWallMat,
+          );
+          wall.position.set(
+            seg.axis === 'x' ? wCenter : seg.crossCenter + side * (seg.halfWidth + 0.2),
+            seg.floorY + effectiveWallH * 0.5 - 0.3,
+            seg.axis === 'x' ? seg.crossCenter + side * (seg.halfWidth + 0.2) : wCenter,
+          );
+          lGroup.add(wall);
+        }
+
+        for (const [sStart, sEnd] of cutInterval(flatStart, flatEnd, wallCuts)) {
+          const sLen = sEnd - sStart;
+          const sCenter = (sStart + sEnd) * 0.5;
+          const stripe = new THREE.Mesh(
+            trackGeo(
+              seg.axis === 'x'
+                ? new THREE.BoxGeometry(sLen, 0.18, 0.1)
+                : new THREE.BoxGeometry(0.1, 0.18, sLen),
+            ),
+            lineAccentMat,
+          );
+          stripe.position.set(
+            seg.axis === 'x' ? sCenter : seg.crossCenter + side * (seg.halfWidth - 0.08),
+            seg.floorY + 1.4,
+            seg.axis === 'x' ? seg.crossCenter + side * (seg.halfWidth - 0.08) : sCenter,
+          );
+          lGroup.add(stripe);
+        }
       }
 
       // Tunnel Ceiling LEDs along covered flat tunnel
@@ -848,7 +1127,7 @@ export function buildTransitWorld(
   }
 
   // =========================================================================
-  // 3. STATIONS (Street Entrance Kiosks + Underground MRT / Sky LRT / KA Platforms)
+  // 3. REALISTIC ARCHITECTURAL STATIONS & TERMINALS (MRT / LRT / KERETA API)
   // =========================================================================
   const buildStation = (st: RailStationSpec) => {
     const stGroup = new THREE.Group();
@@ -859,137 +1138,502 @@ export function buildTransitWorld(
         ? 'Akses Stasiun MRT Bawah Tanah [E]'
         : st.mode === 'lrt'
           ? 'Akses Stasiun LRT Layang [E]'
-          : 'Stasiun Kereta Api Antar Kota [E]';
+          : 'Terminal Kereta Api Antar Kota [E]';
 
     const accentMat = trackMat(
       new THREE.MeshStandardMaterial({
         color: st.accentColor,
         emissive: st.accentColor,
-        emissiveIntensity: 0.65,
-        roughness: 0.32,
+        emissiveIntensity: 0.62,
+        roughness: 0.3,
       }),
     );
     const signTex = trackTex(createTransitSignTexture(st.name, modeLabel, accentHex, modeBadge));
-    const signMat = trackMat(new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide }));
+    const signMat = trackMat(new THREE.MeshBasicMaterial({ map: signTex }));
+    const fidsTex = trackTex(createFidsBoardTexture(st.shortCode, st.name, accentHex, modeBadge));
+    const fidsMat = trackMat(new THREE.MeshBasicMaterial({ map: fidsTex }));
 
-    // 3A. Street-level Entrance Headhouse / Escalator Kiosk
-    const kiosk = new THREE.Group();
-    kiosk.position.set(st.entranceX, st.entranceY, st.entranceZ);
-    kiosk.rotation.y = st.entranceYaw;
-
-    const kBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.4, 0.18, 2.4)), darkConcreteMat);
-    kBase.position.y = 0.09;
-    const kBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.2, 2.8, 0.25)), darkConcreteMat);
-    kBack.position.set(0, 1.5, -0.95);
-    const kRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.7, 0.22, 2.7)), darkConcreteMat);
-    kRoof.position.set(0, 3.0, 0);
-    kRoof.castShadow = enableShadows;
-    const kStripe = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.76, 0.14, 2.76)), accentMat);
-    kStripe.position.set(0, 3.15, 0);
-    const kGlassL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.12, 2.6, 2.2)), glassMat);
-    kGlassL.position.set(-1.55, 1.5, 0);
-    const kGlassR = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.12, 2.6, 2.2)), glassMat);
-    kGlassR.position.set(1.55, 1.5, 0);
-    const kSign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.3, 0.92)), signMat);
-    kSign.position.set(0, 3.72, 0);
-    const kBeacon = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 14)), accentMat);
-    kBeacon.position.set(0, 0.2, 0.4);
-    kiosk.add(kBase, kBack, kRoof, kStripe, kGlassL, kGlassR, kSign, kBeacon);
-    stGroup.add(kiosk);
-
-    // 3B. Station Platform Deck (Subterranean MRT / Skyway LRT / Surface KA)
-    const plat = new THREE.Group();
-    plat.position.set(st.platformX, st.platformY, st.platformZ);
     const isX = st.axis === 'x';
-    const platLen = 28;
-    const platW = st.mode === 'mrt' ? 8.2 : 5.4;
-
-    const pFloor = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(isX ? platLen : platW, 0.55, isX ? platW : platLen)),
-      platformDeckMat,
-    );
-    pFloor.position.y = -0.275;
-    pFloor.receiveShadow = enableShadows;
-    plat.add(pFloor);
-
-    // Tactile yellow platform edge closest to track
     const dirToTrack = isX
       ? Math.sign(st.trackZ - st.platformZ) || 1
       : Math.sign(st.trackX - st.platformX) || 1;
+    const platYaw = isX ? (dirToTrack > 0 ? 0 : Math.PI) : dirToTrack > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+
+    // -----------------------------------------------------------------------
+    // 3A. STREET-LEVEL ARCHITECTURAL HEADHOUSE / CONCOURSE HALL / TOWER
+    // -----------------------------------------------------------------------
+    const headhouse = new THREE.Group();
+    headhouse.position.set(st.entranceX, st.entranceY, st.entranceZ);
+    headhouse.rotation.y = st.entranceYaw;
+
+    if (st.mode === 'mrt') {
+      // Modern Sloped Glass-and-Steel Escalator Entrance Pavilion
+      const plinth = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.2, 0.2, 2.5)), graniteMat);
+      plinth.position.y = 0.1;
+      headhouse.add(plinth);
+
+      // Sloped structural portal profile along local Z (-1.1..+1.1) extruded along X
+      const canopyShape = new THREE.Shape();
+      canopyShape.moveTo(-1.15, 0.2);
+      canopyShape.lineTo(-1.15, 3.35);
+      canopyShape.lineTo(1.15, 2.25);
+      canopyShape.lineTo(1.15, 2.0);
+      canopyShape.lineTo(-0.92, 3.05);
+      canopyShape.lineTo(-0.92, 0.2);
+      canopyShape.closePath();
+      const canopyGeo = trackGeo(
+        new THREE.ExtrudeGeometry(canopyShape, { depth: 4.8, bevelEnabled: false }),
+      );
+      canopyGeo.rotateY(Math.PI * 0.5);
+      canopyGeo.translate(-2.4, 0, 0);
+      const slopedShell = new THREE.Mesh(canopyGeo, bronzeSteelMat);
+      slopedShell.castShadow = enableShadows;
+      headhouse.add(slopedShell);
+
+      // Sloped clear-cyan skylight glass panes + 4 steel mullions
+      const glassRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.6, 0.08, 2.45)), skylightGlassMat);
+      glassRoof.position.set(0, 2.78, 0);
+      glassRoof.rotation.x = 0.44;
+      const sideGlassL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 2.35, 2.1)), glassMat);
+      sideGlassL.position.set(-2.3, 1.35, 0);
+      const sideGlassR = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 2.35, 2.1)), glassMat);
+      sideGlassR.position.set(2.3, 1.35, 0);
+      headhouse.add(glassRoof, sideGlassL, sideGlassR);
+
+      for (const mx of [-1.5, -0.5, 0.5, 1.5]) {
+        const rib = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.1, 0.16, 2.48)), brushedSteelMat);
+        rib.position.set(mx, 2.8, 0);
+        rib.rotation.x = 0.44;
+        headhouse.add(rib);
+      }
+
+      // Visible Descending Escalator Steps & Stainless Balustrades inside Pavilion
+      const shaftPit = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.2, 0.16, 1.5)), tunnelCeilingMat);
+      shaftPit.position.set(0, 0.16, -0.2);
+      headhouse.add(shaftPit);
+      for (let step = 0; step < 6; step++) {
+        const stMesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.6, 0.14, 0.24)), brushedSteelMat);
+        stMesh.position.set(-0.55, 0.22 - step * 0.08, -0.65 + step * 0.2);
+        headhouse.add(stMesh);
+      }
+      for (const bx of [-1.4, -0.2, 0.2, 1.4]) {
+        const rail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 0.72, 1.6)), brushedSteelMat);
+        rail.position.set(bx, 0.58, 0);
+        headhouse.add(rail);
+      }
+
+      // Illuminated MRT Totem Pylon & Back-to-Back Forward-Reading Fascia Signs
+      const pylon = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.46, 4.4, 0.36)), bronzeSteelMat);
+      pylon.position.set(2.55, 2.2, 0.85);
+      pylon.castShadow = enableShadows;
+      const pylonBand = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.5, 4.2, 0.12)), accentMat);
+      pylonBand.position.set(2.55, 2.2, 1.0);
+      const signHousing = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.5, 1.18, 0.16)), bronzeSteelMat);
+      signHousing.position.set(0, 3.65, -0.82);
+      const headerSignF = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.4, 1.1)), signMat);
+      headerSignF.position.set(0, 3.65, -0.73);
+      const headerSignB = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.4, 1.1)), signMat);
+      headerSignB.position.set(0, 3.65, -0.91);
+      headerSignB.rotation.y = Math.PI;
+      const glowPad = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 16)), accentMat);
+      glowPad.position.set(0.65, 0.22, 0.65);
+      headhouse.add(pylon, pylonBand, signHousing, headerSignF, headerSignB, glowPad);
+    } else if (st.mode === 'lrt') {
+      // Multi-Story Glass Lift & Escalator Headhouse Tower connecting cleanly up to Elevated Platform
+      const towerH = Math.max(10.5, st.platformY - st.entranceY + 3.4);
+      const plinth = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.4, 0.24, 2.4)), graniteMat);
+      plinth.position.y = 0.12;
+      headhouse.add(plinth);
+
+      // 4 Structural Steel Corner H-Columns
+      for (const cx of [-1.45, 1.45]) {
+        for (const cz of [-1.0, 1.0]) {
+          const col = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, towerH, 0.22)), bronzeSteelMat);
+          col.position.set(cx, towerH * 0.5, cz);
+          col.castShadow = enableShadows;
+          headhouse.add(col);
+        }
+      }
+      // Curtain Glass Tower Shaft + Horizontal Steel Floor Bands + Illuminated Elevator Core
+      const towerGlass = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.8, towerH - 0.6, 1.9)),
+        glassMat,
+      );
+      towerGlass.position.set(0, towerH * 0.5, 0);
+      const elevatorCore = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(1.15, towerH - 1.2, 1.05)),
+        warmLobbyMat,
+      );
+      elevatorCore.position.set(-0.55, towerH * 0.5, 0);
+      headhouse.add(towerGlass, elevatorCore);
+
+      for (let fy = 3.2; fy < towerH; fy += 3.4) {
+        const band = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.15, 0.22, 2.15)), bronzeSteelMat);
+        band.position.set(0, fy, 0);
+        headhouse.add(band);
+      }
+
+      // Enclosed Glazed Skybridge Corridor linking tower directly onto elevated platform deck
+      const toPlatX = st.platformX - st.entranceX;
+      const toPlatZ = st.platformZ - st.entranceZ;
+      const bridgeSpan = Math.max(2.6, Math.hypot(toPlatX, toPlatZ) + 0.9);
+      const bridgeYaw = Math.atan2(-toPlatX, -toPlatZ);
+      const bridgeGroup = new THREE.Group();
+      bridgeGroup.position.set(
+        (st.entranceX + st.platformX) * 0.5,
+        st.platformY,
+        (st.entranceZ + st.platformZ) * 0.5,
+      );
+      bridgeGroup.rotation.y = bridgeYaw;
+      const skybridgeFloor = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(3.1, 0.35, bridgeSpan)),
+        darkConcreteMat,
+      );
+      skybridgeFloor.position.set(0, -0.18, 0);
+      const skybridgeGlass = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.9, 2.6, bridgeSpan - 0.15)),
+        skylightGlassMat,
+      );
+      skybridgeGlass.position.set(0, 1.3, 0);
+      const skybridgeRoof = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(3.3, 0.28, bridgeSpan + 0.15)),
+        shedZincMat,
+      );
+      skybridgeRoof.position.set(0, 2.72, 0);
+      bridgeGroup.add(skybridgeFloor, skybridgeGlass, skybridgeRoof);
+      stGroup.add(bridgeGroup);
+
+      // Street-level Arrival Marquee Canopy + Glowing Station Sign facing away from platform toward sidewalk
+      const streetDirX = -Math.sign(toPlatX);
+      const streetDirZ = -Math.sign(toPlatZ);
+      const streetGroup = new THREE.Group();
+      streetGroup.position.set(st.entranceX, st.entranceY, st.entranceZ);
+      streetGroup.rotation.y = Math.atan2(streetDirX, streetDirZ);
+      const marquee = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.8, 0.24, 1.8)), bronzeSteelMat);
+      marquee.position.set(0, 3.25, 1.15);
+      const marqueeAccent = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.86, 0.12, 1.86)), accentMat);
+      marqueeAccent.position.set(0, 3.4, 1.15);
+      const headerSign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.5, 0.95)), signMat);
+      headerSign.position.set(0, 4.15, 1.05);
+      const glowPad = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.4, 0.4, 0.08, 16)), accentMat);
+      glowPad.position.set(0.65, 0.25, 0.72);
+      streetGroup.add(marquee, marqueeAccent, headerSign, glowPad);
+      stGroup.add(streetGroup);
+    } else {
+      // KERETA API GRAND INTERCITY TERMINAL CONCOURSE HALL
+      const hallW = 15.6;
+      const hallH = 4.9;
+      const plinth = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(hallW + 1.2, 0.26, 3.2)), graniteMat);
+      plinth.position.set(0, 0.13, 0);
+      plinth.receiveShadow = enableShadows;
+      headhouse.add(plinth);
+
+      // Warm illuminated interior concourse volume + recessed glass curtain facade
+      const lobbyGlow = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(hallW - 1.2, hallH - 0.8, 1.8)),
+        warmLobbyMat,
+      );
+      lobbyGlow.position.set(0, hallH * 0.5, -0.2);
+      const facadeGlass = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(hallW - 0.4, hallH - 0.6, 2.35)),
+        skylightGlassMat,
+      );
+      facadeGlass.position.set(0, hallH * 0.5, 0);
+      headhouse.add(lobbyGlow, facadeGlass);
+
+      // Vertical architectural bronze-steel mullions along concourse facade
+      for (let mx = -hallW * 0.5 + 0.4; mx <= hallW * 0.5 - 0.4; mx += 2.45) {
+        const mullion = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, hallH, 2.55)), bronzeSteelMat);
+        mullion.position.set(mx, hallH * 0.5, 0);
+        mullion.castShadow = enableShadows;
+        headhouse.add(mullion);
+      }
+
+      // Grand Sweeping Curved Roof Canopy + Street Arrival Portico
+      const mainRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(hallW + 1.4, 0.42, 3.4)), shedZincMat);
+      mainRoof.position.set(0, hallH + 0.15, 0);
+      mainRoof.castShadow = enableShadows;
+      const porticoRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.5, 0.24, 2.1)), bronzeSteelMat);
+      porticoRoof.position.set(0, 3.35, 1.45);
+      porticoRoof.rotation.x = 0.08;
+      const porticoAccent = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.6, 0.12, 0.16)), accentMat);
+      porticoAccent.position.set(0, 3.3, 2.48);
+      headhouse.add(mainRoof, porticoRoof, porticoAccent);
+
+      // Automatic Ticket Turnstile Barriers inside Concourse Passage
+      for (const tx of [-2.4, -0.8, 0.8, 2.4]) {
+        const gate = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 0.95, 1.05)), brushedSteelMat);
+        gate.position.set(tx, 0.68, -0.65);
+        const flap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.55, 0.68, 0.06)), accentMat);
+        flap.position.set(tx + 0.32, 0.66, -0.65);
+        headhouse.add(gate, flap);
+      }
+
+      // Iconic Railway Clock Tower (at left wing of Concourse)
+      const tower = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.75, 8.8, 1.75)), graniteMat);
+      tower.position.set(-hallW * 0.5 + 0.3, 4.4, 0.15);
+      tower.castShadow = enableShadows;
+      const towerCrown = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.05, 0.48, 2.05)), accentMat);
+      towerCrown.position.set(-hallW * 0.5 + 0.3, 8.9, 0.15);
+      const clockFaceF = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.62, 18)), sharedClockMat);
+      clockFaceF.position.set(-hallW * 0.5 + 0.3, 7.65, 1.05);
+      const clockFaceR = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.62, 18)), sharedClockMat);
+      clockFaceR.position.set(-hallW * 0.5 + 1.2, 7.65, 0.15);
+      clockFaceR.rotation.y = Math.PI * 0.5;
+      headhouse.add(tower, towerCrown, clockFaceF, clockFaceR);
+
+      // Large Backlit Station Header Fascia & Boarding Beacon
+      const headerSign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(7.2, 1.55)), signMat);
+      headerSign.position.set(0.8, hallH + 1.1, 0.85);
+      const glowPad = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 16)), accentMat);
+      glowPad.position.set(0, 0.28, 1.15);
+      headhouse.add(headerSign, glowPad);
+    }
+    stGroup.add(headhouse);
+
+    // -----------------------------------------------------------------------
+    // 3B. STATION PLATFORM & TERMINAL TRAIN SHED / VAULTED CAVERN / SKY CANOPY
+    // -----------------------------------------------------------------------
+    const plat = new THREE.Group();
+    plat.position.set(st.platformX, st.platformY, st.platformZ);
+    const platLen = 30;
+    const platW = st.mode === 'mrt' ? 8.2 : 5.4;
+
+    const pFloor = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(isX ? platLen : platW, 0.58, isX ? platW : platLen)),
+      platformDeckMat,
+    );
+    pFloor.position.y = -0.29;
+    pFloor.receiveShadow = enableShadows;
+    plat.add(pFloor);
+
+    // Granite Platform Coping & Tactile Yellow Safety Strip
     const safetyLine = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(isX ? platLen - 0.6 : 0.35, 0.04, isX ? 0.35 : platLen - 0.6)),
+      trackGeo(new THREE.BoxGeometry(isX ? platLen - 0.6 : 0.36, 0.04, isX ? 0.36 : platLen - 0.6)),
       yellowLineMat,
     );
     safetyLine.position.set(
-      isX ? 0 : dirToTrack * (platW * 0.5 - 0.45),
+      isX ? 0 : dirToTrack * (platW * 0.5 - 0.42),
       0.02,
-      isX ? dirToTrack * (platW * 0.5 - 0.45) : 0,
+      isX ? dirToTrack * (platW * 0.5 - 0.42) : 0,
     );
     plat.add(safetyLine);
 
-    // Platform canopy / MRT underground ceiling & columns
-    const canopyH = st.mode === 'mrt' ? 3.55 : 3.75;
-    const pRoof = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(isX ? platLen : platW + 1.2, 0.36, isX ? platW + 1.2 : platLen)),
-      st.mode === 'mrt' ? tunnelCeilingMat : darkConcreteMat,
-    );
-    pRoof.position.y = canopyH;
-    plat.add(pRoof);
+    if (st.mode === 'train') {
+      // VAULTED BARREL-ARCH STEEL-TRUSS TRAIN SHED spanning Platform + Track
+      const shedW = 10.6;
+      const shedCenterOffset = dirToTrack * 2.15;
+      const halfShedW = shedW * 0.5;
+      const archCrownY = 6.75;
+      const springY = 4.0;
 
-    // Light strip under platform canopy
-    const pLight = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(isX ? platLen - 3 : 0.42, 0.1, isX ? 0.42 : platLen - 3)),
-      ledStripMat,
-    );
-    pLight.position.y = canopyH - 0.22;
-    plat.add(pLight);
+      // Extruded curved arch vault along local Z (length platLen), then rotated if isX
+      const archGroup = new THREE.Group();
+      archGroup.position.set(isX ? 0 : shedCenterOffset, 0, isX ? shedCenterOffset : 0);
+      if (isX) archGroup.rotation.y = Math.PI * 0.5;
 
-    // Columns + Back Screen Wall + Station Sign
-    for (const cOff of [-10, 0, 10]) {
-      const col = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.28, canopyH, 10)), guardrailMat);
-      col.position.set(
-        isX ? cOff : -dirToTrack * (platW * 0.5 - 0.6),
-        canopyH * 0.5,
-        isX ? -dirToTrack * (platW * 0.5 - 0.6) : cOff,
+      // Translucent central skylight vault + solid dark zinc side roof skirts
+      const vaultShape = new THREE.Shape();
+      vaultShape.moveTo(-halfShedW, springY);
+      vaultShape.quadraticCurveTo(0, archCrownY + 1.25, halfShedW, springY);
+      vaultShape.lineTo(halfShedW, springY + 0.24);
+      vaultShape.quadraticCurveTo(0, archCrownY + 1.52, -halfShedW, springY + 0.24);
+      vaultShape.closePath();
+
+      const vaultGeo = trackGeo(
+        new THREE.ExtrudeGeometry(vaultShape, {
+          depth: platLen,
+          bevelEnabled: false,
+          curveSegments: 16,
+        }),
       );
-      plat.add(col);
+      vaultGeo.translate(0, 0, -platLen * 0.5);
+      const vaultRoof = new THREE.Mesh(vaultGeo, skylightGlassMat);
+      vaultRoof.castShadow = enableShadows;
+      archGroup.add(vaultRoof);
+
+      // Ribbed Steel Arch Trusses + Columns at both sides (every 5.8m)
+      const trussGeo = trackGeo(
+        new THREE.TorusGeometry(halfShedW, 0.16, 6, 18, Math.PI),
+      );
+      for (let rz = -12; rz <= 12; rz += 6) {
+        const rib = new THREE.Mesh(trussGeo, bronzeSteelMat);
+        rib.position.set(0, springY - 0.25, rz);
+        rib.scale.set(1.0, (archCrownY - springY) / halfShedW + 0.25, 1.0);
+        archGroup.add(rib);
+
+        for (const sideX of [-halfShedW + 0.35, halfShedW - 0.35]) {
+          const col = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.2, 0.24, springY + 0.2, 8)), bronzeSteelMat);
+          col.position.set(sideX, (springY + 0.2) * 0.5, rz);
+          archGroup.add(col);
+        }
+      }
+
+      // Warm Longitudinal Purlin Light Strips + Edge Eaves Fascia
+      for (const sideX of [-halfShedW, halfShedW]) {
+        const eave = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.32, 0.48, platLen)), shedZincMat);
+        eave.position.set(sideX, springY + 0.12, 0);
+        const accentRim = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.36, 0.14, platLen)), accentMat);
+        accentRim.position.set(sideX, springY - 0.12, 0);
+        archGroup.add(eave, accentRim);
+      }
+      const soffitLed = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.38, 0.12, platLen - 2)), ledStripMat);
+      soffitLed.position.set(-1.9, archCrownY - 0.6, 0);
+      archGroup.add(soffitLed);
+      plat.add(archGroup);
+    } else if (st.mode === 'mrt') {
+      // SUBTERRANEAN VAULTED MRT CONCOURSE CAVERN + FULL PLATFORM SCREEN DOORS (PSD)
+      const vaultSpan = 13.4;
+      const halfV = vaultSpan * 0.5;
+      const cavernCenterOffset = dirToTrack * 2.1;
+
+      const cavernGroup = new THREE.Group();
+      cavernGroup.position.set(isX ? 0 : cavernCenterOffset, 0, isX ? cavernCenterOffset : 0);
+      if (isX) cavernGroup.rotation.y = Math.PI * 0.5;
+
+      // Coffered Concrete Cavern Shell
+      const cavShape = new THREE.Shape();
+      cavShape.moveTo(-halfV, -0.3);
+      cavShape.lineTo(-halfV, 3.0);
+      cavShape.quadraticCurveTo(0, 5.4, halfV, 3.0);
+      cavShape.lineTo(halfV, -0.3);
+      cavShape.lineTo(halfV - 0.45, -0.3);
+      cavShape.lineTo(halfV - 0.45, 2.85);
+      cavShape.quadraticCurveTo(0, 5.05, -halfV + 0.45, 2.85);
+      cavShape.lineTo(-halfV + 0.45, -0.3);
+      cavShape.closePath();
+      const cavGeo = trackGeo(
+        new THREE.ExtrudeGeometry(cavShape, { depth: platLen, bevelEnabled: false, curveSegments: 14 }),
+      );
+      cavGeo.translate(0, 0, -platLen * 0.5);
+      const cavMesh = new THREE.Mesh(cavGeo, tunnelCeilingMat);
+      cavernGroup.add(cavMesh);
+
+      // Structural Cavern Ribs + Cove LED Strips
+      for (let rz = -12; rz <= 12; rz += 6) {
+        const rib = new THREE.Mesh(
+          trackGeo(new THREE.TorusGeometry(halfV - 0.5, 0.18, 6, 16, Math.PI)),
+          darkConcreteMat,
+        );
+        rib.position.set(0, 2.7, rz);
+        rib.scale.set(1.0, 0.34, 1.0);
+        cavernGroup.add(rib);
+      }
+      const coveLight = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.48, 0.12, platLen - 2)), ledStripMat);
+      coveLight.position.set(-2.0, 3.72, 0);
+      cavernGroup.add(coveLight);
+      plat.add(cavernGroup);
+
+      // Full Framed Platform Screen Doors (PSD) with header fascia & sliding glass bay mullions
+      const psdOffset = dirToTrack * (platW * 0.5 - 0.18);
+      const psdGroup = new THREE.Group();
+      psdGroup.position.set(isX ? 0 : psdOffset, 0, isX ? psdOffset : 0);
+      if (!isX) psdGroup.rotation.y = Math.PI * 0.5;
+
+      const psdGlass = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(platLen - 1.5, 2.25, 0.12)), glassMat);
+      psdGlass.position.y = 1.15;
+      const psdHeader = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(platLen - 1.2, 0.38, 0.24)), bronzeSteelMat);
+      psdHeader.position.y = 2.42;
+      const psdAccent = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(platLen - 1.2, 0.12, 0.28)), accentMat);
+      psdAccent.position.y = 2.66;
+      psdGroup.add(psdGlass, psdHeader, psdAccent);
+
+      for (let px = -13; px <= 13; px += 3.25) {
+        const post = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 2.55, 0.22)), brushedSteelMat);
+        post.position.set(px, 1.28, 0);
+        psdGroup.add(post);
+      }
+      plat.add(psdGroup);
+    } else {
+      // LRT CANTILEVERED BUTTERFLY-WING SKY CONCOURSE CANOPY
+      const canopyGroup = new THREE.Group();
+      if (isX) canopyGroup.rotation.y = Math.PI * 0.5;
+
+      // Sculpted Gull/Butterfly Roof Profile spanning across platform width (6.8m)
+      const bfShape = new THREE.Shape();
+      bfShape.moveTo(-3.4, 4.15);
+      bfShape.lineTo(0, 3.45);
+      bfShape.lineTo(3.5, 4.25);
+      bfShape.lineTo(3.5, 4.48);
+      bfShape.lineTo(0, 3.72);
+      bfShape.lineTo(-3.4, 4.38);
+      bfShape.closePath();
+      const bfGeo = trackGeo(
+        new THREE.ExtrudeGeometry(bfShape, { depth: platLen, bevelEnabled: false }),
+      );
+      bfGeo.translate(0, 0, -platLen * 0.5);
+      const bfRoof = new THREE.Mesh(bfGeo, shedZincMat);
+      bfRoof.castShadow = enableShadows;
+      canopyGroup.add(bfRoof);
+
+      // Y-Shaped Steel V-Strut Columns down platform spine
+      for (const cz of [-10, 0, 10]) {
+        const trunk = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.22, 0.26, 2.3, 10)), bronzeSteelMat);
+        trunk.position.set(-0.3, 1.15, cz);
+        const armL = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.12, 0.16, 1.9, 8)), bronzeSteelMat);
+        armL.position.set(-1.0, 3.05, cz);
+        armL.rotation.z = 0.52;
+        const armR = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.12, 0.16, 1.9, 8)), bronzeSteelMat);
+        armR.position.set(0.4, 3.05, cz);
+        armR.rotation.z = -0.52;
+        canopyGroup.add(trunk, armL, armR);
+      }
+
+      // Tempered Glass Back Windscreen & Trackside Half-Height Safety Rail
+      const windscreen = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.12, 2.4, platLen - 1.5)), glassMat);
+      windscreen.position.set((isX ? dirToTrack : -dirToTrack) * (platW * 0.5 - 0.15), 1.25, 0);
+      const soffitLed = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.36, 0.1, platLen - 2)), ledStripMat);
+      soffitLed.position.set(0, 3.42, 0);
+      canopyGroup.add(windscreen, soffitLed);
+      plat.add(canopyGroup);
     }
 
-    const pSign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.6, 1.35)), signMat);
+    // Station Name Sign, Suspended Digital FIDS Departure Display & Benches (Shared High-Detail Props)
+    const pSign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(6.2, 1.45)), signMat);
     pSign.position.set(
-      isX ? 0 : -dirToTrack * (platW * 0.45),
-      2.65,
-      isX ? -dirToTrack * (platW * 0.45) : 0,
+      isX ? -4.5 : -dirToTrack * (platW * 0.42),
+      2.75,
+      isX ? -dirToTrack * (platW * 0.42) : -4.5,
     );
-    pSign.rotation.y = isX ? (dirToTrack > 0 ? 0 : Math.PI) : dirToTrack > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+    pSign.rotation.y = platYaw;
     plat.add(pSign);
 
-    // Glass barrier on MRT platform edge (modern safety doors frame)
-    if (st.mode === 'mrt') {
-      const psd = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(isX ? platLen - 2 : 0.12, 1.55, isX ? 0.12 : platLen - 2)),
-        glassMat,
-      );
-      psd.position.set(
-        isX ? 0 : dirToTrack * (platW * 0.5 - 0.18),
-        0.78,
-        isX ? dirToTrack * (platW * 0.5 - 0.18) : 0,
-      );
-      plat.add(psd);
-    }
+    const fidsHousing = new THREE.Group();
+    fidsHousing.position.set(
+      isX ? 4.5 : 0,
+      2.85,
+      isX ? 0 : 4.5,
+    );
+    fidsHousing.rotation.y = platYaw;
+    const fidsBox = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.9, 1.52, 0.14)), bronzeSteelMat);
+    const fidsFaceF = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.8, 1.45)), fidsMat);
+    fidsFaceF.position.z = 0.08;
+    const fidsFaceB = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.8, 1.45)), fidsMat);
+    fidsFaceB.position.z = -0.08;
+    fidsFaceB.rotation.y = Math.PI;
+    fidsHousing.add(fidsBox, fidsFaceF, fidsFaceB);
+    plat.add(fidsHousing);
 
-    // Platform benches & accent stripe
-    for (const bOff of [-6, 6]) {
-      const bench = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(isX ? 2.4 : 0.65, 0.45, isX ? 0.65 : 2.4)),
+    for (const bOff of [-6.5, 6.5]) {
+      const benchSeat = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(isX ? 2.6 : 0.68, 0.12, isX ? 0.68 : 2.6)),
+        brushedSteelMat,
+      );
+      benchSeat.position.set(
+        isX ? bOff : -dirToTrack * (platW * 0.24),
+        0.48,
+        isX ? -dirToTrack * (platW * 0.24) : bOff,
+      );
+      const benchBase = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(isX ? 2.1 : 0.42, 0.38, isX ? 0.42 : 2.1)),
         accentMat,
       );
-      bench.position.set(
-        isX ? bOff : -dirToTrack * (platW * 0.25),
-        0.25,
-        isX ? -dirToTrack * (platW * 0.25) : bOff,
+      benchBase.position.set(
+        isX ? bOff : -dirToTrack * (platW * 0.24),
+        0.22,
+        isX ? -dirToTrack * (platW * 0.24) : bOff,
       );
-      plat.add(bench);
+      plat.add(benchSeat, benchBase);
     }
 
     stGroup.add(plat);

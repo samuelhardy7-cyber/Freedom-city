@@ -122,6 +122,11 @@ import {
   saveGameToStorage,
 } from './saveSystem';
 import {
+  computeStableCameraFov,
+  shouldApplyRendererResize,
+  type CameraFovMode,
+} from './viewportUtils';
+import {
   buildInteriorScene,
   type BuiltInterior,
 } from './interiorBuilder';
@@ -188,6 +193,7 @@ import {
   evaluateRailLinePose,
   findNearestBoardableTrain,
   findNearestStationEntrance,
+  getRoadTunnelGroundAt,
   getStationStopDistance,
   getTransitZoneAt,
   isInsideDrySubterraneanSpace,
@@ -605,14 +611,18 @@ export class UrbanWorldEngine {
 
   private disposeCallbacks: Array<() => void> = [];
   private resizeObserver: ResizeObserver | null = null;
+  private lastViewportWidth = 0;
+  private lastViewportHeight = 0;
 
   constructor(container: HTMLElement, callbacks: EngineCallbacks, autostart: boolean) {
     this.container = container;
     this.callbacks = callbacks;
     this.isSoftwareGl = detectSoftwareGl();
 
-    const width = Math.max(container.clientWidth, window.innerWidth, 320);
-    const height = Math.max(container.clientHeight, window.innerHeight, 240);
+    const width = Math.max(container.clientWidth || window.innerWidth || 320, 240);
+    const height = Math.max(container.clientHeight || window.innerHeight || 240, 240);
+    this.lastViewportWidth = width;
+    this.lastViewportHeight = height;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
@@ -628,6 +638,7 @@ export class UrbanWorldEngine {
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
+    this.renderer.domElement.style.touchAction = 'none';
     this.renderer.domElement.tabIndex = 0;
     this.renderer.domElement.setAttribute('aria-label', 'Urban Life 3D City Viewport');
     container.appendChild(this.renderer.domElement);
@@ -636,7 +647,12 @@ export class UrbanWorldEngine {
     this.scene.background = new THREE.Color(0xd7e9f6);
     this.scene.fog = new THREE.FogExp2(0xd7e9f6, 0.0021);
 
-    this.camera = new THREE.PerspectiveCamera(62, width / height, 0.15, this.isSoftwareGl ? 240 : 1650);
+    this.camera = new THREE.PerspectiveCamera(
+      computeStableCameraFov(width, height, 'exterior'),
+      width / height,
+      0.15,
+      this.isSoftwareGl ? 240 : 1650,
+    );
 
     const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     const outdoorEnv = createOutdoorEnvScene();
@@ -965,30 +981,39 @@ export class UrbanWorldEngine {
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'mrt') {
-        this.playerState.x = -7.5;
-        this.playerState.z = -10.2;
-        this.playerState.y = getGroundHeightAt(-7.5, -10.2, CITY_LAYOUT);
-        this.playerState.yaw = 0;
-        this.playerState.cameraYaw = 0;
-        this.playerState.cameraPitch = 0.16;
+        this.playerState.x = -11.0;
+        this.playerState.z = -11.5;
+        this.playerState.y = getGroundHeightAt(-11.0, -11.5, CITY_LAYOUT);
+        this.playerState.yaw = Math.PI;
+        this.playerState.cameraYaw = Math.PI;
+        this.playerState.cameraPitch = 0.14;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'lrt') {
-        this.playerState.x = 18.0;
-        this.playerState.z = 46.2;
-        this.playerState.y = getGroundHeightAt(18.0, 46.2, CITY_LAYOUT);
-        this.playerState.yaw = Math.PI;
-        this.playerState.cameraYaw = Math.PI;
-        this.playerState.cameraPitch = 0.04;
+        this.playerState.x = 7.5;
+        this.playerState.z = 39.5;
+        this.playerState.y = getGroundHeightAt(7.5, 39.5, CITY_LAYOUT);
+        this.playerState.yaw = -Math.PI * 0.68;
+        this.playerState.cameraYaw = -Math.PI * 0.68;
+        this.playerState.cameraPitch = 0.05;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'kereta') {
-        this.playerState.x = -86.2;
-        this.playerState.z = 0.0;
-        this.playerState.y = getGroundHeightAt(-86.2, 0.0, CITY_LAYOUT);
-        this.playerState.yaw = Math.PI * 0.5;
-        this.playerState.cameraYaw = Math.PI * 0.5;
-        this.playerState.cameraPitch = 0.12;
+        this.playerState.x = -78.5;
+        this.playerState.z = 54.0;
+        this.playerState.y = getGroundHeightAt(-78.5, 54.0, CITY_LAYOUT);
+        this.playerState.yaw = Math.PI * 0.44;
+        this.playerState.cameraYaw = Math.PI * 0.44;
+        this.playerState.cameraPitch = 0.05;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'harbor') {
+        this.playerState.x = 87.5;
+        this.playerState.z = -21.0;
+        this.playerState.y = getGroundHeightAt(87.5, -21.0, CITY_LAYOUT);
+        this.playerState.yaw = -Math.PI * 0.5;
+        this.playerState.cameraYaw = -Math.PI * 0.5;
+        this.playerState.cameraPitch = 0.14;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else {
@@ -2440,8 +2465,7 @@ export class UrbanWorldEngine {
   public exitPhotoMode(): void {
     if (!this.photoState.active && this.previewMode !== 'photo') return;
     this.photoState = { ...this.photoState, active: false };
-    this.camera.fov = this.activeBlueprint ? 72 : 62;
-    this.camera.updateProjectionMatrix();
+    this.applyStableCameraFov(this.activeBlueprint ? 'interior' : 'exterior');
     this.callbacks.onPhotoModeChange?.({ ...this.photoState });
     this.setPreviewMode('none');
     this.audio.playUiClick();
@@ -2527,8 +2551,7 @@ export class UrbanWorldEngine {
         this.playerRig.root.visible = false;
       }
     } else {
-      this.camera.fov = this.activeBlueprint ? 72 : 62;
-      this.camera.updateProjectionMatrix();
+      this.applyStableCameraFov(this.activeBlueprint ? 'interior' : 'exterior');
       this.camInitialized = false;
       if (this.activeBlueprint) {
         this.snapInteriorCamera();
@@ -3949,8 +3972,7 @@ export class UrbanWorldEngine {
     delete document.body.dataset.interior;
     const gy = getGroundHeightAt(this.playerState.x, this.playerState.z, CITY_LAYOUT, this.playerState.y);
     animateCharacterRig(this.playerRig, this.playerState, gy, this.playerState.elapsedTime);
-    this.camera.fov = 62;
-    this.camera.updateProjectionMatrix();
+    this.applyStableCameraFov('exterior');
     this.camInitialized = false;
     this.snapCameraBehindPlayer();
     this.renderer.render(this.scene, this.camera);
@@ -4040,6 +4062,29 @@ export class UrbanWorldEngine {
 
     this.audio.playDoorClunk(true);
     this.pushHudSnapshot(true);
+  }
+
+  private getActiveCameraFovMode(): CameraFovMode {
+    if (this.previewMode === 'customize') return 'customize';
+    if (this.activeBlueprint) return 'interior';
+    if (this.playerMode === 'driving' || this.playerMode === 'entering') {
+      const v = this.getActiveVehicle();
+      if (v && VEHICLE_SPECS[v.kind].domain === 'air') return 'air';
+      return 'driving';
+    }
+    return 'exterior';
+  }
+
+  private applyStableCameraFov(mode?: CameraFovMode): void {
+    if (this.previewMode === 'photo' || this.photoState.active) return;
+    const resolvedMode = mode ?? this.getActiveCameraFovMode();
+    const w = this.lastViewportWidth || this.container.clientWidth || window.innerWidth || 1280;
+    const h = this.lastViewportHeight || this.container.clientHeight || window.innerHeight || 720;
+    const targetFov = computeStableCameraFov(w, h, resolvedMode);
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov = targetFov;
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   public rotateCameraBy(deltaYaw: number, deltaPitch: number): void {
@@ -4162,12 +4207,7 @@ export class UrbanWorldEngine {
 
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camTarget);
-
-    const targetFov = this.playerState.isSprinting ? 68 : 62;
-    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
-      this.camera.fov = dampValue(this.camera.fov, targetFov, 7, dt);
-      this.camera.updateProjectionMatrix();
-    }
+    this.applyStableCameraFov('exterior');
   }
 
   private getInteriorCameraFraming(floorInfo: FloorCeilingInfo) {
@@ -4216,8 +4256,7 @@ export class UrbanWorldEngine {
     this.camTarget.set(originX, originY, originZ);
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camTarget);
-    this.camera.fov = 72;
-    this.camera.updateProjectionMatrix();
+    this.applyStableCameraFov('interior');
     this.camInitialized = true;
   }
 
@@ -4299,13 +4338,7 @@ export class UrbanWorldEngine {
     this.camera.position.set(this.camPos.x + shakeX, this.camPos.y + shakeY, this.camPos.z);
     this.camera.lookAt(this.camTarget);
     this.playerState.cameraYaw = camYaw;
-
-    const speedRatio = Math.min(1, Math.abs(vehicle.speed) / spec.maxSpeed);
-    const targetFov = (isAir ? 68 : 64) + speedRatio * (isAir ? 10 : 12);
-    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
-      this.camera.fov = dampValue(this.camera.fov, targetFov, 6, dt);
-      this.camera.updateProjectionMatrix();
-    }
+    this.applyStableCameraFov(isAir ? 'air' : 'driving');
   }
 
   private getCustomizeCameraFraming() {
@@ -4332,6 +4365,7 @@ export class UrbanWorldEngine {
     this.camTarget.set(f.targetX, f.targetY, f.targetZ);
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camTarget);
+    this.applyStableCameraFov('customize');
     this.camInitialized = true;
   }
 
@@ -5248,12 +5282,26 @@ export class UrbanWorldEngine {
 
     const handleResize = () => {
       if (this.isDisposed) return;
-      const w = Math.max(this.container.clientWidth, window.innerWidth, 320);
-      const h = Math.max(this.container.clientHeight, window.innerHeight, 240);
+      const w = Math.max(this.container.clientWidth || window.innerWidth || 320, 240);
+      const h = Math.max(this.container.clientHeight || window.innerHeight || 240, 240);
+      if (!shouldApplyRendererResize(this.lastViewportWidth, this.lastViewportHeight, w, h)) {
+        return;
+      }
+      this.lastViewportWidth = w;
+      this.lastViewportHeight = h;
       this.camera.aspect = w / h;
+      if (this.previewMode !== 'photo' && !this.photoState.active) {
+        this.camera.fov = computeStableCameraFov(w, h, this.getActiveCameraFovMode());
+      }
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
       this.renderer.render(this.scene, this.camera);
+    };
+
+    const onWheelPreventZoom = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+      }
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -5262,9 +5310,11 @@ export class UrbanWorldEngine {
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('blur', onBlur);
     window.addEventListener('resize', handleResize);
+    window.visualViewport?.addEventListener('resize', handleResize);
     document.addEventListener('visibilitychange', onVisibilityChange);
     document.addEventListener('pointerlockchange', onPointerLockChange);
     canvas.addEventListener('mousedown', onMouseDown);
+    canvas.addEventListener('wheel', onWheelPreventZoom, { passive: false });
     canvas.addEventListener('touchstart', onTouchStart, { passive: true });
     canvas.addEventListener('touchmove', onTouchMove, { passive: true });
     canvas.addEventListener('touchend', onTouchEnd, { passive: true });
@@ -5284,9 +5334,11 @@ export class UrbanWorldEngine {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('resize', handleResize);
+      window.visualViewport?.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       document.removeEventListener('pointerlockchange', onPointerLockChange);
       canvas.removeEventListener('mousedown', onMouseDown);
+      canvas.removeEventListener('wheel', onWheelPreventZoom);
       canvas.removeEventListener('touchstart', onTouchStart);
       canvas.removeEventListener('touchmove', onTouchMove);
       canvas.removeEventListener('touchend', onTouchEnd);

@@ -7,6 +7,7 @@ import { FlightDepartureModal } from './components/FlightDepartureModal';
 import { GameHud } from './components/GameHud';
 import { GarageModal } from './components/GarageModal';
 import { NpcChatModal } from './components/NpcChatModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { PauseModal } from './components/PauseModal';
 import { PhotoModeOverlay } from './components/PhotoModeOverlay';
 import { PlayerQuizModal } from './components/PlayerQuizModal';
@@ -648,6 +649,35 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [phase, activeModal, photoState.hideUi, setModal, openSecretTeacherAccess]);
+
+  // Prevent accidental browser pinch-zoom, iOS gesture zoom, or Ctrl+Wheel zoom across consoles
+  useEffect(() => {
+    const preventZoomGesture = (e: Event) => {
+      e.preventDefault();
+    };
+    const preventCtrlWheelZoom = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+      }
+    };
+    const preventZoomKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '-' || e.key === '=' || e.key === '0')) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('gesturestart', preventZoomGesture, { passive: false });
+    document.addEventListener('gesturechange', preventZoomGesture, { passive: false });
+    document.addEventListener('gestureend', preventZoomGesture, { passive: false });
+    window.addEventListener('wheel', preventCtrlWheelZoom, { passive: false });
+    window.addEventListener('keydown', preventZoomKey);
+    return () => {
+      document.removeEventListener('gesturestart', preventZoomGesture);
+      document.removeEventListener('gesturechange', preventZoomGesture);
+      document.removeEventListener('gestureend', preventZoomGesture);
+      window.removeEventListener('wheel', preventCtrlWheelZoom);
+      window.removeEventListener('keydown', preventZoomKey);
+    };
+  }, []);
 
   // Sync interior visits & CITY TOWER climb progress to authoritative player profile for badges/leaderboard
   useEffect(() => {
@@ -1536,6 +1566,7 @@ export default function App() {
 
   return (
     <main className="relative w-full h-full overflow-hidden bg-slate-950">
+      <OfflineIndicator />
       {/* Isolated WebGL mount container */}
       <div
         ref={canvasMountRef}

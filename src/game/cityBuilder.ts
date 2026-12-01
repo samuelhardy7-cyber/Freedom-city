@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildExteriorEntranceDoor, type ExteriorDoorRig } from './interiorBuilder';
 import type { CityTextures } from './textures';
 import {
+  getAllWaterSurfaceCutouts,
   getCitySurfaceCutouts,
   RAIL_LINES,
   ROAD_TUNNELS,
@@ -141,8 +142,7 @@ export function buildCityScene(
       depthWrite: false,
     }),
   );
-  const waterCutoutChecks = layout.cities
-    .flatMap((c) => getCitySurfaceCutouts(c))
+  const waterCutoutChecks = getAllWaterSurfaceCutouts(layout.cities)
     .map(
       (r) =>
         `if (vWaterWorldPos.x >= ${r.minX.toFixed(1)} && vWaterWorldPos.x <= ${r.maxX.toFixed(1)} && vWaterWorldPos.z >= ${r.minZ.toFixed(1)} && vWaterWorldPos.z <= ${r.maxZ.toFixed(1)}) discard;`,
@@ -1155,7 +1155,7 @@ export function buildCityScene(
     }
   }
 
-  // Harbor Industrial Wharf (x = 89..103.5, z = -86..-14) + 2 Tall Gantry Cranes
+  // Harbor Industrial Wharf (x = 89..103.5, z = -86..-14) + Cross-Braced Gantry Cranes
   const wharfDeck = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(15.2, 1.2, 74)),
     trackMat(new THREE.MeshStandardMaterial({ color: 0x7d838a, roughness: 0.88 })),
@@ -1164,13 +1164,30 @@ export function buildCityScene(
   wharfDeck.receiveShadow = enableShadows;
   group.add(wharfDeck);
 
+  // Concrete Seawall Skirt below Wharf down to Seabed
+  const wharfWall = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(14.8, 13.6, 73.2)),
+    underwaterRockWallMat,
+  );
+  wharfWall.position.set(96.1, -7.2, -50);
+  group.add(wharfWall);
+
   const craneSteelMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xd16128, roughness: 0.45, metalness: 0.45 }),
+    new THREE.MeshStandardMaterial({ color: 0xd16128, roughness: 0.42, metalness: 0.48 }),
+  );
+  const craneDarkMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.38, metalness: 0.72 }),
+  );
+  const craneCabMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe6edf5, roughness: 0.35 }),
+  );
+  const craneBeaconMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.9 }),
   );
   for (const cz of [-68, -34]) {
     const crane = new THREE.Group();
     crane.position.set(101.2, layout.sidewalkHeight, cz);
-    const legGeo = trackGeo(new THREE.BoxGeometry(0.65, 13.5, 0.65));
+    const legGeo = trackGeo(new THREE.BoxGeometry(0.62, 13.5, 0.62));
     for (const lx of [-2.2, 2.2]) {
       for (const lz of [-2.8, 2.8]) {
         const leg = new THREE.Mesh(legGeo, craneSteelMat);
@@ -1178,18 +1195,213 @@ export function buildCityScene(
         leg.castShadow = enableShadows;
         crane.add(leg);
       }
+      // Diagonal Cross-Brace Struts along crane portals
+      const braceA = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.24, 7.2)), craneDarkMat);
+      braceA.position.set(lx, 6.8, 0);
+      braceA.rotation.x = 0.72;
+      const braceB = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.24, 7.2)), craneDarkMat);
+      braceB.position.set(lx, 6.8, 0);
+      braceB.rotation.x = -0.72;
+      crane.add(braceA, braceB);
     }
-    const boom = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(18, 1.1, 1.4)), craneSteelMat);
-    boom.position.set(3.2, 13.8, 0);
+    // Cross-Tie Beams & Overhead Girder Boom + Hoist Trolley & Container Spreader
+    const crossTie = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.8, 0.5, 6.2)), craneSteelMat);
+    crossTie.position.set(0, 12.6, 0);
+    const boom = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(20.5, 1.05, 1.5)), craneSteelMat);
+    boom.position.set(3.8, 13.8, 0);
     boom.castShadow = enableShadows;
-    crane.add(boom);
-    const cab = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(2.2, 1.8, 2.2)),
-      trackMat(new THREE.MeshStandardMaterial({ color: 0xe6edf5, roughness: 0.35 })),
-    );
-    cab.position.set(1.5, 12.6, 0);
-    crane.add(cab);
+    const apex = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.25, 0.4, 4.2, 6)), craneSteelMat);
+    apex.position.set(-0.5, 16.0, 0);
+    const stayF = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(11.2, 0.14, 0.14)), craneDarkMat);
+    stayF.position.set(4.8, 15.8, 0);
+    stayF.rotation.z = -0.34;
+    const trolley = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.1, 0.65, 1.9)), craneDarkMat);
+    trolley.position.set(8.6, 13.0, 0);
+    const hoistCable = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.06, 0.06, 4.4, 6)), craneDarkMat);
+    hoistCable.position.set(8.6, 10.6, 0);
+    const spreader = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.4, 0.35, 3.6)), craneBeaconMat);
+    spreader.position.set(8.6, 8.3, 0);
+    const cab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.2, 1.8, 2.2)), craneCabMat);
+    cab.position.set(1.5, 12.4, 0);
+    const tipBeacon = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.24, 8, 8)), craneBeaconMat);
+    tipBeacon.position.set(13.8, 14.5, 0);
+    crane.add(crossTie, boom, apex, stayF, trolley, hoistCable, spreader, cab, tipBeacon);
     group.add(crane);
+  }
+
+  // Harbor Terminal Penumpang Pelabuhan Nusantara (x = 96.4, z = -21.0, matches harbor_ferry_terminal collider)
+  {
+    const ferryTerm = new THREE.Group();
+    ferryTerm.position.set(96.4, layout.sidewalkHeight, -21.0);
+
+    const termPlinth = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(5.4, 0.24, 8.6)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.65 })),
+    );
+    termPlinth.position.y = 0.12;
+    termPlinth.receiveShadow = enableShadows;
+
+    const lobbyCore = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(4.0, 3.5, 7.2)),
+      trackMat(new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.42,
+        roughness: 0.35,
+      })),
+    );
+    lobbyCore.position.y = 1.95;
+
+    const glassHall = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(4.65, 3.6, 7.8)),
+      trackMat(new THREE.MeshStandardMaterial({
+        color: 0x7dd3fc,
+        transparent: true,
+        opacity: 0.52,
+        roughness: 0.14,
+        metalness: 0.58,
+      })),
+    );
+    glassHall.position.y = 2.0;
+
+    // Curtain-wall Steel Mullions
+    for (const mz of [-3.7, -1.85, 0, 1.85, 3.7]) {
+      for (const mx of [-2.35, 2.35]) {
+        const mullion = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 3.75, 0.18)), craneDarkMat);
+        mullion.position.set(mx, 2.0, mz);
+        mullion.castShadow = enableShadows;
+        ferryTerm.add(mullion);
+      }
+    }
+
+    // Wave-Curved Maritime Canopy Roof (Extruded dual wave along X, spanning Z)
+    const waveShape = new THREE.Shape();
+    waveShape.moveTo(-4.7, 3.85);
+    waveShape.quadraticCurveTo(-2.35, 4.95, 0, 4.15);
+    waveShape.quadraticCurveTo(2.35, 3.45, 4.7, 4.45);
+    waveShape.lineTo(4.7, 4.72);
+    waveShape.quadraticCurveTo(2.35, 3.72, 0, 4.42);
+    waveShape.quadraticCurveTo(-2.35, 5.22, -4.7, 4.12);
+    waveShape.closePath();
+    const waveGeo = trackGeo(
+      new THREE.ExtrudeGeometry(waveShape, { depth: 6.4, bevelEnabled: false, curveSegments: 14 }),
+    );
+    waveGeo.rotateY(Math.PI * 0.5);
+    waveGeo.translate(-3.2, 0, 0);
+    const waveRoof = new THREE.Mesh(
+      waveGeo,
+      trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.25 })),
+    );
+    waveRoof.castShadow = enableShadows;
+
+    // Maritime Navigation Beacon Mast & Illuminated Harbor Sign
+    const mastPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.12, 2.4, 8)), craneDarkMat);
+    mastPole.position.set(0, 5.6, -2.8);
+    const mastLight = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.22, 10, 10)), craneBeaconMat);
+    mastLight.position.set(0, 6.85, -2.8);
+
+    const hCanvas = document.createElement('canvas');
+    hCanvas.width = 512;
+    hCanvas.height = 128;
+    const hCtx = hCanvas.getContext('2d');
+    if (hCtx) {
+      hCtx.fillStyle = '#0c4a6e';
+      hCtx.fillRect(0, 0, 512, 128);
+      hCtx.fillStyle = '#38bdf8';
+      hCtx.fillRect(0, 0, 512, 12);
+      hCtx.fillRect(0, 116, 512, 12);
+      hCtx.fillStyle = '#f8fafc';
+      hCtx.font = 'bold 30px sans-serif';
+      hCtx.textAlign = 'center';
+      hCtx.textBaseline = 'middle';
+      hCtx.fillText('PELABUHAN NUSANTARA', 256, 48);
+      hCtx.fillStyle = '#bae6fd';
+      hCtx.font = 'bold 20px sans-serif';
+      hCtx.fillText('TERMINAL PENUMPANG & DERMAGA FERI', 256, 90);
+    }
+    const hTex = trackTex(new THREE.CanvasTexture(hCanvas));
+    hTex.colorSpace = THREE.SRGBColorSpace;
+    const hSignMat = trackMat(new THREE.MeshBasicMaterial({ map: hTex, side: THREE.DoubleSide }));
+    const hSignW = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.6, 1.12)), hSignMat);
+    hSignW.position.set(-2.55, 3.26, 0);
+    hSignW.rotation.y = -Math.PI * 0.5;
+    const hSignE = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.6, 1.12)), hSignMat);
+    hSignE.position.set(2.55, 3.26, 0);
+    hSignE.rotation.y = Math.PI * 0.5;
+
+    ferryTerm.add(termPlinth, lobbyCore, glassHall, waveRoof, mastPole, mastLight, hSignW, hSignE);
+    group.add(ferryTerm);
+  }
+
+  // Harbor Ferry Boarding Pontoon (x = 103..109.5, z = -25..-17) + Moored 3D Passenger Ferry Ship
+  {
+    const pontoonGroup = new THREE.Group();
+    const pontoonDeck = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(6.4, 0.36, 7.8)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.78 })),
+    );
+    pontoonDeck.position.set(106.3, layout.sidewalkHeight - 0.16, -21.0);
+    pontoonDeck.receiveShadow = enableShadows;
+    pontoonGroup.add(pontoonDeck);
+
+    const pontoonPilings = trackGeo(new THREE.CylinderGeometry(0.24, 0.28, 14.5, 8));
+    for (const px of [104.2, 108.8]) {
+      for (const pz of [-24.4, -17.6]) {
+        const pile = new THREE.Mesh(pontoonPilings, craneDarkMat);
+        pile.position.set(px, -6.5, pz);
+        const bollard = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.2, 0.55, 8)), craneBeaconMat);
+        bollard.position.set(px, layout.sidewalkHeight + 0.28, pz);
+        pontoonGroup.add(pile, bollard);
+      }
+    }
+    group.add(pontoonGroup);
+
+    // Moored 3D Kapal Feri Penumpang at x = 113.8, z = -21.0
+    const ferryShip = new THREE.Group();
+    ferryShip.position.set(113.8, WATER_SURFACE_Y + 0.1, -21.0);
+    const fHullMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.25 }));
+    const fWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.15 }));
+    const fOrangeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 }));
+    const fGlassMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x7dd3fc,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.45,
+        roughness: 0.12,
+        metalness: 0.6,
+      }),
+    );
+
+    const hull = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.6, 1.5, 16.0)), fHullMat);
+    hull.position.y = 0.55;
+    hull.castShadow = enableShadows;
+    const bow = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(2.35, 3.4, 4)), fHullMat);
+    bow.rotation.x = Math.PI * 0.5;
+    bow.rotation.z = Math.PI * 0.25;
+    bow.scale.set(1.0, 1.0, 0.45);
+    bow.position.set(0, 0.65, -9.2);
+    const hullStripe = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.7, 0.28, 16.1)), fOrangeMat);
+    hullStripe.position.y = 1.25;
+    const mainCabin = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.0, 1.85, 11.4)), fWhiteMat);
+    mainCabin.position.set(0, 2.2, 0.4);
+    mainCabin.castShadow = enableShadows;
+    const cabinWin = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.08, 0.68, 9.6)), fGlassMat);
+    cabinWin.position.set(0, 2.35, 0.4);
+    const upperDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.4, 1.45, 7.6)), fWhiteMat);
+    upperDeck.position.set(0, 3.85, -0.6);
+    const bridgeWin = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.48, 0.62, 2.4)), fGlassMat);
+    bridgeWin.position.set(0, 3.95, -3.3);
+    const funnel = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.38, 0.52, 1.8, 10)), fOrangeMat);
+    funnel.position.set(0, 5.1, 2.1);
+    const radarMast = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.06, 0.09, 2.0, 6)), craneDarkMat);
+    radarMast.position.set(0, 5.5, -2.5);
+    const gangway = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 0.14, 2.4)), craneSteelMat);
+    gangway.position.set(-2.9, 1.15, 0);
+    gangway.rotation.z = 0.24;
+
+    ferryShip.add(hull, bow, hullStripe, mainCabin, cabinWin, upperDeck, bridgeWin, funnel, radarMast, gangway);
+    group.add(ferryShip);
+    sailboats.push({ group: ferryShip, baseY: WATER_SURFACE_Y + 0.1, phase: 0.4 });
   }
 
   // Coastal Promenade Deck (split around East Grand Bridge z = -7..7)
@@ -1260,14 +1472,38 @@ export function buildCityScene(
   shelf2.receiveShadow = enableShadows;
   group.add(shelf1, shelf2);
 
-  // Boat launch ramp off end of Liberty Pier & Emerald Bay Marina floating dock
+  // Boat launch ramp off end of Liberty Pier & Emerald Bay Marina Berth (x = 225.5..233.5, z = 28..36)
   const pierRamp = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.2, 0.18, 4.0)), woodMat);
   pierRamp.position.set(119.8, -0.22, 42);
   pierRamp.rotation.z = -0.18;
-  const emeraldDock = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.2, 0.24, 5.2)), woodMat);
-  emeraldDock.position.set(229.8, -0.05, 32);
+  const emeraldDock = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.8, 0.28, 7.6)), woodMat);
+  emeraldDock.position.set(229.5, 0.04, 32);
   emeraldDock.receiveShadow = enableShadows;
   group.add(pierRamp, emeraldDock);
+  const emPileGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.22, 14.2, 8));
+  for (const ex of [226.2, 232.8]) {
+    for (const ez of [28.6, 35.4]) {
+      const ep = new THREE.Mesh(emPileGeo, craneDarkMat);
+      ep.position.set(ex, -6.9, ez);
+      const eCap = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16, 0.16, 0.45, 8)), craneBeaconMat);
+      eCap.position.set(ex, 0.35, ez);
+      group.add(ep, eCap);
+    }
+  }
+  const emCanopy = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(3.8, 0.18, 4.2)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.45 })),
+  );
+  emCanopy.position.set(231.2, 2.95, 32);
+  const emPostGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.08, 2.8, 8));
+  for (const ez of [30.2, 33.8]) {
+    const p1 = new THREE.Mesh(emPostGeo, craneDarkMat);
+    p1.position.set(232.6, 1.5, ez);
+    const p2 = new THREE.Mesh(emPostGeo, craneDarkMat);
+    p2.position.set(229.8, 1.5, ez);
+    group.add(p1, p2);
+  }
+  group.add(emCanopy);
 
   // Pier support pilings (extending down to seabed)
   const pilingGeo = trackGeo(new THREE.CylinderGeometry(0.22, 0.26, 14.2, 8));
@@ -1605,7 +1841,17 @@ export function buildCityScene(
       glassConcourse.position.y = b.height * 0.34;
       bGroup.add(glassConcourse);
 
-      // Sweeping Gull-Wing Airfoil Canopy Roof extruded along Z
+      // Architectural Curtain-Wall Mullions & Horizontal Sunshade Fins along South & North Facades
+      const mullionGeo = trackGeo(new THREE.BoxGeometry(0.18, b.height * 0.64, 0.22));
+      for (let mx = -b.width * 0.44; mx <= b.width * 0.44; mx += 3.6) {
+        const mS = new THREE.Mesh(mullionGeo, darkMetalMat);
+        mS.position.set(mx, b.height * 0.34, b.depth * 0.48 + 0.06);
+        const mN = new THREE.Mesh(mullionGeo, darkMetalMat);
+        mN.position.set(mx, b.height * 0.34, -b.depth * 0.48 - 0.06);
+        bGroup.add(mS, mN);
+      }
+
+      // Sweeping Gull-Wing Airfoil Canopy Roof extruded along Z + Structural Exposed Steel Roof Ribs
       const hw = b.width * 0.5 + 2.4;
       const roofShape = new THREE.Shape();
       roofShape.moveTo(-hw, 1.35);
@@ -1632,6 +1878,26 @@ export function buildCityScene(
       gullRoof.castShadow = enableShadows;
       bGroup.add(gullRoof);
 
+      const roofRibGeo = trackGeo(new THREE.BoxGeometry(b.width + 4.4, 0.22, 0.32));
+      for (const rz of [-b.depth * 0.36, 0, b.depth * 0.36]) {
+        const rib = new THREE.Mesh(roofRibGeo, darkMetalMat);
+        rib.position.set(0, b.height * 0.69, rz);
+        bGroup.add(rib);
+      }
+
+      // Curbside Arrival & Departure Drop-off Portico Canopy (North/City Side)
+      const curbCanopy = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width * 0.62, 0.22, 3.2)),
+        wingMat,
+      );
+      curbCanopy.position.set(0, 3.6, -b.depth * 0.5 - 1.55);
+      const curbTrim = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width * 0.62, 0.12, 0.18)),
+        accentMat,
+      );
+      curbTrim.position.set(0, 3.55, -b.depth * 0.5 - 3.12);
+      bGroup.add(curbCanopy, curbTrim);
+
       // Sculpted V-Columns along South Entrance Concourse
       const vColGeo = trackGeo(new THREE.CylinderGeometry(0.14, 0.18, b.height * 0.78, 8));
       for (const vx of [-b.width * 0.36, -b.width * 0.14, b.width * 0.14, b.width * 0.36]) {
@@ -1644,19 +1910,32 @@ export function buildCityScene(
         bGroup.add(colL, colR);
       }
 
-      // Telescopic Glass Passenger Jetway Bridge extending toward apron gate
-      const jetwayTube = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(2.2, 2.1, 8.2)),
-        wingMat,
-      );
-      jetwayTube.position.set(b.width * 0.26, 3.35, b.depth * 0.5 + 4.0);
+      // Articulated Accordion Glass Passenger Jetway (Garbarata) extending toward apron gate
+      const jx = b.width * 0.26;
+      const rotunda = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.55, 1.55, 2.4, 12)), darkMetalMat);
+      rotunda.position.set(jx, 3.35, b.depth * 0.5 + 0.8);
+      const jetwayTube = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.15, 2.15, 7.6)), wingMat);
+      jetwayTube.position.set(jx, 3.35, b.depth * 0.5 + 4.4);
       jetwayTube.castShadow = enableShadows;
-      const jetwayCol = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.24, 0.3, 3.2, 8)),
-        darkMetalMat,
-      );
-      jetwayCol.position.set(b.width * 0.26, 1.6, b.depth * 0.5 + 7.2);
-      bGroup.add(jetwayTube, jetwayCol);
+      for (let jz = 2.0; jz <= 7.2; jz += 1.3) {
+        const ring = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.3, 2.28, 0.18)), darkMetalMat);
+        ring.position.set(jx, 3.35, b.depth * 0.5 + jz);
+        bGroup.add(ring);
+      }
+      const cabHead = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.45, 2.3, 1.2)), darkMetalMat);
+      cabHead.position.set(jx, 3.3, b.depth * 0.5 + 8.4);
+      const jetwayCol = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.3, 2.75, 8)), darkMetalMat);
+      jetwayCol.position.set(jx, 1.65, b.depth * 0.5 + 7.2);
+      const bogieBeam = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.6, 0.35, 0.6)), darkMetalMat);
+      bogieBeam.position.set(jx, 0.32, b.depth * 0.5 + 7.2);
+      const bogieWheelGeo = trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 10));
+      for (const wx of [-0.65, 0.65]) {
+        const wheel = new THREE.Mesh(bogieWheelGeo, darkMetalMat);
+        wheel.rotation.z = Math.PI * 0.5;
+        wheel.position.set(jx + wx, 0.28, b.depth * 0.5 + 7.2);
+        bGroup.add(wheel);
+      }
+      bGroup.add(rotunda, jetwayTube, cabHead, jetwayCol, bogieBeam);
 
       // Airport Terminal Code Gantry Sign
       const apCode =

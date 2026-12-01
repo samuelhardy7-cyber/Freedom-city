@@ -5,11 +5,14 @@ import {
   createInitialTrains,
   evaluateRailLinePose,
   findNearestStationEntrance,
+  getAllWaterSurfaceCutouts,
   getCitySurfaceCutouts,
   getRoadTunnelFloorHeight,
   getRoadTunnelGroundAt,
   hasColliderOverlap2D,
   isInsideDrySubterraneanSpace,
+  LRT_EW_TRACK_Y,
+  LRT_NS_TRACK_Y,
   MRT_TRACK_Y,
   RAIL_LINES,
   RAIL_STATIONS,
@@ -19,7 +22,7 @@ import {
   stepTrains,
   subtractRectsFromRect,
 } from './transitNetwork';
-import { CITY_LAYOUT } from './worldData';
+import { CITY_LAYOUT, isOverDryLand } from './worldData';
 
 test('subtractRectsFromRect produces exact non-overlapping sub-rectangles conserving area', () => {
   const outer = { minX: -95, maxX: 95, minZ: -95, maxZ: 95 };
@@ -84,19 +87,39 @@ test('all 7 road tunnels smoothly descend below straits, remain watertight, and 
   }
 });
 
-test('MRT, LRT, and Kereta Api rail networks serve all 8 cities and step trains cleanly through tunnels and viaducts', () => {
+test('MRT, LRT, and Kereta Api rail networks serve all 8 cities, avoid all spatial conflicts, and step trains cleanly', () => {
   const modes = new Set(RAIL_LINES.map((l) => l.mode));
   assert.deepEqual([...modes].sort(), ['lrt', 'mrt', 'train']);
+
+  // LRT EW vs NS interchange at (42, 42) must be cleanly grade-separated
+  assert.ok(Math.abs(LRT_NS_TRACK_Y - LRT_EW_TRACK_Y) >= 3.5, 'LRT lines should have vertical grade separation');
 
   const servedCities = new Set(RAIL_STATIONS.map((s) => s.cityId));
   for (const city of CITY_LAYOUT.cities) {
     assert.ok(servedCities.has(city.id), `City ${city.id} should be served by intercity rail`);
   }
 
-  // Verify every street-level station entrance sits clear of buildings & parked vehicles
+  // Verify every street-level station entrance sits clear of buildings, lamps, trees, parked vehicles & roads
+  const halfRoad = CITY_LAYOUT.roadWidth * 0.5;
   for (const st of RAIL_STATIONS) {
-    const overlap = hasColliderOverlap2D(st.entranceX, st.entranceZ, 1.3, 1.3, CITY_LAYOUT.colliders);
+    const overlap = hasColliderOverlap2D(st.entranceX, st.entranceZ, 1.4, 1.4, CITY_LAYOUT.colliders);
     assert.equal(overlap, null, `Station ${st.id} overlaps collider ${overlap?.id}`);
+
+    for (const c of CITY_LAYOUT.cities) {
+      if (
+        st.entranceX >= c.landMinX &&
+        st.entranceX <= c.landMaxX &&
+        st.entranceZ >= c.landMinZ &&
+        st.entranceZ <= c.landMaxZ
+      ) {
+        for (const rx of c.roadCentersX) {
+          assert.ok(Math.abs(st.entranceX - rx) >= halfRoad + 0.5, `${st.id} should stay off road X=${rx}`);
+        }
+        for (const rz of c.roadCentersZ) {
+          assert.ok(Math.abs(st.entranceZ - rz) >= halfRoad + 0.5, `${st.id} should stay off road Z=${rz}`);
+        }
+      }
+    }
 
     const found = findNearestStationEntrance(st.entranceX, st.entranceY, st.entranceZ, 2.0);
     assert.equal(found?.station.id, st.id);
@@ -105,6 +128,18 @@ test('MRT, LRT, and Kereta Api rail networks serve all 8 cities and step trains 
     const foundPlat = findNearestStationEntrance(st.platformX, st.platformY, st.platformZ, 2.0);
     assert.equal(foundPlat?.station.id, st.id);
     assert.equal(foundPlat?.atPlatform, true);
+  }
+
+  // Verify Harbor Ferry Terminal sits completely clear of wharf lamps & containers
+  const harborTerm = CITY_LAYOUT.colliders.find((c) => c.id === 'harbor_ferry_terminal');
+  assert.ok(harborTerm, 'Harbor ferry terminal collider should exist');
+  for (const c of CITY_LAYOUT.colliders) {
+    if (c.id === 'harbor_ferry_terminal') continue;
+    if (c.id.startsWith('port_') || c.id.startsWith('wharf_') || c.id.startsWith('coast_')) {
+      const ox = Math.min(c.maxX, harborTerm.maxX) - Math.max(c.minX, harborTerm.minX);
+      const oz = Math.min(c.maxZ, harborTerm.maxZ) - Math.max(c.minZ, harborTerm.minZ);
+      assert.ok(ox <= 0 || oz <= 0, `Harbor ferry terminal should not overlap ${c.id}`);
+    }
   }
 
   // Verify MRT stays dry below sea level
@@ -125,14 +160,14 @@ test('MRT, LRT, and Kereta Api rail networks serve all 8 cities and step trains 
   }).length;
   assert.equal(movedCount, trains.length, 'Every MRT, LRT, and Kereta Api train should move cleanly');
 
-  // Verify Kereta Api tunnel plunge evaluation and city surface cutouts for both road & train ramps
+  // Verify Kereta Api tunnel plunge evaluation and city/ocean surface cutouts
   const kaNs = RAIL_LINES.find((l) => l.id === 'ka_ns')!;
   const poseMidTunnel = evaluateRailLinePose(kaNs, 220, 1);
   assert.ok(poseMidTunnel.y < -2.0 || Math.abs(poseMidTunnel.z) > 100);
 
-  // Sample entire Kereta Api line to confirm every underwater point is inside dry subterranean space
+  // Sample entire Kereta Api network: dry when underwater, over coastal embankment when at surface, clear of airports/bridges
   for (const line of RAIL_LINES.filter((l) => l.mode === 'train')) {
-    for (let d = 0; d <= 900; d += 12) {
+    for (let d = 0; d <= 1200; d += 3) {
       const p = evaluateRailLinePose(line, d, 1);
       if (p.y < -0.5) {
         assert.equal(
@@ -140,6 +175,34 @@ test('MRT, LRT, and Kereta Api rail networks serve all 8 cities and step trains 
           true,
           `Kereta Api ${line.id} at d=${d} (x=${p.x.toFixed(1)}, y=${p.y.toFixed(1)}, z=${p.z.toFixed(1)}) should be dry`,
         );
+      } else if (p.y >= 0) {
+        assert.equal(
+          isOverDryLand(p.x, p.z, CITY_LAYOUT),
+          true,
+          `Kereta Api ${line.id} surface track at (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) should rest on coastal embankment`,
+        );
+        for (const ap of CITY_LAYOUT.airports) {
+          assert.equal(
+            p.x >= ap.apronMinX - 1 && p.x <= ap.apronMaxX + 1 && p.z >= ap.apronMinZ - 1 && p.z <= ap.apronMaxZ + 1,
+            false,
+            `Kereta Api ${line.id} should not overlap airport apron ${ap.id}`,
+          );
+          for (const cr of ap.connectorRects) {
+            assert.equal(
+              p.x >= cr.minX - 1 && p.x <= cr.maxX + 1 && p.z >= cr.minZ - 1 && p.z <= cr.maxZ + 1,
+              false,
+              `Kereta Api ${line.id} surface track should not block connector road ${ap.id}`,
+            );
+          }
+        }
+        for (const br of CITY_LAYOUT.bridges) {
+          const hw = br.roadWidth * 0.5 + br.sidewalkWidth + 1.0;
+          const hitsBridge =
+            br.axis === 'x'
+              ? p.x >= br.start && p.x <= br.end && Math.abs(p.z - br.crossCenter) < hw
+              : p.z >= br.start && p.z <= br.end && Math.abs(p.x - br.crossCenter) < hw;
+          assert.equal(hitsBridge, false, `Kereta Api ${line.id} surface track should not collide with bridge ${br.id}`);
+        }
       }
     }
   }
@@ -147,5 +210,8 @@ test('MRT, LRT, and Kereta Api rail networks serve all 8 cities and step trains 
   // Liberty Metro should include both road tunnel ramp cutouts and Kereta Api trench cutouts
   const libertyCutouts = getCitySurfaceCutouts(CITY_LAYOUT.cities[0]);
   assert.ok(libertyCutouts.length >= 4, 'Liberty Metro should cut out road and KA tunnel ramps');
+
+  const allWaterCutouts = getAllWaterSurfaceCutouts(CITY_LAYOUT.cities);
+  assert.ok(allWaterCutouts.length > libertyCutouts.length, 'Global water cutouts should cover all tunnels and KA coastal mouths');
 });
 

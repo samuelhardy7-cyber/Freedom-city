@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { MultiplayerSessionSnapshot } from '../game/multiplayerTypes';
 import type { GraphicsQuality, HudSnapshot } from '../game/types';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface PauseModalProps {
   snapshot: HudSnapshot;
@@ -91,7 +92,7 @@ export const PauseModal: FC<PauseModalProps> = ({
       data-testid="pause-modal"
     >
       <div
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-white/15 p-5 sm:p-6 shadow-2xl"
+        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl border border-white/15 p-5 sm:p-6 shadow-2xl"
         style={{ backgroundColor: 'rgba(15, 23, 42, 0.96)' }}
       >
         <div className="flex items-start justify-between gap-2">
@@ -274,6 +275,8 @@ export const PauseModal: FC<PauseModalProps> = ({
             <Lock className="w-4 h-4" />
             <span>Teacher Mode (Edit Questions &amp; Locations)</span>
           </button>
+
+          <PWAInstallButton variant="block" />
 
           <div className="grid grid-cols-2 gap-2">
             <button

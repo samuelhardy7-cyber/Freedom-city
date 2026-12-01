@@ -2,6 +2,7 @@ import { useEffect, useRef, type FC, type PointerEvent as ReactPointerEvent } fr
 import { FolderOpen, Lock, Music, Play, Users, Volume2, VolumeX } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { MultiplayerSessionSnapshot } from '../game/multiplayerTypes';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TitleOverlayProps {
   muted: boolean;
@@ -54,8 +55,12 @@ export const TitleOverlay: FC<TitleOverlayProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-20 flex flex-col justify-between p-6 md:p-12 pointer-events-none"
+      className="fixed inset-0 z-20 flex flex-col justify-between p-5 sm:p-6 md:p-12 pointer-events-none overflow-y-auto"
       style={{
+        paddingTop: 'max(1.25rem, env(safe-area-inset-top))',
+        paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(1.25rem, env(safe-area-inset-left))',
+        paddingRight: 'max(1.25rem, env(safe-area-inset-right))',
         background:
           'linear-gradient(75deg, rgba(9, 14, 24, 0.84) 0%, rgba(9, 14, 24, 0.44) 44%, rgba(9, 14, 24, 0.05) 100%)',
       }}
@@ -206,6 +211,8 @@ export const TitleOverlay: FC<TitleOverlayProps> = ({
             <Lock className="w-4 h-4" />
             <span>Teacher Mode</span>
           </button>
+
+          <PWAInstallButton variant="button" />
         </div>
       </div>
 

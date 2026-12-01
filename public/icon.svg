@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="55%" stop-color="#172554" />
+      <stop offset="100%" stop-color="#090e1a" />
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="50%" cy="32%" r="46%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.45" />
+      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="towerGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="100%" stop-color="#94a3b8" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="108" fill="url(#bgGrad)" />
+  <rect width="512" height="512" rx="108" fill="url(#sunGlow)" />
+
+  <!-- Outer compass halo -->
+  <circle cx="256" cy="242" r="168" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="4" />
+  <circle cx="256" cy="242" r="154" fill="none" stroke="#f59e0b" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="10 8" />
+
+  <!-- Skyline Silhouette -->
+  <path d="M96 364 V268 H142 V364 Z" fill="#1e293b" stroke="#475569" stroke-width="3" />
+  <path d="M150 364 V216 H204 V364 Z" fill="#334155" stroke="#64748b" stroke-width="3" />
+  <path d="M308 364 V206 H362 V364 Z" fill="#334155" stroke="#64748b" stroke-width="3" />
+  <path d="M370 364 V254 H416 V364 Z" fill="#1e293b" stroke="#475569" stroke-width="3" />
+
+  <!-- Lit City Windows -->
+  <g fill="#38bdf8" opacity="0.82">
+    <rect x="164" y="234" width="10" height="14" rx="2" />
+    <rect x="182" y="234" width="10" height="14" rx="2" />
+    <rect x="164" y="260" width="10" height="14" rx="2" />
+    <rect x="182" y="260" width="10" height="14" rx="2" />
+    <rect x="320" y="226" width="10" height="14" rx="2" />
+    <rect x="338" y="226" width="10" height="14" rx="2" />
+    <rect x="320" y="252" width="10" height="14" rx="2" />
+    <rect x="338" y="252" width="10" height="14" rx="2" />
+  </g>
+  <g fill="#fbbf24" opacity="0.9">
+    <rect x="108" y="286" width="9" height="12" rx="2" />
+    <rect x="122" y="286" width="9" height="12" rx="2" />
+    <rect x="382" y="274" width="9" height="12" rx="2" />
+    <rect x="396" y="274" width="9" height="12" rx="2" />
+  </g>
+
+  <!-- Central Freedom Tower -->
+  <path d="M256 76 L262 126 H250 Z" fill="url(#goldGrad)" />
+  <rect x="230" y="126" width="52" height="32" rx="4" fill="url(#goldGrad)" />
+  <path d="M222 158 H290 L296 364 H216 Z" fill="url(#towerGrad)" />
+  <rect x="236" y="176" width="40" height="14" rx="3" fill="#0f172a" />
+  <rect x="236" y="202" width="14" height="118" rx="3" fill="#1e293b" />
+  <rect x="262" y="202" width="14" height="118" rx="3" fill="#1e293b" />
+  <rect x="242" y="208" width="4" height="106" fill="#38bdf8" />
+  <rect x="268" y="208" width="4" height="106" fill="#38bdf8" />
+
+  <!-- Horizon Road & Rail Ribbon -->
+  <rect x="76" y="362" width="360" height="12" rx="6" fill="url(#goldGrad)" />
+  <path d="M96 392 H416" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" stroke-dasharray="18 14" />
+  <text x="256" y="446" text-anchor="middle" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="38" font-weight="800" letter-spacing="5">URBAN LIFE</text>
+</svg>

@@ -14,6 +14,7 @@ interface CityMinimapProps {
   remotePlayerMarkers?: HudSnapshot['remotePlayerMarkers'];
   selfGroupId?: string | null;
   showGroupMarkers?: boolean;
+  compact?: boolean;
 }
 
 export const CityMinimap: FC<CityMinimapProps> = ({
@@ -27,6 +28,7 @@ export const CityMinimap: FC<CityMinimapProps> = ({
   remotePlayerMarkers = [],
   selfGroupId = null,
   showGroupMarkers = true,
+  compact = false,
 }) => {
   // Player-centered 220m x 220m open-world radar across all 8 cities, bridges & airports
   const mapSpan = 220;
@@ -70,13 +72,13 @@ export const CityMinimap: FC<CityMinimapProps> = ({
 
   return (
     <div
-      className="rounded-lg border border-white/15 p-1.5 shadow-md"
+      className="rounded-lg border border-white/15 p-1 sm:p-1.5 shadow-md"
       style={{ backgroundColor: 'rgba(15, 23, 42, 0.86)' }}
       aria-label="Open-world radar minimap with cities, bridges, airports, and missions"
     >
       <svg
         viewBox="0 0 100 100"
-        className="w-20 h-20 sm:w-28 sm:h-28 rounded bg-[#174c6b] block"
+        className={`${compact ? 'w-16 h-16' : 'w-20 h-20 sm:w-28 sm:h-28'} rounded bg-[#174c6b] block`}
       >
         <defs>
           <clipPath id="openworld-radar-clip">

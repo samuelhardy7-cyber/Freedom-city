@@ -1068,16 +1068,19 @@ function createCityLayout(): CityLayout {
 
   // Coastal Boulevard Palms, Streetlamps & Beach Umbrellas / Pier Railings (x = 91..95)
   for (let z = -2; z <= 82; z += 18) {
-    lamps.push({ x: 92.2, y: SIDEWALK_HEIGHT, z, rotY: -Math.PI * 0.5 });
-    pushCollider(colliders, `coast_lamp_${z}`, 92.2, z, 0.4, 0.4, 0, 5.0, 'prop', false);
-    if (Math.abs(z - 42) > 6) {
-      trees.push({ x: 91.5, y: SIDEWALK_HEIGHT, z: z + 7, scale: 1.08, tint: 0x4a9452, kind: 'palm' });
-      pushCollider(colliders, `prom_palm_${z}`, 91.5, z + 7, 0.75, 0.75, 0, 5.0, 'prop', false);
+    if (Math.abs(z) > 8) {
+      lamps.push({ x: 92.2, y: SIDEWALK_HEIGHT, z, rotY: -Math.PI * 0.5 });
+      pushCollider(colliders, `coast_lamp_${z}`, 92.2, z, 0.4, 0.4, 0, 5.0, 'prop', false);
+    }
+    const palmZ = z + 7;
+    if (Math.abs(palmZ) > 8.5 && Math.abs(palmZ - 42) > 5.5 && palmZ <= 90) {
+      trees.push({ x: 91.5, y: SIDEWALK_HEIGHT, z: palmZ, scale: 1.08, tint: 0x4a9452, kind: 'palm' });
+      pushCollider(colliders, `prom_palm_${z}`, 91.5, palmZ, 0.75, 0.75, 0, 5.0, 'prop', false);
     }
   }
 
-  // Harbor Industrial Wharf Streetlamps (x = 91.5, z = -78..-16)
-  for (let z = -76; z <= -18; z += 26) {
+  // Harbor Industrial Wharf Streetlamps (x = 91.5, z = -76, -50, -14; clear of Ferry Terminal Plaza at z = -25..-17)
+  for (const z of [-76, -50, -14]) {
     lamps.push({ x: 91.5, y: SIDEWALK_HEIGHT, z, rotY: -Math.PI * 0.5 });
     pushCollider(colliders, `port_lamp_${z}`, 91.5, z, 0.4, 0.4, 0, 5.0, 'prop', false);
   }
@@ -4023,22 +4026,22 @@ function createCityLayout(): CityLayout {
       name: 'Emerald Bay International Airport',
       code: 'EMB',
       terminalBuildingId: 'airport_emerald_terminal',
-      centerX: 438,
+      centerX: 450,
       centerZ: -20,
-      apronMinX: 382,
-      apronMaxX: 496,
+      apronMinX: 396,
+      apronMaxX: 508,
       apronMinZ: -64,
       apronMaxZ: 14,
-      runwayStartX: 392,
-      runwayEndX: 488,
+      runwayStartX: 404,
+      runwayEndX: 500,
       runwayZ: -2,
-      gateJetX: 438,
+      gateJetX: 450,
       gateJetZ: -20,
       gateJetYaw: 0.2,
-      arrivalSpawnX: 432,
+      arrivalSpawnX: 444,
       arrivalSpawnZ: -31,
       arrivalSpawnYaw: Math.PI,
-      connectorRects: [{ minX: 368, maxX: 395, minZ: -5, maxZ: 5 }],
+      connectorRects: [{ minX: 368, maxX: 406, minZ: -5, maxZ: 5 }],
     },
     {
       id: 'airport_highland',
@@ -4046,22 +4049,22 @@ function createCityLayout(): CityLayout {
       name: 'Highland Aero International Airport',
       code: 'HLD',
       terminalBuildingId: 'airport_highland_terminal',
-      centerX: -152,
+      centerX: -164,
       centerZ: -306,
-      apronMinX: -214,
-      apronMaxX: -94,
+      apronMinX: -226,
+      apronMaxX: -106,
       apronMinZ: -350,
       apronMaxZ: -270,
-      runwayStartX: -204,
-      runwayEndX: -102,
+      runwayStartX: -216,
+      runwayEndX: -114,
       runwayZ: -288,
-      gateJetX: -150,
+      gateJetX: -162,
       gateJetZ: -307,
       gateJetYaw: 0.22,
-      arrivalSpawnX: -152,
+      arrivalSpawnX: -164,
       arrivalSpawnZ: -318,
       arrivalSpawnYaw: Math.PI,
-      connectorRects: [{ minX: -115, maxX: -84, minZ: -309, maxZ: -299 }],
+      connectorRects: [{ minX: -127, maxX: -84, minZ: -309, maxZ: -299 }],
     },
     {
       id: 'airport_golden',
@@ -4069,22 +4072,22 @@ function createCityLayout(): CityLayout {
       name: 'Golden Horizon International Airport',
       code: 'GZH',
       terminalBuildingId: 'airport_golden_terminal',
-      centerX: -152,
+      centerX: -164,
       centerZ: 274,
-      apronMinX: -214,
-      apronMaxX: -94,
+      apronMinX: -226,
+      apronMaxX: -106,
       apronMinZ: 228,
       apronMaxZ: 312,
-      runwayStartX: -204,
-      runwayEndX: -102,
+      runwayStartX: -216,
+      runwayEndX: -114,
       runwayZ: 296,
-      gateJetX: -150,
+      gateJetX: -162,
       gateJetZ: 278,
       gateJetYaw: 0.24,
-      arrivalSpawnX: -152,
+      arrivalSpawnX: -164,
       arrivalSpawnZ: 260,
       arrivalSpawnYaw: Math.PI,
-      connectorRects: [{ minX: -115, maxX: -84, minZ: 257, maxZ: 267 }],
+      connectorRects: [{ minX: -127, maxX: -84, minZ: 257, maxZ: 267 }],
     },
     {
       id: 'airport_jayakarta',
@@ -4115,22 +4118,22 @@ function createCityLayout(): CityLayout {
       name: 'Bandara Internasional Mataram',
       code: 'MTR',
       terminalBuildingId: 'airport_mataram_terminal',
-      centerX: 438,
+      centerX: 450,
       centerZ: -284,
-      apronMinX: 382,
-      apronMaxX: 496,
+      apronMinX: 396,
+      apronMaxX: 508,
       apronMinZ: -324,
       apronMaxZ: -244,
-      runwayStartX: 392,
-      runwayEndX: 488,
+      runwayStartX: 404,
+      runwayEndX: 500,
       runwayZ: -262,
-      gateJetX: 438,
+      gateJetX: 450,
       gateJetZ: -280,
       gateJetYaw: 0.2,
-      arrivalSpawnX: 432,
+      arrivalSpawnX: 444,
       arrivalSpawnZ: -292,
       arrivalSpawnYaw: Math.PI,
-      connectorRects: [{ minX: 368, maxX: 395, minZ: -267, maxZ: -257 }],
+      connectorRects: [{ minX: 368, maxX: 406, minZ: -267, maxZ: -257 }],
     },
     {
       id: 'airport_dewata',
@@ -4138,22 +4141,22 @@ function createCityLayout(): CityLayout {
       name: 'Bandara Internasional Dewata',
       code: 'DWT',
       terminalBuildingId: 'airport_dewata_terminal',
-      centerX: 438,
+      centerX: 450,
       centerZ: 284,
-      apronMinX: 382,
-      apronMaxX: 496,
+      apronMinX: 396,
+      apronMaxX: 508,
       apronMinZ: 244,
       apronMaxZ: 324,
-      runwayStartX: 392,
-      runwayEndX: 488,
+      runwayStartX: 404,
+      runwayEndX: 500,
       runwayZ: 306,
-      gateJetX: 438,
+      gateJetX: 450,
       gateJetZ: 286,
       gateJetYaw: 0.2,
-      arrivalSpawnX: 432,
+      arrivalSpawnX: 444,
       arrivalSpawnZ: 274,
       arrivalSpawnYaw: Math.PI,
-      connectorRects: [{ minX: 368, maxX: 395, minZ: 257, maxZ: 267 }],
+      connectorRects: [{ minX: 368, maxX: 406, minZ: 257, maxZ: 267 }],
     },
     {
       id: 'airport_minang',
@@ -4161,22 +4164,22 @@ function createCityLayout(): CityLayout {
       name: 'Bandara Internasional Minang',
       code: 'MNG',
       terminalBuildingId: 'airport_minang_terminal',
-      centerX: -152,
+      centerX: -164,
       centerZ: 540,
-      apronMinX: -214,
-      apronMaxX: -94,
+      apronMinX: -226,
+      apronMaxX: -106,
       apronMinZ: 500,
       apronMaxZ: 580,
-      runwayStartX: -204,
-      runwayEndX: -102,
+      runwayStartX: -216,
+      runwayEndX: -114,
       runwayZ: 562,
-      gateJetX: -150,
+      gateJetX: -162,
       gateJetZ: 542,
       gateJetYaw: 0.22,
-      arrivalSpawnX: -152,
+      arrivalSpawnX: -164,
       arrivalSpawnZ: 528,
       arrivalSpawnYaw: Math.PI,
-      connectorRects: [{ minX: -115, maxX: -84, minZ: 517, maxZ: 527 }],
+      connectorRects: [{ minX: -127, maxX: -84, minZ: 517, maxZ: 527 }],
     },
   ];
 
@@ -4208,7 +4211,7 @@ function createCityLayout(): CityLayout {
   addCityBuilding(
     {
       id: 'airport_emerald_terminal',
-      x: 432,
+      x: 444,
       z: -48,
       width: 36,
       depth: 14,
@@ -4226,13 +4229,13 @@ function createCityLayout(): CityLayout {
       doorStyle: 'glass_double',
     },
   );
-  pushCollider(colliders, 'ap_emb_atc', 404, -48, 6.2, 6.2, 0, 26, 'building', true);
-  pushCollider(colliders, 'ap_emb_hangar', 472, -46, 22, 18, 0, 10, 'building', true);
+  pushCollider(colliders, 'ap_emb_atc', 416, -48, 6.2, 6.2, 0, 26, 'building', true);
+  pushCollider(colliders, 'ap_emb_hangar', 484, -46, 22, 18, 0, 10, 'building', true);
 
   addCityBuilding(
     {
       id: 'airport_highland_terminal',
-      x: -152,
+      x: -164,
       z: -334,
       width: 36,
       depth: 14,
@@ -4250,13 +4253,13 @@ function createCityLayout(): CityLayout {
       doorStyle: 'glass_double',
     },
   );
-  pushCollider(colliders, 'ap_hld_atc', -180, -334, 6.2, 6.2, 0, 26, 'building', true);
-  pushCollider(colliders, 'ap_hld_hangar', -112, -332, 22, 18, 0, 10, 'building', true);
+  pushCollider(colliders, 'ap_hld_atc', -192, -334, 6.2, 6.2, 0, 26, 'building', true);
+  pushCollider(colliders, 'ap_hld_hangar', -124, -332, 22, 18, 0, 10, 'building', true);
 
   addCityBuilding(
     {
       id: 'airport_golden_terminal',
-      x: -152,
+      x: -164,
       z: 242,
       width: 36,
       depth: 14,
@@ -4274,8 +4277,8 @@ function createCityLayout(): CityLayout {
       doorStyle: 'glass_double',
     },
   );
-  pushCollider(colliders, 'ap_gzh_atc', -180, 242, 6.2, 6.2, 0, 26, 'building', true);
-  pushCollider(colliders, 'ap_gzh_hangar', -112, 244, 22, 18, 0, 10, 'building', true);
+  pushCollider(colliders, 'ap_gzh_atc', -192, 242, 6.2, 6.2, 0, 26, 'building', true);
+  pushCollider(colliders, 'ap_gzh_hangar', -124, 244, 22, 18, 0, 10, 'building', true);
 
   addCityBuilding(
     {
@@ -4304,7 +4307,7 @@ function createCityLayout(): CityLayout {
   addCityBuilding(
     {
       id: 'airport_mataram_terminal',
-      x: 436,
+      x: 448,
       z: -308,
       width: 36,
       depth: 14,
@@ -4322,13 +4325,13 @@ function createCityLayout(): CityLayout {
       doorStyle: 'glass_double',
     },
   );
-  pushCollider(colliders, 'ap_mtr_atc', 404, -308, 6.2, 6.2, 0, 26, 'building', true);
-  pushCollider(colliders, 'ap_mtr_hangar', 472, -306, 22, 18, 0, 10, 'building', true);
+  pushCollider(colliders, 'ap_mtr_atc', 420, -308, 6.2, 6.2, 0, 26, 'building', true);
+  pushCollider(colliders, 'ap_mtr_hangar', 488, -306, 22, 18, 0, 10, 'building', true);
 
   addCityBuilding(
     {
       id: 'airport_dewata_terminal',
-      x: 436,
+      x: 448,
       z: 258,
       width: 36,
       depth: 14,
@@ -4346,13 +4349,13 @@ function createCityLayout(): CityLayout {
       doorStyle: 'glass_double',
     },
   );
-  pushCollider(colliders, 'ap_dwt_atc', 404, 258, 6.2, 6.2, 0, 26, 'building', true);
-  pushCollider(colliders, 'ap_dwt_hangar', 472, 260, 22, 18, 0, 10, 'building', true);
+  pushCollider(colliders, 'ap_dwt_atc', 420, 258, 6.2, 6.2, 0, 26, 'building', true);
+  pushCollider(colliders, 'ap_dwt_hangar', 488, 260, 22, 18, 0, 10, 'building', true);
 
   addCityBuilding(
     {
       id: 'airport_minang_terminal',
-      x: -152,
+      x: -164,
       z: 514,
       width: 36,
       depth: 14,
@@ -4370,14 +4373,17 @@ function createCityLayout(): CityLayout {
       doorStyle: 'glass_double',
     },
   );
-  pushCollider(colliders, 'ap_mng_atc', -180, 514, 6.2, 6.2, 0, 26, 'building', true);
-  pushCollider(colliders, 'ap_mng_hangar', -112, 516, 22, 18, 0, 10, 'building', true);
+  pushCollider(colliders, 'ap_mng_atc', -192, 514, 6.2, 6.2, 0, 26, 'building', true);
+  pushCollider(colliders, 'ap_mng_hangar', -124, 516, 22, 18, 0, 10, 'building', true);
 
   // Coastline & Outer Water Barriers (bridges, beach, coastal pier & marina boat ramps stay open!)
   // City 1 East coast: wharf (z -85..-14), East bridge opening (z -7..7), open ocean beach & pier (z 7..94)
   pushCollider(colliders, 'sea_c1_e_top', 95.3, -90.5, 0.8, 9.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_e_mid', 95.3, -10.5, 0.8, 6.5, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c1_wharf_e', 103.3, -50.0, 0.8, 72.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c1_wharf_e_n', 103.3, -55.5, 0.8, 61.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c1_wharf_e_s', 103.3, -15.5, 0.8, 3.0, 0, 4, 'barrier', false);
+  // Harbor Ferry Terminal Concierge Pavilion on Liberty Wharf (clear of roads, crane & containers)
+  pushCollider(colliders, 'harbor_ferry_terminal', 96.4, -21.0, 5.4, 8.6, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 5.2, 'building', true);
   // City 1 North coast (open at x -7..7 for North Bridge and x -89..-79 for Liberty Airport road)
   pushCollider(colliders, 'sea_c1_n_e', 51.0, -95.2, 87.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_n_w1', -43.0, -95.2, 71.5, 0.8, 0, 4, 'barrier', false);
@@ -5062,9 +5068,15 @@ export function isOverDryLand(
       if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) return true;
     }
   }
-  // City islands
+  // Harbor Ferry Boarding Pontoon & Emerald Marina Pier
+  if (x >= 103 && x <= 109.5 && z >= -25 && z <= -17) return true;
+  if (x >= 225.5 && x <= 233.5 && z >= 28 && z <= 36) return true;
+  // Coastal Kereta Api rail embankment shelves along Western (-101.5..-95), Southern (95..101.5), and Eastern (382..391) island perimeters
   for (let i = 0; i < layout.cities.length; i++) {
     const c = layout.cities[i];
+    if (c.landMinX === -95 && x >= -101.5 && x <= -95 && z >= c.landMinZ && z <= c.landMaxZ) return true;
+    if (c.landMaxZ === 95 && z >= 95 && z <= 101.5 && x >= c.landMinX && x <= c.landMaxX) return true;
+    if (c.landMaxX === 382 && x >= 382 && x <= 391 && z >= c.landMinZ && z <= c.landMaxZ) return true;
     if (x >= c.landMinX - 2 && x <= c.landMaxX + 2 && z >= c.landMinZ - 2 && z <= c.landMaxZ + 2) {
       return true;
     }
@@ -5109,11 +5121,17 @@ export function getWaterInfoAt(
   if (isOnBridgeSurface(x, z, referenceY, layout)) {
     return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
   }
-  // Standing on pier / wharf / dry beach / city islands above water
+  // Standing on pier / wharf / harbor ferry pontoon / dry beach / city islands above water
   if (x >= 95 && x <= 118.5 && z >= 39 && z <= 45 && referenceY >= -0.08) {
     return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
   }
   if (x >= 89 && x <= 103.5 && z >= -86 && z <= -14 && referenceY >= -0.08) {
+    return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
+  }
+  if (x >= 103 && x <= 109.5 && z >= -25 && z <= -17 && referenceY >= -0.15) {
+    return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
+  }
+  if (x >= 225.5 && x <= 233.5 && z >= 28 && z <= 36 && referenceY >= -0.15) {
     return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
   }
   if (x > 95 && x <= 107.8 && z >= -6 && z <= 94) {
@@ -5211,9 +5229,15 @@ export function getGroundHeightAt(
     return layout.sidewalkHeight + 0.04;
   }
 
-  // Harbor Industrial Wharf (x = 89..103, z in [-86..-14])
+  // Harbor Industrial Wharf (x = 89..103.5, z in [-86..-14]) + Harbor Ferry Boarding Pontoon & Emerald Marina Dock
   if (x >= 89 && x <= 103.5 && z >= -86 && z <= -14) {
     return layout.sidewalkHeight;
+  }
+  if (x >= 103 && x <= 109.5 && z >= -25 && z <= -17 && (currentY === undefined || currentY >= -0.25)) {
+    return layout.sidewalkHeight;
+  }
+  if (x >= 225.5 && x <= 233.5 && z >= 28 && z <= 36 && (currentY === undefined || currentY >= -0.25)) {
+    return layout.sidewalkHeight * 0.5;
   }
 
   // Coastal Sandy Beach sloping gently from seawall (x=95, y=0.06) down to shoreline (x=108, y=-0.35)
@@ -5236,10 +5260,19 @@ export function getGroundHeightAt(
     }
   }
 
-  // City road grids & block sidewalks
+  // City road grids, coastal rail berms & block sidewalks
   const halfRoad = layout.roadWidth * 0.5;
   for (let i = 0; i < layout.cities.length; i++) {
     const c = layout.cities[i];
+    if (c.landMinX === -95 && x >= -101.5 && x <= -95 && z >= c.landMinZ && z <= c.landMaxZ) {
+      return layout.sidewalkHeight;
+    }
+    if (c.landMaxZ === 95 && z >= 95 && z <= 101.5 && x >= c.landMinX && x <= c.landMaxX) {
+      return layout.sidewalkHeight;
+    }
+    if (c.landMaxX === 382 && x >= 382 && x <= 391 && z >= c.landMinZ && z <= c.landMaxZ) {
+      return layout.sidewalkHeight;
+    }
     if (x >= c.landMinX - 2 && x <= c.landMaxX + 2 && z >= c.landMinZ - 2 && z <= c.landMaxZ + 2) {
       for (const rx of c.roadCentersX) {
         if (Math.abs(x - rx) < halfRoad) return 0;

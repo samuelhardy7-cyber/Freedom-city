@@ -251,6 +251,7 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [snapshot, setSnapshot] = useState<HudSnapshot>(INITIAL_SNAPSHOT);
   const [contextError, setContextError] = useState('');
+  const [engineRetryKey, setEngineRetryKey] = useState(0);
   const [activeModal, setActiveModal] = useState<ActiveModalKind>('none');
   const [activeQuizChallenge, setActiveQuizChallenge] = useState<PlayerQuestionChallenge | null>(
     null,
@@ -339,59 +340,71 @@ export default function App() {
     const mount = canvasMountRef.current;
     if (!mount) return;
 
-    const engine = new UrbanWorldEngine(
-      mount,
-      {
-        onSnapshot: (snap) => setSnapshot(snap),
-        onPhaseChange: (nextPhase) => {
-          setPhase(nextPhase);
-          if (nextPhase !== 'playing') {
-            setActiveModal((prev) =>
-              prev === 'teacher' || prev === 'pin' || prev === 'session' ? prev : 'none',
-            );
-            setActiveQuizChallenge(null);
-            setElevatorPanelState(null);
-            setFlightOrigin(null);
-            setActiveNpcChat(null);
+    let engine: UrbanWorldEngine;
+    try {
+      engine = new UrbanWorldEngine(
+        mount,
+        {
+          onSnapshot: (snap) => setSnapshot(snap),
+          onPhaseChange: (nextPhase) => {
+            setPhase(nextPhase);
+            if (nextPhase !== 'playing') {
+              setActiveModal((prev) =>
+                prev === 'teacher' || prev === 'pin' || prev === 'session' ? prev : 'none',
+              );
+              setActiveQuizChallenge(null);
+              setElevatorPanelState(null);
+              setFlightOrigin(null);
+              setActiveNpcChat(null);
+              setNpcChatError(null);
+            }
+            setSavedExists(hasSavedGame());
+          },
+          onMuteChange: (nextMuted) => setMuted(nextMuted),
+          onContextError: (msg) => setContextError(msg),
+          onOpenQuiz: (challenge) => {
+            setActiveQuizChallenge(challenge);
+            setActiveModal('quiz');
+          },
+          onOpenElevator: (params) => {
+            setElevatorPanelState(params);
+            setActiveModal('elevator');
+          },
+          onOpenRewardShop: () => {
+            setActiveModal('shop');
+          },
+          onOpenFlightModal: (params) => {
+            setFlightOrigin(params);
+            setActiveModal('flight');
+          },
+          onOpenNpcChat: (payload) => {
+            setActiveNpcChat(payload);
             setNpcChatError(null);
-          }
-          setSavedExists(hasSavedGame());
+            setActiveModal('npc_chat');
+            void fetchNpcAiStatus().then(setNpcAiStatus).catch(() => {});
+          },
+          onElevatorAction: (action) => {
+            wsClientRef.current?.sendElevatorAction(action);
+          },
+          onTriggerSocialEmote: (targetPlayerId, emote) => {
+            wsClientRef.current?.sendSocialEmote(targetPlayerId, emote);
+          },
+          onPhotoModeChange: (nextPhotoState) => {
+            setPhotoState(nextPhotoState);
+          },
         },
-        onMuteChange: (nextMuted) => setMuted(nextMuted),
-        onContextError: (msg) => setContextError(msg),
-        onOpenQuiz: (challenge) => {
-          setActiveQuizChallenge(challenge);
-          setActiveModal('quiz');
-        },
-        onOpenElevator: (params) => {
-          setElevatorPanelState(params);
-          setActiveModal('elevator');
-        },
-        onOpenRewardShop: () => {
-          setActiveModal('shop');
-        },
-        onOpenFlightModal: (params) => {
-          setFlightOrigin(params);
-          setActiveModal('flight');
-        },
-        onOpenNpcChat: (payload) => {
-          setActiveNpcChat(payload);
-          setNpcChatError(null);
-          setActiveModal('npc_chat');
-          void fetchNpcAiStatus().then(setNpcAiStatus).catch(() => {});
-        },
-        onElevatorAction: (action) => {
-          wsClientRef.current?.sendElevatorAction(action);
-        },
-        onTriggerSocialEmote: (targetPlayerId, emote) => {
-          wsClientRef.current?.sendSocialEmote(targetPlayerId, emote);
-        },
-        onPhotoModeChange: (nextPhotoState) => {
-          setPhotoState(nextPhotoState);
-        },
-      },
-      autostart,
-    );
+        autostart,
+      );
+      setContextError('');
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Konteks grafis 3D (WebGL) tidak dapat dibuat di browser ini.';
+      setContextError(msg);
+      return;
+    }
+
     engineRef.current = engine;
 
     // Fetch authoritative public quiz database (answer keys stripped on server)
@@ -434,7 +447,7 @@ export default function App() {
       engine.dispose();
       engineRef.current = null;
     };
-  }, [autostart]);
+  }, [autostart, engineRetryKey]);
 
   // Subscribe to Firebase Authentication state
   useEffect(() => {
@@ -1582,9 +1595,25 @@ export default function App() {
       {contextError && (
         <div
           role="alert"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-red-900/95 border border-red-400/40 text-xs text-white"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92vw] px-4 py-3 rounded-xl bg-slate-900/95 border border-amber-400/45 text-xs text-white shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
-          {contextError}
+          <p className="text-slate-200 leading-relaxed">{contextError}</p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setEngineRetryKey((v) => v + 1)}
+              className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-semibold hover:bg-amber-400 transition-colors"
+            >
+              Coba Lagi
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-3 py-1.5 rounded-lg border border-white/20 bg-slate-800 text-white font-semibold hover:bg-slate-700 transition-colors"
+            >
+              Muat Ulang
+            </button>
+          </div>
         </div>
       )}
 

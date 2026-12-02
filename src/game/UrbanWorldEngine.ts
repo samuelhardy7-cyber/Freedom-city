@@ -197,6 +197,7 @@ import {
   getStationStopDistance,
   getTransitZoneAt,
   isInsideDrySubterraneanSpace,
+  MRT_TRACK_Y,
   RAIL_LINES,
   RAIL_STATIONS,
   stepTrains,
@@ -264,20 +265,10 @@ import {
   WATER_SURFACE_Y,
 } from './worldData';
 
-function detectSoftwareGl(): boolean {
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) || '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
-}
+import {
+  createResilientWebGLRenderer,
+  detectSoftwareGlFromRenderer,
+} from './webglSupport';
 
 export interface EngineCallbacks {
   onSnapshot: (snap: HudSnapshot) => void;
@@ -617,18 +608,20 @@ export class UrbanWorldEngine {
   constructor(container: HTMLElement, callbacks: EngineCallbacks, autostart: boolean) {
     this.container = container;
     this.callbacks = callbacks;
-    this.isSoftwareGl = detectSoftwareGl();
 
     const width = Math.max(container.clientWidth || window.innerWidth || 320, 240);
     const height = Math.max(container.clientHeight || window.innerHeight || 240, 240);
     this.lastViewportWidth = width;
     this.lastViewportHeight = height;
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 0.55 : Math.min(window.devicePixelRatio || 1, 2.5));
+    const rendererResult = createResilientWebGLRenderer(
+      (opts) => new THREE.WebGLRenderer(opts),
+    );
+    this.renderer = rendererResult.renderer;
+    this.isSoftwareGl = detectSoftwareGlFromRenderer(this.renderer);
+
+    const maxDpr = rendererResult.usedFallback ? 1.5 : 2.5;
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 0.55 : Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.setSize(width, height);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -987,6 +980,15 @@ export class UrbanWorldEngine {
         this.playerState.yaw = Math.PI;
         this.playerState.cameraYaw = Math.PI;
         this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'mrt_platform') {
+        this.playerState.x = -15.8;
+        this.playerState.z = -15.2;
+        this.playerState.y = MRT_TRACK_Y + 0.35;
+        this.playerState.yaw = -Math.PI * 0.68;
+        this.playerState.cameraYaw = -Math.PI * 0.68;
+        this.playerState.cameraPitch = 0.06;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'lrt') {
@@ -5507,7 +5509,8 @@ export class UrbanWorldEngine {
           this.previewMode === 'pin' ||
           this.previewMode === 'session' ||
           this.previewMode === 'elevator' ||
-          this.previewMode === 'flight')
+          this.previewMode === 'flight' ||
+          this.previewMode === 'shop')
       ) {
         // Freeze gameplay physics & timers while modal dialogs are open
         this.audio.updateEngineSound(false, 0, 1);
@@ -6572,7 +6575,9 @@ export class UrbanWorldEngine {
         this.stepRemoteAvatars(dt, this.worldElapsed);
       }
 
-      this.renderer.render(this.scene, this.camera);
+      if (this.previewMode !== 'shop') {
+        this.renderer.render(this.scene, this.camera);
+      }
 
       if (this.isSoftwareGl) {
         this.afterDraw(tick);

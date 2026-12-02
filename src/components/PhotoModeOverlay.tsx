@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { PhotoFilterId, PhotoModeState, PhotoPoseId } from '../game/types';
+import { safeReleasePointerCapture, safeSetPointerCapture } from '../utils/pointerCapture';
 
 interface PhotoModeOverlayProps {
   photoState: PhotoModeState;
@@ -53,7 +54,19 @@ export const PhotoModeOverlay: FC<PhotoModeOverlayProps> = ({
     if (capturedDataUrl) return;
     setDragging(true);
     lastPtr.current = { x: e.clientX, y: e.clientY };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    const captured = safeSetPointerCapture(e.currentTarget, e.pointerId);
+    if (!captured && typeof window !== 'undefined') {
+      const pid = e.pointerId;
+      const onWinUp = (ev: PointerEvent) => {
+        if (ev.pointerId !== pid) return;
+        setDragging(false);
+        lastPtr.current = null;
+        window.removeEventListener('pointerup', onWinUp);
+        window.removeEventListener('pointercancel', onWinUp);
+      };
+      window.addEventListener('pointerup', onWinUp);
+      window.addEventListener('pointercancel', onWinUp);
+    }
   };
 
   const handleOrbitMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -67,7 +80,8 @@ export const PhotoModeOverlay: FC<PhotoModeOverlayProps> = ({
     });
   };
 
-  const handleOrbitUp = () => {
+  const handleOrbitUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
     setDragging(false);
     lastPtr.current = null;
   };

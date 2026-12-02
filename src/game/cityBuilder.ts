@@ -428,9 +428,9 @@ export function buildCityScene(
     group.add(hill);
   }
 
-  // Distant Harbor Lighthouse (with submerged reef rock foundation down to seabed)
+  // Distant Harbor Lighthouse (clear of tunnel_east_emerald corridor at z = -42)
   const lhGroup = new THREE.Group();
-  lhGroup.position.set(170, -0.4, -56);
+  lhGroup.position.set(170, -0.4, -72);
   const lhSubBase = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(8.5, 13.5, 14.0, 10)),
     underwaterRockWallMat,
@@ -1556,9 +1556,9 @@ export function buildCityScene(
   const reefSpots: Array<[number, number, number]> = [
     [138, 22, 1.2], [146, 36, 1.5], [142, 54, 1.1], [154, 68, 1.4],
     [160, 32, 1.6], [172, 44, 1.3], [178, 66, 1.5], [186, 38, 1.4],
-    [194, 52, 1.2], [202, 26, 1.5], [152, -24, 1.3], [176, -34, 1.4],
-    [195, -48, 1.6], [144, -68, 1.2], [190, 74, 1.3], [134, 78, 1.1],
-    [-35, -155, 1.4], [38, -148, 1.5], [-42, 145, 1.4], [46, 162, 1.5],
+    [194, 52, 1.2], [202, 26, 1.5], [152, -24, 1.3], [176, -24, 1.4],
+    [195, -62, 1.6], [144, -72, 1.2], [190, 74, 1.3], [134, 78, 1.1],
+    [-26, -155, 1.4], [38, -148, 1.5], [-24, 145, 1.4], [46, 162, 1.5],
   ];
   reefSpots.forEach(([rx, rz, sc], idx) => {
     const cg = new THREE.Group();

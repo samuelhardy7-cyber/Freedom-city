@@ -1032,7 +1032,26 @@ async function startServer() {
 
   // --- HTTP + WebSocket Server ---
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: '/ws/multiplayer' });
+  const wss = new WebSocketServer({ noServer: true });
+
+  server.on('upgrade', (request, socket, head) => {
+    try {
+      const reqUrl = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
+      if (reqUrl.pathname === '/ws/multiplayer') {
+        wss.handleUpgrade(request, socket, head, (ws) => {
+          wss.emit('connection', ws, request);
+        });
+        return;
+      }
+      const wsProtocol = request.headers['sec-websocket-protocol'];
+      if (wsProtocol === 'vite-hmr' || wsProtocol === 'vite-ping') {
+        return;
+      }
+    } catch {
+      // Ignore malformed upgrade URLs
+    }
+    socket.destroy();
+  });
 
   wss.on('connection', (ws) => {
     let clientCtx: ConnectedWsClient | null = null;
@@ -1341,8 +1360,15 @@ async function startServer() {
     });
   } else {
     const { createServer: createViteServer } = await import('vite');
+    const disableHmr = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        hmr: disableHmr ? false : true,
+        ws: { server },
+        watch: disableHmr ? null : {},
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);

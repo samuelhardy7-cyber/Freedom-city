@@ -48,6 +48,7 @@ import type { MultiplayerSessionSnapshot } from '../game/multiplayerTypes';
 import type { DrivingInputState, HudSnapshot, TimeOfDayPhase, WeatherPhase } from '../game/types';
 import { CityMinimap } from './CityMinimap';
 import { PWAInstallButton } from './PWAInstallButton';
+import { safeReleasePointerCapture, safeSetPointerCapture } from '../utils/pointerCapture';
 
 interface GameHudProps {
   snapshot: HudSnapshot;
@@ -220,6 +221,16 @@ export const GameHud: FC<GameHudProps> = ({
 
   const maxRadius = joyMetrics.maxRadiusPx;
 
+  const joyCapturedRef = useRef<boolean>(false);
+  const joyCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      joyCleanupRef.current?.();
+      joyCleanupRef.current = null;
+    };
+  }, []);
+
   const updateJoystick = (clientX: number, clientY: number) => {
     const el = joyBaseRef.current;
     if (!el) return;
@@ -238,10 +249,44 @@ export const GameHud: FC<GameHudProps> = ({
     onMobileMove(dx / radius, -dy / radius);
   };
 
+  const resetJoystick = () => {
+    joyPointerId.current = null;
+    joyCapturedRef.current = false;
+    joyCleanupRef.current?.();
+    joyCleanupRef.current = null;
+    setJoyOffset({ x: 0, y: 0 });
+    onMobileMove(0, 0);
+  };
+
   const handleJoyDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    joyPointerId.current = e.pointerId;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    const pid = e.pointerId;
+    joyPointerId.current = pid;
+    const captured = safeSetPointerCapture(e.currentTarget, pid);
+    joyCapturedRef.current = captured;
+
+    joyCleanupRef.current?.();
+    if (!captured && typeof window !== 'undefined') {
+      const onWinMove = (ev: PointerEvent) => {
+        if (joyPointerId.current !== ev.pointerId) return;
+        updateJoystick(ev.clientX, ev.clientY);
+      };
+      const onWinUp = (ev: PointerEvent) => {
+        if (joyPointerId.current !== ev.pointerId) return;
+        resetJoystick();
+      };
+      window.addEventListener('pointermove', onWinMove);
+      window.addEventListener('pointerup', onWinUp);
+      window.addEventListener('pointercancel', onWinUp);
+      joyCleanupRef.current = () => {
+        window.removeEventListener('pointermove', onWinMove);
+        window.removeEventListener('pointerup', onWinUp);
+        window.removeEventListener('pointercancel', onWinUp);
+      };
+    } else {
+      joyCleanupRef.current = null;
+    }
+
     updateJoystick(e.clientX, e.clientY);
   };
 
@@ -254,9 +299,8 @@ export const GameHud: FC<GameHudProps> = ({
   const handleJoyUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (joyPointerId.current !== e.pointerId) return;
     e.stopPropagation();
-    joyPointerId.current = null;
-    setJoyOffset({ x: 0, y: 0 });
-    onMobileMove(0, 0);
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
+    resetJoystick();
   };
 
   const speedKmh = Math.round(snapshot.speed * 3.6);
@@ -283,15 +327,28 @@ export const GameHud: FC<GameHudProps> = ({
   const makeDrivingHoldHandlers = (field: keyof DrivingInputState) => ({
     onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => {
       e.stopPropagation();
-      e.currentTarget.setPointerCapture(e.pointerId);
+      const captured = safeSetPointerCapture(e.currentTarget, e.pointerId);
+      if (!captured && typeof window !== 'undefined') {
+        const pid = e.pointerId;
+        const release = (ev: PointerEvent) => {
+          if (ev.pointerId !== pid) return;
+          onMobileDrivingInput(field, false);
+          window.removeEventListener('pointerup', release);
+          window.removeEventListener('pointercancel', release);
+        };
+        window.addEventListener('pointerup', release);
+        window.addEventListener('pointercancel', release);
+      }
       onMobileDrivingInput(field, true);
     },
     onPointerUp: (e: ReactPointerEvent<HTMLButtonElement>) => {
       e.stopPropagation();
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
       onMobileDrivingInput(field, false);
     },
     onPointerCancel: (e: ReactPointerEvent<HTMLButtonElement>) => {
       e.stopPropagation();
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
       onMobileDrivingInput(field, false);
     },
   });
@@ -1582,15 +1639,28 @@ export const GameHud: FC<GameHudProps> = ({
                   data-testid="mobile-dive"
                   onPointerDown={(e) => {
                     e.stopPropagation();
-                    e.currentTarget.setPointerCapture(e.pointerId);
+                    const captured = safeSetPointerCapture(e.currentTarget, e.pointerId);
+                    if (!captured && typeof window !== 'undefined') {
+                      const pid = e.pointerId;
+                      const release = (ev: PointerEvent) => {
+                        if (ev.pointerId !== pid) return;
+                        onMobileDive?.(false);
+                        window.removeEventListener('pointerup', release);
+                        window.removeEventListener('pointercancel', release);
+                      };
+                      window.addEventListener('pointerup', release);
+                      window.addEventListener('pointercancel', release);
+                    }
                     onMobileDive?.(true);
                   }}
                   onPointerUp={(e) => {
                     e.stopPropagation();
+                    safeReleasePointerCapture(e.currentTarget, e.pointerId);
                     onMobileDive?.(false);
                   }}
                   onPointerCancel={(e) => {
                     e.stopPropagation();
+                    safeReleasePointerCapture(e.currentTarget, e.pointerId);
                     onMobileDive?.(false);
                   }}
                   aria-label="Dive underwater"

@@ -42,14 +42,23 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <p className="text-xs text-slate-300 leading-relaxed break-words">
             {this.state.message}
           </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-semibold text-xs hover:bg-amber-400 transition-colors"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>Reload Game</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false, message: '' })}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-white/20 bg-slate-800 text-white font-semibold text-xs hover:bg-slate-700 transition-colors"
+            >
+              <span>Try Again</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-semibold text-xs hover:bg-amber-400 transition-colors"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Reload Game</span>
+            </button>
+          </div>
         </div>
       </div>
     );

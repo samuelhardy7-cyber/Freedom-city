@@ -295,7 +295,7 @@ export const RAIL_STATIONS: RailStationSpec[] = [
     shortCode: 'MRT-EB',
     entranceX: 292.0,
     entranceY: 0.14,
-    entranceZ: -7.0,
+    entranceZ: -7.6,
     entranceYaw: 0,
     platformX: 292.0,
     platformY: MRT_TRACK_Y + 0.35,
@@ -335,10 +335,10 @@ export const RAIL_STATIONS: RailStationSpec[] = [
     cityId: 'liberty_metro',
     name: 'Stasiun MRT Bundaran Metro',
     shortCode: 'MRT-BM',
-    entranceX: 7.4,
+    entranceX: -7.2,
     entranceY: 0.14,
     entranceZ: 21.0,
-    entranceYaw: -Math.PI * 0.5,
+    entranceYaw: Math.PI * 0.5,
     platformX: 12.5,
     platformY: MRT_TRACK_Y + 0.35,
     platformZ: 21.0,
@@ -1272,17 +1272,17 @@ export function getAllWaterSurfaceCutouts(cities: CityZoneSpec[]): Rect2D[] {
   for (const line of RAIL_LINES) {
     if (line.mode !== 'train') continue;
     for (const seg of line.tunnelSegments ?? []) {
-      const hw = seg.halfWidth + 0.35;
-      const openLen = Math.min(13.0, seg.rampLength * 0.48);
+      const hw = Math.max(2.0, seg.halfWidth - 0.12);
+      const openLen = Math.min(12.6, seg.rampLength * 0.45);
       if (seg.axis === 'x') {
         cutouts.push(
-          { minX: seg.start - 0.5, maxX: seg.start + openLen, minZ: seg.crossCenter - hw, maxZ: seg.crossCenter + hw },
-          { minX: seg.end - openLen, maxX: seg.end + 0.5, minZ: seg.crossCenter - hw, maxZ: seg.crossCenter + hw },
+          { minX: seg.start + 0.1, maxX: seg.start + openLen, minZ: seg.crossCenter - hw, maxZ: seg.crossCenter + hw },
+          { minX: seg.end - openLen, maxX: seg.end - 0.1, minZ: seg.crossCenter - hw, maxZ: seg.crossCenter + hw },
         );
       } else {
         cutouts.push(
-          { minX: seg.crossCenter - hw, maxX: seg.crossCenter + hw, minZ: seg.start - 0.5, maxZ: seg.start + openLen },
-          { minX: seg.crossCenter - hw, maxX: seg.crossCenter + hw, minZ: seg.end - openLen, maxZ: seg.end + 0.5 },
+          { minX: seg.crossCenter - hw, maxX: seg.crossCenter + hw, minZ: seg.start + 0.1, maxZ: seg.start + openLen },
+          { minX: seg.crossCenter - hw, maxX: seg.crossCenter + hw, minZ: seg.end - openLen, maxZ: seg.end - 0.1 },
         );
       }
     }

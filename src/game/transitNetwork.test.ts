@@ -23,6 +23,7 @@ import {
   subtractRectsFromRect,
 } from './transitNetwork';
 import { CITY_LAYOUT, isOverDryLand } from './worldData';
+import { CITY_CONSTRUCTION_SITES } from './cityConstructionSystem';
 
 test('subtractRectsFromRect produces exact non-overlapping sub-rectangles conserving area', () => {
   const outer = { minX: -95, maxX: 95, minZ: -95, maxZ: 95 };
@@ -213,5 +214,36 @@ test('MRT, LRT, and Kereta Api rail networks serve all 8 cities, avoid all spati
 
   const allWaterCutouts = getAllWaterSurfaceCutouts(CITY_LAYOUT.cities);
   assert.ok(allWaterCutouts.length > libertyCutouts.length, 'Global water cutouts should cover all tunnels and KA coastal mouths');
+
+  // Verify rotated station headhouses (including MRT panoramic glass elevator towers) never collide with buildings or construction sites
+  for (const st of RAIL_STATIONS) {
+    const isEW = Math.abs(Math.sin(st.entranceYaw)) > 0.5;
+    const hw = st.mode === 'train' ? (isEW ? 1.6 : 8.4) : st.mode === 'mrt' ? (isEW ? 1.45 : 3.4) : (isEW ? 1.25 : 1.75);
+    const hd = st.mode === 'train' ? (isEW ? 8.4 : 1.6) : st.mode === 'mrt' ? (isEW ? 3.4 : 1.45) : (isEW ? 1.75 : 1.25);
+    const col = hasColliderOverlap2D(st.entranceX, st.entranceZ, hw, hd, CITY_LAYOUT.colliders);
+    assert.equal(col, null, `Rotated station footprint ${st.id} should not overlap collider ${col?.id}`);
+
+    for (const site of CITY_CONSTRUCTION_SITES) {
+      const ox = Math.min(st.entranceX + hw, site.x + site.width * 0.5) - Math.max(st.entranceX - hw, site.x - site.width * 0.5);
+      const oz = Math.min(st.entranceZ + hd, site.z + site.depth * 0.5) - Math.max(st.entranceZ - hd, site.z - site.depth * 0.5);
+      assert.ok(ox <= 0 || oz <= 0, `Station ${st.id} should not overlap construction site ${site.id}`);
+    }
+  }
+
+  // Verify outside-island KA ocean water cutouts stay strictly narrower than caisson tunnel walls (seg.halfWidth)
+  for (const line of RAIL_LINES.filter((l) => l.mode === 'train')) {
+    for (const seg of line.tunnelSegments ?? []) {
+      const matchingCuts = allWaterCutouts.filter((r) => {
+        if (seg.axis === 'x') {
+          return Math.abs((r.minZ + r.maxZ) * 0.5 - seg.crossCenter) < 0.5 && r.maxX >= seg.start - 1 && r.minX <= seg.end + 1;
+        }
+        return Math.abs((r.minX + r.maxX) * 0.5 - seg.crossCenter) < 0.5 && r.maxZ >= seg.start - 1 && r.minZ <= seg.end + 1;
+      });
+      for (const r of matchingCuts) {
+        const halfCut = seg.axis === 'x' ? (r.maxZ - r.minZ) * 0.5 : (r.maxX - r.minX) * 0.5;
+        assert.ok(halfCut <= seg.halfWidth + 0.01, `Ocean cutout for ${seg.id} must not exceed tunnel wall halfWidth`);
+      }
+    }
+  }
 });
 

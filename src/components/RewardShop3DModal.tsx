@@ -51,6 +51,11 @@ import {
   type RewardShopItem,
 } from '../game/rewardShopCatalog';
 import type { CharacterCustomization } from '../game/types';
+import { safeReleasePointerCapture, safeSetPointerCapture } from '../utils/pointerCapture';
+import {
+  createResilientWebGLRenderer,
+  detectSoftwareGlFromRenderer,
+} from '../game/webglSupport';
 
 type ShopTab = RewardShopCategory | 'inventory';
 type PreviewPoseOption = 'idle' | 'wave' | 'celebrate' | 'show_accessory' | 'rare_outfit_celebrate';
@@ -95,19 +100,6 @@ function createPreviewShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function isSoftwareGlContext(renderer: THREE.WebGLRenderer): boolean {
-  try {
-    const gl = renderer.getContext();
-    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-    const name = dbg
-      ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '')
-      : String(gl.getParameter(gl.RENDERER) || '');
-    return /swiftshader|llvmpipe|software|mesa offscreen/i.test(name);
-  } catch {
-    return false;
-  }
-}
-
 function isShopItemEquipped(c: CharacterCustomization, item: RewardShopItem): boolean {
   const entries = Object.entries(item.patch) as Array<
     [keyof CharacterCustomization, CharacterCustomization[keyof CharacterCustomization]]
@@ -150,6 +142,8 @@ export const RewardShop3DModal: FC<RewardShop3DModalProps> = ({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [zoomDistance, setZoomDistance] = useState(3.15);
+  const [webglError, setWebglError] = useState<string | null>(null);
+  const [webglRetryTick, setWebglRetryTick] = useState(0);
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const previewRigRef = useRef<CharacterRig | null>(null);
@@ -197,16 +191,20 @@ export const RewardShop3DModal: FC<RewardShop3DModalProps> = ({
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        powerPreference: 'high-performance',
-      });
-    } catch {
+      const res = createResilientWebGLRenderer((opts) => new THREE.WebGLRenderer(opts));
+      renderer = res.renderer;
+      setWebglError(null);
+    } catch (err) {
+      setWebglError(
+        err instanceof Error
+          ? err.message
+          : 'Preview 3D sedang tidak tersedia di browser ini.',
+      );
       return;
     }
 
-    const softwareGl = isSoftwareGlContext(renderer);
-    renderer.setPixelRatio(softwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    const softwareGl = detectSoftwareGlFromRenderer(renderer);
+    renderer.setPixelRatio(softwareGl ? 0.75 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -214,12 +212,23 @@ export const RewardShop3DModal: FC<RewardShop3DModalProps> = ({
     renderer.domElement.className = 'w-full h-full block';
     host.appendChild(renderer.domElement);
 
+    const onContextLost = (ev: Event) => {
+      ev.preventDefault();
+      setWebglError('Preview 3D terhenti sementara. Klik Coba Lagi.');
+    };
+    const onContextRestored = () => {
+      setWebglError(null);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b1220);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
+    pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 40);
     camera.position.set(0, 1.32, zoomRef.current);
@@ -278,11 +287,14 @@ export const RewardShop3DModal: FC<RewardShop3DModalProps> = ({
     });
     ro.observe(host);
 
+    let disposed = false;
     let rafId = 0;
+    let timerId = 0;
     let lastTs = performance.now();
     let elapsed = 0;
 
     const renderLoop = (now: number) => {
+      if (disposed) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       elapsed += dt;
@@ -317,14 +329,26 @@ export const RewardShop3DModal: FC<RewardShop3DModalProps> = ({
       );
 
       renderer.render(scene, camera);
-      rafId = window.requestAnimationFrame(renderLoop);
+      if (softwareGl) {
+        timerId = window.setTimeout(() => {
+          if (!disposed) {
+            rafId = window.requestAnimationFrame(renderLoop);
+          }
+        }, 140);
+      } else {
+        rafId = window.requestAnimationFrame(renderLoop);
+      }
     };
 
     rafId = window.requestAnimationFrame(renderLoop);
 
     return () => {
+      disposed = true;
       window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
       ro.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       previewRigRef.current = null;
       rig.dispose();
       plinthGeo.dispose();
@@ -333,12 +357,11 @@ export const RewardShop3DModal: FC<RewardShop3DModalProps> = ({
       ringMat.dispose();
       shadowTex.dispose();
       envTex.dispose();
-      pmrem.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [webglRetryTick]);
 
   // Push live customization changes to the 3D rig immediately
   useEffect(() => {
@@ -361,7 +384,28 @@ export const RewardShop3DModal: FC<RewardShop3DModalProps> = ({
   const handleViewportPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     dragPointerIdRef.current = e.pointerId;
     lastDragXRef.current = e.clientX;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    const captured = safeSetPointerCapture(e.currentTarget, e.pointerId);
+    if (!captured && typeof window !== 'undefined') {
+      const pid = e.pointerId;
+      const onWinMove = (ev: PointerEvent) => {
+        if (dragPointerIdRef.current !== ev.pointerId) return;
+        const dx = ev.clientX - lastDragXRef.current;
+        lastDragXRef.current = ev.clientX;
+        yawRef.current += dx * 0.014;
+      };
+      const onWinUp = (ev: PointerEvent) => {
+        if (ev.pointerId !== pid) return;
+        if (dragPointerIdRef.current === pid) {
+          dragPointerIdRef.current = null;
+        }
+        window.removeEventListener('pointermove', onWinMove);
+        window.removeEventListener('pointerup', onWinUp);
+        window.removeEventListener('pointercancel', onWinUp);
+      };
+      window.addEventListener('pointermove', onWinMove);
+      window.addEventListener('pointerup', onWinUp);
+      window.addEventListener('pointercancel', onWinUp);
+    }
   };
 
   const handleViewportPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -373,6 +417,7 @@ export const RewardShop3DModal: FC<RewardShop3DModalProps> = ({
 
   const handleViewportPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (dragPointerIdRef.current === e.pointerId) {
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
       dragPointerIdRef.current = null;
     }
   };
@@ -613,6 +658,20 @@ export const RewardShop3DModal: FC<RewardShop3DModalProps> = ({
               }}
               className="relative flex-1 min-h-[220px] cursor-grab active:cursor-grabbing select-none overflow-hidden"
             >
+              {webglError && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-slate-950/90 p-4 text-center">
+                  <p className="text-xs text-amber-200 max-w-[220px] leading-relaxed">
+                    {webglError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setWebglRetryTick((v) => v + 1)}
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-semibold hover:bg-amber-400"
+                  >
+                    Coba Lagi
+                  </button>
+                </div>
+              )}
               {/* Zoom & Pose Overlay Controls (no backdrop-blur over WebGL) */}
               <div className="absolute top-2.5 right-2.5 flex flex-col gap-1">
                 <button

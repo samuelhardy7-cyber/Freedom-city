@@ -57,7 +57,7 @@ const VALID_OUTFITS: OutfitId[] = ['street_runner', 'urban_hoodie', 'metro_blaze
 const VALID_ACCESSORIES: AccessoryId[] = ['none', 'backpack', 'cap', 'shades', 'cap_backpack'];
 const VALID_TIMES: TimeOfDayPhase[] = ['pagi', 'siang', 'sore', 'malam'];
 const VALID_WEATHERS: WeatherPhase[] = ['sunny', 'rainy', 'foggy'];
-const VALID_QUALITY: GraphicsQuality[] = ['low', 'medium', 'high'];
+const VALID_QUALITY: GraphicsQuality[] = ['low', 'medium', 'high', 'uhd'];
 const VALID_DISTRICTS: DistrictId[] = [
   'downtown',
   'residential',
@@ -71,6 +71,8 @@ const VALID_DISTRICTS: DistrictId[] = [
   'mataram_heritage',
   'dewata_bali',
   'minang_raya',
+  'zoo_park',
+  'island_expansion',
   'airport',
   'bridge',
 ];

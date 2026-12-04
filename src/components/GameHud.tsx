@@ -21,6 +21,7 @@ import {
   GraduationCap,
   Hand,
   Heart,
+  ImagePlus,
   MessageSquare,
   Moon,
   Music,
@@ -365,9 +366,9 @@ export const GameHud: FC<GameHudProps> = ({
       }}
     >
       {/* Top Row: Left District/Money/Health/Wanted/Mission | Right Minimap & Controls */}
-      <div className="flex items-start justify-between gap-2 sm:gap-4 min-h-0">
+      <div className="flex items-start justify-between gap-1.5 sm:gap-4 min-h-0">
         <div
-          className={`flex flex-col gap-1 sm:gap-2 overflow-y-auto no-scrollbar pr-0.5 ${
+          className={`flex flex-col gap-1 sm:gap-2 min-w-0 flex-1 max-w-[184px] sm:max-w-[272px] overflow-y-auto no-scrollbar pr-0.5 ${
             joyMetrics.compactLandscape
               ? 'max-h-[calc(100dvh-166px)]'
               : 'max-h-[calc(100dvh-138px)]'
@@ -375,10 +376,10 @@ export const GameHud: FC<GameHudProps> = ({
         >
           {/* Top-Left District + Cash + Health + Wanted + Stamina/Speed Card */}
           <div
-            className={`rounded-lg border border-white/15 shadow-md ${
+            className={`w-full rounded-lg border border-white/15 shadow-md ${
               joyMetrics.compactLandscape
-                ? 'px-2 py-1.5 min-w-[168px] max-w-[198px]'
-                : 'px-2.5 py-2 sm:px-3.5 sm:py-2.5 min-w-[168px] max-w-[196px] sm:max-w-none sm:min-w-[264px]'
+                ? 'px-2 py-1.5 min-w-[152px] max-w-[198px]'
+                : 'px-2 py-1.5 sm:px-3.5 sm:py-2.5 sm:min-w-[264px]'
             }`}
             style={{ backgroundColor: 'rgba(15, 23, 42, 0.86)' }}
           >
@@ -1055,12 +1056,12 @@ export const GameHud: FC<GameHudProps> = ({
         </div>
 
         {/* Top-Right Minimap, Garage/Style Shortcuts & Utility Actions */}
-        <div className="flex items-start gap-1.5 sm:gap-2.5 shrink-0">
+        <div className="flex items-start gap-1 sm:gap-2.5 shrink-0">
           <div
             className={`pointer-events-auto ${
               joyMetrics.compactLandscape
                 ? 'grid grid-cols-2 gap-1.5'
-                : 'flex flex-col gap-1.5 sm:gap-2'
+                : 'flex flex-col gap-1 sm:gap-2'
             }`}
           >
             <button
@@ -1072,10 +1073,10 @@ export const GameHud: FC<GameHudProps> = ({
               }}
               aria-label="Pause game"
               title="Pause (Esc / P)"
-              className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="w-7 h-7 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
               style={{ backgroundColor: 'rgba(15, 23, 42, 0.84)' }}
             >
-              <Pause className="w-4 h-4" />
+              <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
             <button
               type="button"
@@ -1086,13 +1087,13 @@ export const GameHud: FC<GameHudProps> = ({
               }}
               aria-label={muted ? 'Unmute audio' : 'Mute audio'}
               title="Toggle Sound (M)"
-              className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="w-7 h-7 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
               style={{ backgroundColor: 'rgba(15, 23, 42, 0.84)' }}
             >
               {muted ? (
-                <VolumeX className="w-4 h-4 text-slate-400" />
+                <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400" />
               ) : (
-                <Volume2 className="w-4 h-4 text-amber-400" />
+                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
               )}
             </button>
             {onToggleMusic && (
@@ -1106,10 +1107,10 @@ export const GameHud: FC<GameHudProps> = ({
                 }}
                 aria-label={musicEnabled ? 'Turn music off' : 'Turn music on'}
                 title={musicEnabled ? 'Background Music: On' : 'Background Music: Off'}
-                className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+                className="w-7 h-7 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
                 style={{ backgroundColor: 'rgba(15, 23, 42, 0.84)' }}
               >
-                <Music className={`w-4 h-4 ${musicEnabled && !muted ? 'text-emerald-400' : 'text-slate-400'}`} />
+                <Music className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${musicEnabled && !muted ? 'text-emerald-400' : 'text-slate-400'}`} />
               </button>
             )}
             <button
@@ -1122,7 +1123,7 @@ export const GameHud: FC<GameHudProps> = ({
               }}
               aria-label={`Change time of day (${snapshot.timeLabel})`}
               title={`Time: ${snapshot.timeLabel} (T)`}
-              className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="w-7 h-7 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
               style={{ backgroundColor: 'rgba(15, 23, 42, 0.84)' }}
             >
               {renderTimeIcon(snapshot.timeOfDay)}
@@ -1138,7 +1139,7 @@ export const GameHud: FC<GameHudProps> = ({
                 }}
                 aria-label={`Change weather (${snapshot.weather || 'sunny'})`}
                 title={`Weather: ${snapshot.timeLabel} (Y)`}
-                className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+                className="w-7 h-7 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
                 style={{ backgroundColor: 'rgba(15, 23, 42, 0.84)' }}
               >
                 {renderWeatherIcon(snapshot.weather)}
@@ -1154,14 +1155,14 @@ export const GameHud: FC<GameHudProps> = ({
               }}
               aria-label="Open Photo Studio Mode"
               title="Photo Studio Mode (V)"
-              className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-amber-400/35 flex items-center justify-center text-amber-300 hover:bg-slate-800 hover:border-amber-400 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="w-7 h-7 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-lg border border-amber-400/35 flex items-center justify-center text-amber-300 hover:bg-slate-800 hover:border-amber-400 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400"
               style={{ backgroundColor: 'rgba(15, 23, 42, 0.86)' }}
             >
-              <Camera className="w-4 h-4" />
+              <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
             <PWAInstallButton
               variant="compact"
-              className="!w-8 !h-8 sm:!w-9 sm:!h-9 lg:!w-10 lg:!h-10"
+              className="!w-7 !h-7 sm:!w-9 sm:!h-9 lg:!w-10 lg:!h-10"
             />
           </div>
 
@@ -1181,8 +1182,8 @@ export const GameHud: FC<GameHudProps> = ({
             />
 
             {/* Garage, Style, Reward Shop, Social & Classroom Session Quick Buttons */}
-            <div className="pointer-events-auto flex flex-col gap-1.5 w-[148px] sm:w-[178px]">
-              <div className="grid grid-cols-2 gap-1.5">
+            <div className="pointer-events-auto flex flex-col gap-1 sm:gap-1.5 w-[134px] sm:w-[178px]">
+              <div className="grid grid-cols-2 gap-1 sm:gap-1.5">
                 <button
                   type="button"
                   tabIndex={-1}
@@ -1192,7 +1193,7 @@ export const GameHud: FC<GameHudProps> = ({
                     onOpenGarage();
                   }}
                   title="Open Garage & Challenges (G)"
-                  className="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg border border-white/15 text-[11px] font-semibold text-white hover:border-amber-400/60 hover:bg-slate-800 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1 py-1 sm:py-1.5 px-1.5 sm:px-2 rounded-lg border border-white/15 text-[10px] sm:text-[11px] font-semibold text-white hover:border-amber-400/60 hover:bg-slate-800 transition-colors whitespace-nowrap"
                   style={{ backgroundColor: 'rgba(15, 23, 42, 0.86)' }}
                 >
                   <Wrench className="w-3 h-3 text-amber-400 shrink-0" />
@@ -1207,14 +1208,14 @@ export const GameHud: FC<GameHudProps> = ({
                     onOpenCustomize();
                   }}
                   title="Open Character Style (C)"
-                  className="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg border border-white/15 text-[11px] font-semibold text-white hover:border-amber-400/60 hover:bg-slate-800 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1 py-1 sm:py-1.5 px-1.5 sm:px-2 rounded-lg border border-white/15 text-[10px] sm:text-[11px] font-semibold text-white hover:border-amber-400/60 hover:bg-slate-800 transition-colors whitespace-nowrap"
                   style={{ backgroundColor: 'rgba(15, 23, 42, 0.86)' }}
                 >
                   <Shirt className="w-3 h-3 text-sky-400 shrink-0" />
                   <span>Style</span>
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-1 sm:gap-1.5">
                 <button
                   type="button"
                   tabIndex={-1}
@@ -1224,7 +1225,7 @@ export const GameHud: FC<GameHudProps> = ({
                     onOpenShop();
                   }}
                   title="3D Reward Shop & Inventory (K)"
-                  className="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg border border-amber-400/35 text-[11px] font-semibold text-amber-200 hover:border-amber-400 hover:bg-slate-800 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1 py-1 sm:py-1.5 px-1.5 sm:px-2 rounded-lg border border-amber-400/35 text-[10px] sm:text-[11px] font-semibold text-amber-200 hover:border-amber-400 hover:bg-slate-800 transition-colors whitespace-nowrap"
                   style={{ backgroundColor: 'rgba(15, 23, 42, 0.88)' }}
                 >
                   <ShoppingBag className="w-3 h-3 text-amber-400 shrink-0" />
@@ -1239,7 +1240,7 @@ export const GameHud: FC<GameHudProps> = ({
                     onOpenSocial();
                   }}
                   title="Social Chat, Groups & Challenge Leaderboard"
-                  className="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg border border-white/15 text-[11px] font-semibold text-white hover:border-sky-400/60 hover:bg-slate-800 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1 py-1 sm:py-1.5 px-1.5 sm:px-2 rounded-lg border border-white/15 text-[10px] sm:text-[11px] font-semibold text-white hover:border-sky-400/60 hover:bg-slate-800 transition-colors whitespace-nowrap"
                   style={{ backgroundColor: 'rgba(15, 23, 42, 0.86)' }}
                 >
                   <MessageSquare className="w-3 h-3 text-emerald-400 shrink-0" />
@@ -1255,7 +1256,7 @@ export const GameHud: FC<GameHudProps> = ({
                   onOpenSessionModal();
                 }}
                 title="Live Players, Name & Classroom Session"
-                className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border border-white/15 text-[11px] font-semibold text-white hover:border-sky-400/60 hover:bg-slate-800 transition-colors whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-1.5 py-1 sm:py-1.5 px-1.5 sm:px-2 rounded-lg border border-white/15 text-[10px] sm:text-[11px] font-semibold text-white hover:border-sky-400/60 hover:bg-slate-800 transition-colors whitespace-nowrap"
                 style={{ backgroundColor: 'rgba(15, 23, 42, 0.86)' }}
               >
                 <Users className="w-3.5 h-3.5 text-sky-400 shrink-0" />
@@ -1272,11 +1273,10 @@ export const GameHud: FC<GameHudProps> = ({
         </div>
       </div>
 
-      {/* Floating Top-Center Activity Toast (clear of prompts & joysticks on compact screens) */}
+      {/* Floating Activity Toast (bottom-center above mobile controls on narrow screens, top-center on sm+) */}
       {snapshot.activityToast && (
         <div
-          className="fixed left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-[90vw] px-2"
-          style={{ top: 'max(0.45rem, env(safe-area-inset-top))' }}
+          className="fixed left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-[90vw] px-2 bottom-[176px] sm:bottom-auto sm:top-2"
         >
           <div
             data-testid="activity-toast"
@@ -1414,6 +1414,9 @@ export const GameHud: FC<GameHudProps> = ({
               {(snapshot.interactPrompt.kind === 'transit_station' ||
                 snapshot.interactPrompt.kind === 'transit_board') && (
                 <TrainFront className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+              )}
+              {snapshot.interactPrompt.kind === 'billboard' && (
+                <ImagePlus className="w-3.5 h-3.5 text-amber-300 shrink-0" />
               )}
               <span>{snapshot.interactPrompt.label}</span>
             </button>

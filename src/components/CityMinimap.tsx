@@ -1,4 +1,9 @@
 import type { FC } from 'react';
+import {
+  AUTO_EXPANSION_TERRACES,
+  UNINHABITED_ISLANDS,
+  ZOO_RESERVE_BOUNDS,
+} from '../game/islandExpansion';
 import { RAIL_LINES, RAIL_STATIONS, ROAD_TUNNELS } from '../game/transitNetwork';
 import type { HudSnapshot } from '../game/types';
 import { CITY_LAYOUT } from '../game/worldData';
@@ -320,6 +325,83 @@ export const CityMinimap: FC<CityMinimapProps> = ({
             height={toSvgLen(6)}
             fill="#b87b48"
           />
+
+          {/* Uninhabited Tropical Islands & Boat Piers (Auto-Expanded by NPCs) */}
+          {UNINHABITED_ISLANDS.map((isl) => (
+            <g key={isl.id}>
+              <circle
+                cx={toSvgX(isl.cx)}
+                cy={toSvgZ(isl.cz)}
+                r={toSvgLen(isl.radius)}
+                fill="#d9be82"
+                stroke="#94a3b8"
+                strokeWidth="0.45"
+              />
+              <circle
+                cx={toSvgX(isl.cx)}
+                cy={toSvgZ(isl.cz)}
+                r={toSvgLen(isl.plateauRadius)}
+                fill="#3b7a4a"
+              />
+              <rect
+                x={toSvgX(isl.pier.minX)}
+                y={toSvgZ(isl.pier.minZ)}
+                width={toSvgLen(isl.pier.maxX - isl.pier.minX)}
+                height={toSvgLen(isl.pier.maxZ - isl.pier.minZ)}
+                fill="#b87b48"
+              />
+            </g>
+          ))}
+
+          {/* Auto-Expansion Coastal Terraces */}
+          {AUTO_EXPANSION_TERRACES.map((ter) => (
+            <rect
+              key={ter.id}
+              x={toSvgX(ter.minX)}
+              y={toSvgZ(ter.minZ)}
+              width={toSvgLen(ter.maxX - ter.minX)}
+              height={toSvgLen(ter.maxZ - ter.minZ)}
+              rx="1"
+              fill="#334155"
+              stroke="#38bdf8"
+              strokeWidth="0.45"
+            />
+          ))}
+
+          {/* City Zoo Reserve (Taman Margasatwa Kota) & Overpass Connector */}
+          <g>
+            <rect
+              x={toSvgX(ZOO_RESERVE_BOUNDS.minX)}
+              y={toSvgZ(ZOO_RESERVE_BOUNDS.minZ)}
+              width={toSvgLen(ZOO_RESERVE_BOUNDS.maxX - ZOO_RESERVE_BOUNDS.minX)}
+              height={toSvgLen(ZOO_RESERVE_BOUNDS.maxZ - ZOO_RESERVE_BOUNDS.minZ)}
+              rx="2"
+              fill="#2f6b43"
+              stroke="#22c55e"
+              strokeWidth="0.6"
+            />
+            <rect
+              x={toSvgX(-113.8)}
+              y={toSvgZ(79.2)}
+              width={toSvgLen(23.8)}
+              height={toSvgLen(5.6)}
+              fill="#64748b"
+            />
+            <rect
+              x={toSvgX(-113.8)}
+              y={toSvgZ(82)}
+              width={toSvgLen(5.6)}
+              height={toSvgLen(40)}
+              fill="#64748b"
+            />
+            <rect
+              x={toSvgX(ZOO_RESERVE_BOUNDS.pier.minX)}
+              y={toSvgZ(ZOO_RESERVE_BOUNDS.pier.minZ)}
+              width={toSvgLen(ZOO_RESERVE_BOUNDS.pier.maxX - ZOO_RESERVE_BOUNDS.pier.minX)}
+              height={toSvgLen(ZOO_RESERVE_BOUNDS.pier.maxZ - ZOO_RESERVE_BOUNDS.pier.minZ)}
+              fill="#b87b48"
+            />
+          </g>
 
           {/* City blocks colored by district */}
           {CITY_LAYOUT.blocks.map((b) => {

@@ -1,4 +1,4 @@
-import type { CityId, CityZoneSpec, ColliderBox } from './types';
+import type { CityId, CityZoneSpec, ColliderBox } from './types.ts';
 
 export type RailMode = 'mrt' | 'lrt' | 'train';
 

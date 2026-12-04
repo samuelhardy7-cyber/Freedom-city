@@ -1,4 +1,4 @@
-import type { PhotoPoseId } from './types';
+import type { PhotoPoseId } from './types.ts';
 
 export type CharacterAnimState =
   | 'idle'

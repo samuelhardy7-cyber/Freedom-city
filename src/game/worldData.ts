@@ -30,6 +30,14 @@ import {
   isInsideDrySubterraneanSpace,
   resolveTunnelWallCollision,
 } from './transitNetwork.ts';
+import {
+  getExpandedLandGroundHeight,
+  getExpansionTerraceAt,
+  getUninhabitedIslandAt,
+  isOnZooDryLand,
+  isPointOverExpandedDryLand,
+} from './islandExpansion.ts';
+import { getZooEnclosureColliders } from './zooSystem.ts';
 
 export const DISTRICT_LABELS: Record<DistrictId, string> = {
   downtown: 'Downtown Core',
@@ -44,6 +52,8 @@ export const DISTRICT_LABELS: Record<DistrictId, string> = {
   mataram_heritage: 'Kawasan Keraton Mataram',
   dewata_bali: 'Pesisir Pura Dewata',
   minang_raya: 'Lembah Minang Raya',
+  zoo_park: 'Taman Margasatwa Kota',
+  island_expansion: 'Pulau Ekspansi Kota',
   airport: 'International Airport',
   bridge: 'Grand Skyway Crossing',
 };
@@ -4595,6 +4605,11 @@ function createCityLayout(): CityLayout {
     { id: 'lm_c7_airport', label: 'Bandara Dewata (DWT)', shortCode: 'AP', district: 'airport', x: 438, z: 284, color: '#a78bfa' },
     { id: 'lm_c8_gadang', label: 'Rumah Gadang & Jam Gadang', shortCode: 'RG', district: 'minang_raya', x: -21, z: 543, color: '#f97316' },
     { id: 'lm_c8_airport', label: 'Bandara Minang (MNG)', shortCode: 'AP', district: 'airport', x: -152, z: 540, color: '#a78bfa' },
+    { id: 'lm_city_zoo', label: 'Taman Margasatwa Kota (Zoo)', shortCode: 'ZOO', district: 'zoo_park', x: -151, z: 139, color: '#22c55e' },
+    { id: 'lm_island_karang', label: 'Pulau Karang Timur (Ekspansi)', shortCode: 'ISL', district: 'island_expansion', x: 168, z: 138, color: '#10b981' },
+    { id: 'lm_island_hijau', label: 'Pulau Nusa Hijau (Ekspansi)', shortCode: 'ISL', district: 'island_expansion', x: 166, z: -142, color: '#38bdf8' },
+    { id: 'lm_island_cendana', label: 'Pulau Cendana Selatan', shortCode: 'ISL', district: 'island_expansion', x: 168, z: 336, color: '#f59e0b' },
+    { id: 'lm_island_samudra', label: 'Pulau Samudra Barat', shortCode: 'ISL', district: 'island_expansion', x: -296, z: -218, color: '#a855f7' },
   );
 
   // Additional Rooftops for City 2, City 3 & City 4 iconic towers
@@ -4949,6 +4964,8 @@ function createCityLayout(): CityLayout {
     },
   );
 
+  colliders.push(...getZooEnclosureColliders());
+
   return {
     bounds: { minX: -520, maxX: 520, minZ: -380, maxZ: 640 },
     spawn: { x: 0, y: 0, z: 16, yaw: 0 },
@@ -5081,6 +5098,7 @@ export function isOverDryLand(
       return true;
     }
   }
+  if (isPointOverExpandedDryLand(x, z)) return true;
   return false;
 }
 
@@ -5145,6 +5163,21 @@ export function getWaterInfoAt(
       seabedY: beachY,
       depth,
     };
+  }
+  const islHit = getUninhabitedIslandAt(x, z, referenceY);
+  if (islHit.onIsland) {
+    const depth = Math.max(0, WATER_SURFACE_Y - islHit.y);
+    const inWater = !islHit.isDry && depth > 0.12 && referenceY <= WATER_SURFACE_Y + 0.35;
+    return {
+      inWater,
+      isSubmerged: inWater && referenceY < WATER_SURFACE_Y - 0.85,
+      waterSurfaceY: WATER_SURFACE_Y,
+      seabedY: islHit.y,
+      depth,
+    };
+  }
+  if (isPointOverExpandedDryLand(x, z, referenceY)) {
+    return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: 0, depth: 0 };
   }
   if (isOverDryLand(x, z, layout)) {
     return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: 0, depth: 0 };
@@ -5284,6 +5317,12 @@ export function getGroundHeightAt(
     }
   }
 
+  // Expanded Zoo Peninsula / Overpass, Coastal Auto-Expansion Terraces & Uninhabited Islands
+  const expanded = getExpandedLandGroundHeight(x, z, currentY);
+  if (expanded.matched) {
+    return expanded.y;
+  }
+
   // Open ocean seabed floor
   return getSeabedHeightAt(x, z);
 }
@@ -5308,6 +5347,13 @@ export function getDistrictAt(
     if (x >= ap.apronMinX && x <= ap.apronMaxX && z >= ap.apronMinZ && z <= ap.apronMaxZ) {
       return { id: 'airport', name: ap.name };
     }
+  }
+
+  if (isOnZooDryLand(x, z)) {
+    return { id: 'zoo_park', name: DISTRICT_LABELS.zoo_park };
+  }
+  if (getUninhabitedIslandAt(x, z).onIsland || getExpansionTerraceAt(x, z)) {
+    return { id: 'island_expansion', name: DISTRICT_LABELS.island_expansion };
   }
 
   // City 1 east waterfront (wharf & beach)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
+import { BillboardModal } from './components/BillboardModal';
 import { CustomizeModal } from './components/CustomizeModal';
 import { ElevatorModal } from './components/ElevatorModal';
 import { EmoteWheelModal } from './components/EmoteWheelModal';
@@ -29,6 +30,7 @@ import {
   syncUserProfileToFirestore,
 } from './firebase';
 import { UrbanWorldEngine } from './game/UrbanWorldEngine';
+import type { BillboardCustomEntry, CityBillboardSpec } from './game/billboardSystem';
 import { MISSION_DEFINITIONS } from './game/missionSystem';
 import type {
   AuthUserProfile,
@@ -193,7 +195,8 @@ type ActiveModalKind =
   | 'social'
   | 'photo'
   | 'flight'
-  | 'npc_chat';
+  | 'npc_chat'
+  | 'billboard';
 
 const INITIAL_PHOTO_STATE: PhotoModeState = {
   active: false,
@@ -296,6 +299,10 @@ export default function App() {
   const [photoCapturedUrl, setPhotoCapturedUrl] = useState<string | null>(null);
   const [flightOrigin, setFlightOrigin] = useState<FlightOriginState | null>(null);
   const [activeNpcChat, setActiveNpcChat] = useState<NpcChatOpenPayload | null>(null);
+  const [activeBillboard, setActiveBillboard] = useState<{
+    spec: CityBillboardSpec;
+    entry: BillboardCustomEntry;
+  } | null>(null);
   const [npcHistories, setNpcHistories] = useState<Record<string, NpcChatMessage[]>>({});
   const [npcPromptsByNpc, setNpcPromptsByNpc] = useState<Record<string, string[]>>({});
   const [npcChatSending, setNpcChatSending] = useState(false);
@@ -382,6 +389,10 @@ export default function App() {
             setNpcChatError(null);
             setActiveModal('npc_chat');
             void fetchNpcAiStatus().then(setNpcAiStatus).catch(() => {});
+          },
+          onOpenBillboard: (payload) => {
+            setActiveBillboard(payload);
+            setActiveModal('billboard');
           },
           onElevatorAction: (action) => {
             wsClientRef.current?.sendElevatorAction(action);
@@ -1380,6 +1391,24 @@ export default function App() {
     [authUser],
   );
 
+  const handleChangeAppearance = useCallback(
+    async (patch: Partial<CharacterCustomization>) => {
+      engineRef.current?.setCharacterAppearance(patch);
+      setSavedExists(hasSavedGame());
+      if (authUser) {
+        try {
+          const token = await authUser.getIdToken();
+          const { profile } = await updatePlayerCustomizationOnServer(token, { patch });
+          setPlayerProfile(profile);
+          engineRef.current?.applySyncedCustomization(profile.customization);
+        } catch {
+          // Local preview remains active even if offline
+        }
+      }
+    },
+    [authUser],
+  );
+
   const handlePurchaseShopItem = useCallback(
     async (itemId: string) => {
       if (!authUser) {
@@ -1707,6 +1736,7 @@ export default function App() {
           onSelectOutfit={handleSelectOutfit}
           onSelectAccessory={handleSelectAccessory}
           onChangeColors={(colors) => void handleChangeColors(colors)}
+          onChangeAppearance={(patch) => void handleChangeAppearance(patch)}
         />
       )}
 
@@ -1813,6 +1843,17 @@ export default function App() {
           errorMessage={npcChatError}
           onSendMessage={(text) => void handleSendNpcMessage(text)}
           onTriggerAutonomousThink={() => void handleTriggerNpcAutonomousThink()}
+          onClose={() => setModal('none')}
+        />
+      )}
+
+      {phase === 'playing' && activeModal === 'billboard' && activeBillboard && (
+        <BillboardModal
+          spec={activeBillboard.spec}
+          entry={activeBillboard.entry}
+          onApply={(billboardId, patch) => {
+            engineRef.current?.updateBillboardEntry(billboardId, patch);
+          }}
           onClose={() => setModal('none')}
         />
       )}

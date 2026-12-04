@@ -205,8 +205,8 @@ export const PauseModal: FC<PauseModalProps> = ({
 
           <div>
             <div className="text-[11px] text-slate-400 mb-1.5">Graphics Quality</div>
-            <div className="grid grid-cols-3 gap-2">
-              {(['low', 'medium', 'high'] as const).map((q) => {
+            <div className="grid grid-cols-4 gap-2">
+              {(['low', 'medium', 'high', 'uhd'] as const).map((q) => {
                 const active = snapshot.settings.graphicsQuality === q;
                 return (
                   <button
@@ -217,7 +217,9 @@ export const PauseModal: FC<PauseModalProps> = ({
                       e.currentTarget.blur();
                       onSetGraphicsQuality(q);
                     }}
-                    className={`py-1.5 px-2.5 rounded-lg border text-xs font-semibold capitalize transition-colors ${
+                    className={`py-1.5 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                      q === 'uhd' ? 'uppercase' : 'capitalize'
+                    } ${
                       active
                         ? 'border-amber-400 bg-amber-500 text-slate-950'
                         : 'border-white/10 bg-slate-800/80 text-slate-300 hover:bg-slate-700'

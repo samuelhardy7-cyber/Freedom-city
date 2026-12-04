@@ -5,6 +5,11 @@ import {
   type CityConstructionSiteState,
   type CityConstructionState,
 } from './cityConstructionSystem';
+import {
+  AUTO_EXPANSION_TERRACES,
+  UNINHABITED_ISLANDS,
+  type UninhabitedIslandSpec,
+} from './islandExpansion';
 
 export interface ConstructionSiteRig {
   spec: CityConstructionSiteSpec;
@@ -12,6 +17,8 @@ export interface ConstructionSiteRig {
   frameGroup: THREE.Group;
   facadeGroup: THREE.Group;
   crownGroup: THREE.Group;
+  expansionWingGroup: THREE.Group;
+  expansionTowerGroup: THREE.Group;
   craneBoomPivot: THREE.Group;
   update: (siteState: CityConstructionSiteState, elapsed: number) => void;
   dispose: () => void;
@@ -22,6 +29,128 @@ export interface CityConstructionWorldRig {
   sites: ConstructionSiteRig[];
   update: (state: CityConstructionState, elapsed: number) => void;
   dispose: () => void;
+}
+
+function buildIslandMesh(
+  isl: UninhabitedIslandSpec,
+  trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
+  trackMat: <T extends THREE.Material>(m: T) => T,
+): THREE.Group {
+  const islandGroup = new THREE.Group();
+
+  const sandMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: isl.sandColor, roughness: 0.92, metalness: 0.02 }),
+  );
+  const grassMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: isl.grassColor, roughness: 0.88, metalness: 0.02 }),
+  );
+  const stoneMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.84, metalness: 0.08 }),
+  );
+  const woodMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.78 }),
+  );
+  const trunkMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.86 }),
+  );
+  const leafMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.68 }),
+  );
+  const lanternMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfde68a,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.85,
+      roughness: 0.25,
+    }),
+  );
+
+  // Sloped sandy shoreline base
+  const beachDisc = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(isl.plateauRadius + 1.8, isl.radius + 1.2, 0.72, 28)),
+    sandMat,
+  );
+  beachDisc.position.set(isl.cx, -0.14, isl.cz);
+  beachDisc.receiveShadow = true;
+  islandGroup.add(beachDisc);
+
+  // Lush elevated plateau for island colony expansion
+  const plateauDisc = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(isl.plateauRadius, isl.plateauRadius + 0.5, 0.28, 28)),
+    grassMat,
+  );
+  plateauDisc.position.set(isl.cx, isl.plateauY - 0.14, isl.cz);
+  plateauDisc.receiveShadow = true;
+  islandGroup.add(plateauDisc);
+
+  // Coastal stone seawall curb segments
+  const rim = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(isl.plateauRadius - 0.2, 0.26, 6, 28)),
+    stoneMat,
+  );
+  rim.rotation.x = Math.PI * 0.5;
+  rim.position.set(isl.cx, isl.plateauY - 0.04, isl.cz);
+  islandGroup.add(rim);
+
+  // Timber Boat Dock Pier with pylons & solar dock beacons
+  const pierLen = isl.pier.maxX - isl.pier.minX;
+  const pierW = isl.pier.maxZ - isl.pier.minZ;
+  const pierCx = (isl.pier.minX + isl.pier.maxX) * 0.5;
+  const pierCz = (isl.pier.minZ + isl.pier.maxZ) * 0.5;
+  const deck = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(pierLen, 0.26, pierW)),
+    woodMat,
+  );
+  deck.position.set(pierCx, isl.pier.y - 0.13, pierCz);
+  deck.receiveShadow = true;
+  islandGroup.add(deck);
+
+  const pylonGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.18, 2.2, 8));
+  const beaconGeo = trackGeo(new THREE.SphereGeometry(0.14, 8, 8));
+  for (const px of [isl.pier.minX + 0.8, (isl.pier.minX + isl.pier.maxX) * 0.5, isl.pier.maxX - 0.8]) {
+    for (const pz of [isl.pier.minZ + 0.25, isl.pier.maxZ - 0.25]) {
+      const pylon = new THREE.Mesh(pylonGeo, woodMat);
+      pylon.position.set(px, isl.pier.y - 0.35, pz);
+      islandGroup.add(pylon);
+    }
+  }
+  const lanternL = new THREE.Mesh(beaconGeo, lanternMat);
+  lanternL.position.set(isl.pier.minX + 0.6, isl.pier.y + 0.82, isl.pier.minZ + 0.25);
+  const lanternR = new THREE.Mesh(beaconGeo, lanternMat);
+  lanternR.position.set(isl.pier.minX + 0.6, isl.pier.y + 0.82, isl.pier.maxZ - 0.25);
+  islandGroup.add(lanternL, lanternR);
+
+  // Tropical Island Palm Tree Clusters (4-part palms placed clear of center site pad)
+  const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.12, 0.2, 3.6, 8));
+  const frondGeo = trackGeo(new THREE.CapsuleGeometry(0.14, 1.5, 4, 8));
+  const palmOffsets: Array<[number, number, number]> = [
+    [-11.5, -10.5, 0.12],
+    [11.5, -10.2, -0.14],
+    [-10.8, 11.2, 0.16],
+    [11.2, 10.6, -0.11],
+    [0.5, -13.2, 0.08],
+    [13.4, 0.8, -0.12],
+  ];
+  for (let i = 0; i < palmOffsets.length; i++) {
+    const [dx, dz, lean] = palmOffsets[i];
+    const palm = new THREE.Group();
+    palm.position.set(isl.cx + dx, isl.plateauY, isl.cz + dz);
+    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+    trunk.position.y = 1.75;
+    trunk.rotation.z = lean;
+    palm.add(trunk);
+    for (let f = 0; f < 5; f++) {
+      const ang = (f / 5) * Math.PI * 2 + i * 0.4;
+      const frond = new THREE.Mesh(frondGeo, leafMat);
+      frond.position.set(Math.cos(ang) * 0.72, 3.45, Math.sin(ang) * 0.72);
+      frond.rotation.z = Math.PI * 0.36;
+      frond.rotation.y = ang;
+      palm.add(frond);
+    }
+    islandGroup.add(palm);
+  }
+
+  return islandGroup;
 }
 
 function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
@@ -39,33 +168,37 @@ function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
     return m;
   };
 
-  const padMat = tm(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.92 }));
-  const stripeMat = tm(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55 }));
+  const padMat = tm(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 }));
+  const stripeMat = tm(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 }));
   const steelMat = tm(
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.42, metalness: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.36, metalness: 0.62 }),
   );
   const facadeMat = tm(
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.52, metalness: 0.08 }),
+    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.38, metalness: 0.14 }),
+  );
+  const trimMat = tm(
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.32, metalness: 0.55 }),
   );
   const glassMat = tm(
     new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.25,
-      roughness: 0.2,
-      metalness: 0.35,
+      emissive: 0x0369a1,
+      emissiveIntensity: 0.3,
+      roughness: 0.14,
+      metalness: 0.45,
     }),
   );
   const accentMat = tm(
-    new THREE.MeshStandardMaterial({ color: spec.accentColor, roughness: 0.45, metalness: 0.2 }),
+    new THREE.MeshStandardMaterial({ color: spec.accentColor, roughness: 0.38, metalness: 0.28 }),
   );
+  const foliageMat = tm(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.74 }));
 
   // Foundation slab
   const pad = new THREE.Mesh(tg(new THREE.BoxGeometry(spec.width, 0.14, spec.depth)), padMat);
   pad.position.y = 0.07;
   group.add(pad);
 
-  // Corner safety cones/bollards
+  // Corner safety bollards
   const bollardGeo = tg(new THREE.CylinderGeometry(0.11, 0.14, 0.62, 8));
   const hw = spec.width * 0.5 - 0.18;
   const hd = spec.depth * 0.5 - 0.18;
@@ -80,60 +213,126 @@ function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
     group.add(b);
   }
 
-  // Framing stage: steel columns + crossbeams + scaffolding
+  const coreW = spec.isIslandSite || spec.isAutoExpansion ? 4.4 : 2.95;
+
+  // Framing stage: sleek steel columns + crossbeams
   const frameGroup = new THREE.Group();
-  const colGeo = tg(new THREE.BoxGeometry(0.18, 3.2, 0.18));
+  const colGeo = tg(new THREE.BoxGeometry(0.18, 3.6, 0.18));
+  const cOff = coreW * 0.48;
   for (const [cx, cz] of [
-    [-1.4, -1.4],
-    [1.4, -1.4],
-    [-1.4, 1.4],
-    [1.4, 1.4],
+    [-cOff, -cOff],
+    [cOff, -cOff],
+    [-cOff, cOff],
+    [cOff, cOff],
   ]) {
     const col = new THREE.Mesh(colGeo, steelMat);
-    col.position.set(cx, 1.7, cz);
+    col.position.set(cx, 1.9, cz);
     frameGroup.add(col);
   }
-  const beamXGeo = tg(new THREE.BoxGeometry(3.0, 0.16, 0.18));
-  for (const bz of [-1.4, 1.4]) {
+  const beamXGeo = tg(new THREE.BoxGeometry(coreW + 0.15, 0.16, 0.18));
+  for (const bz of [-cOff, cOff]) {
     const beam = new THREE.Mesh(beamXGeo, steelMat);
-    beam.position.set(0, 3.25, bz);
+    beam.position.set(0, 3.65, bz);
     frameGroup.add(beam);
   }
   group.add(frameGroup);
 
-  // Facade stage: modular walls & glazed windows
+  // Facade stage: sleek modern glass curtain wall + aluminum architectural mullions + cantilevered canopy
   const facadeGroup = new THREE.Group();
-  const wallBox = new THREE.Mesh(tg(new THREE.BoxGeometry(2.9, 2.75, 2.9)), facadeMat);
-  wallBox.position.y = 1.52;
-  const glassBand = new THREE.Mesh(tg(new THREE.BoxGeometry(2.98, 1.05, 2.98)), glassMat);
-  glassBand.position.y = 1.85;
-  const roofCap = new THREE.Mesh(tg(new THREE.BoxGeometry(3.2, 0.24, 3.2)), accentMat);
-  roofCap.position.y = 3.05;
-  facadeGroup.add(wallBox, glassBand, roofCap);
+  const wallBox = new THREE.Mesh(tg(new THREE.BoxGeometry(coreW, 3.25, coreW)), facadeMat);
+  wallBox.position.y = 1.76;
+  const glassCurtain = new THREE.Mesh(
+    tg(new THREE.BoxGeometry(coreW + 0.08, 2.25, coreW + 0.08)),
+    glassMat,
+  );
+  glassCurtain.position.y = 1.9;
+  const finGeo = tg(new THREE.BoxGeometry(0.1, 3.25, 0.14));
+  for (let f = -1; f <= 1; f++) {
+    const fx = f * (coreW * 0.28);
+    const finFront = new THREE.Mesh(finGeo, trimMat);
+    finFront.position.set(fx, 1.76, coreW * 0.5 + 0.08);
+    const finBack = new THREE.Mesh(finGeo, trimMat);
+    finBack.position.set(fx, 1.76, -coreW * 0.5 - 0.08);
+    facadeGroup.add(finFront, finBack);
+  }
+  const canopy = new THREE.Mesh(
+    tg(new THREE.BoxGeometry(coreW * 0.65, 0.16, 0.95)),
+    accentMat,
+  );
+  canopy.position.set(0, 1.38, coreW * 0.5 + 0.45);
+  const roofCap = new THREE.Mesh(
+    tg(new THREE.BoxGeometry(coreW + 0.35, 0.24, coreW + 0.35)),
+    trimMat,
+  );
+  roofCap.position.y = 3.5;
+  facadeGroup.add(wallBox, glassCurtain, canopy, roofCap);
   group.add(facadeGroup);
 
-  // Completed / higher-tier upper extension spire
+  // Completed stage: modern upper floor penthouse & glowing skyline crown
   const crownGroup = new THREE.Group();
-  const upperRoom = new THREE.Mesh(tg(new THREE.BoxGeometry(2.0, 1.5, 2.0)), facadeMat);
-  upperRoom.position.y = 3.92;
-  const upperBand = new THREE.Mesh(tg(new THREE.BoxGeometry(2.08, 0.55, 2.08)), glassMat);
-  upperBand.position.y = 4.05;
-  const beacon = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.14, 0.22, 0.7, 8)), accentMat);
-  beacon.position.y = 5.02;
-  crownGroup.add(upperRoom, upperBand, beacon);
+  const upperW = coreW * 0.72;
+  const upperRoom = new THREE.Mesh(tg(new THREE.BoxGeometry(upperW, 1.7, upperW)), facadeMat);
+  upperRoom.position.y = 4.45;
+  const upperBand = new THREE.Mesh(
+    tg(new THREE.BoxGeometry(upperW + 0.08, 0.85, upperW + 0.08)),
+    glassMat,
+  );
+  upperBand.position.y = 4.55;
+  const skyCrown = new THREE.Mesh(
+    tg(new THREE.BoxGeometry(upperW + 0.22, 0.2, upperW + 0.22)),
+    accentMat,
+  );
+  skyCrown.position.y = 5.38;
+  const spire = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.08, 0.16, 0.9, 8)), accentMat);
+  spire.position.y = 5.9;
+  crownGroup.add(upperRoom, upperBand, skyCrown, spire);
   group.add(crownGroup);
 
-  // Compact tower crane beside corner (animated boom)
-  const craneMast = new THREE.Mesh(tg(new THREE.BoxGeometry(0.22, 5.4, 0.22)), stripeMat);
-  craneMast.position.set(-1.95, 2.75, -1.95);
+  // Auto-Expansion Tier 2 Wing: Modern Annex Wing + Urban Greenery Planters (unlocked automatically at tier >= 2)
+  const expansionWingGroup = new THREE.Group();
+  const wingOffset = coreW * 0.5 + 2.35;
+  const wingBody = new THREE.Mesh(tg(new THREE.BoxGeometry(2.8, 3.1, 3.1)), facadeMat);
+  wingBody.position.set(wingOffset, 1.65, 0);
+  const wingGlass = new THREE.Mesh(tg(new THREE.BoxGeometry(2.88, 1.85, 2.75)), glassMat);
+  wingGlass.position.set(wingOffset, 1.75, 0);
+  const wingRoof = new THREE.Mesh(tg(new THREE.BoxGeometry(3.1, 0.22, 3.3)), accentMat);
+  wingRoof.position.set(wingOffset, 3.25, 0);
+  const planterGeo = tg(new THREE.SphereGeometry(0.42, 8, 8));
+  const shrubL = new THREE.Mesh(planterGeo, foliageMat);
+  shrubL.position.set(wingOffset - 0.9, 0.52, 1.85);
+  const shrubR = new THREE.Mesh(planterGeo, foliageMat);
+  shrubR.position.set(wingOffset + 0.9, 0.52, 1.85);
+  expansionWingGroup.add(wingBody, wingGlass, wingRoof, shrubL, shrubR);
+  expansionWingGroup.visible = false;
+  group.add(expansionWingGroup);
+
+  // Auto-Expansion Tier 3+ High-Rise Extension (unlocked automatically as NPCs finish multiple cycles)
+  const expansionTowerGroup = new THREE.Group();
+  const highBox = new THREE.Mesh(tg(new THREE.BoxGeometry(2.8, 3.4, 2.8)), facadeMat);
+  highBox.position.set(-wingOffset, 1.8, 0);
+  const highGlass = new THREE.Mesh(tg(new THREE.BoxGeometry(2.88, 2.4, 2.55)), glassMat);
+  highGlass.position.set(-wingOffset, 1.9, 0);
+  const highCrown = new THREE.Mesh(tg(new THREE.BoxGeometry(3.05, 0.28, 3.05)), trimMat);
+  highCrown.position.set(-wingOffset, 3.6, 0);
+  const highUpper = new THREE.Mesh(tg(new THREE.BoxGeometry(2.1, 1.9, 2.1)), glassMat);
+  highUpper.position.set(-wingOffset, 4.65, 0);
+  expansionTowerGroup.add(highBox, highGlass, highCrown, highUpper);
+  expansionTowerGroup.visible = false;
+  group.add(expansionTowerGroup);
+
+  // Compact tower crane beside corner (animated rotating boom)
+  const craneX = -spec.width * 0.5 + 0.25;
+  const craneZ = -spec.depth * 0.5 + 0.25;
+  const craneMast = new THREE.Mesh(tg(new THREE.BoxGeometry(0.22, 5.8, 0.22)), stripeMat);
+  craneMast.position.set(craneX, 2.95, craneZ);
   group.add(craneMast);
 
   const craneBoomPivot = new THREE.Group();
-  craneBoomPivot.position.set(-1.95, 5.42, -1.95);
-  const boomArm = new THREE.Mesh(tg(new THREE.BoxGeometry(3.4, 0.16, 0.18)), stripeMat);
-  boomArm.position.set(1.1, 0, 0);
-  const cable = new THREE.Mesh(tg(new THREE.BoxGeometry(0.05, 1.35, 0.05)), steelMat);
-  cable.position.set(2.35, -0.68, 0);
+  craneBoomPivot.position.set(craneX, 5.85, craneZ);
+  const boomArm = new THREE.Mesh(tg(new THREE.BoxGeometry(3.8, 0.16, 0.18)), stripeMat);
+  boomArm.position.set(1.25, 0, 0);
+  const cable = new THREE.Mesh(tg(new THREE.BoxGeometry(0.05, 1.45, 0.05)), steelMat);
+  cable.position.set(2.6, -0.72, 0);
   craneBoomPivot.add(boomArm, cable);
   group.add(craneBoomPivot);
 
@@ -143,11 +342,12 @@ function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
   let disposeBadge: (() => void) | null = null;
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas');
-    canvas.width = 440;
-    canvas.height = 104;
+    canvas.width = 460;
+    canvas.height = 108;
     const ctx = canvas.getContext('2d');
     if (ctx) {
       const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
       tex.minFilter = THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
       const sMat = new THREE.SpriteMaterial({
@@ -156,8 +356,8 @@ function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
         depthWrite: false,
       });
       statusSprite = new THREE.Sprite(sMat);
-      statusSprite.scale.set(3.4, 0.8, 1);
-      statusSprite.position.set(0, 6.25, 0);
+      statusSprite.scale.set(3.6, 0.85, 1);
+      statusSprite.position.set(0, 6.75, 0);
       group.add(statusSprite);
 
       let lastKey = '';
@@ -168,27 +368,29 @@ function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
         lastKey = key;
 
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-        ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = spec.isIslandSite
+          ? 'rgba(16, 185, 129, 0.9)'
+          : 'rgba(245, 158, 11, 0.88)';
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.roundRect(6, 6, 428, 92, 14);
+        ctx.roundRect(6, 6, 448, 96, 14);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#fbbf24';
-        ctx.font = 'bold 21px Inter, system-ui, sans-serif';
-        ctx.fillText(`Proyek NPC: ${spec.name}`, 22, 34);
+        ctx.fillStyle = spec.isIslandSite ? '#34d399' : '#fbbf24';
+        ctx.font = 'bold 20px Inter, system-ui, sans-serif';
+        const tag = spec.isIslandSite ? 'Ekspansi Pulau NPC' : 'Ekspansi Kota NPC';
+        ctx.fillText(`${tag}: ${spec.name}`, 20, 34);
 
         ctx.fillStyle = '#e2e8f0';
-        ctx.font = '600 17px Inter, system-ui, sans-serif';
-        ctx.fillText(`${taskLabel} · ${rounded}%`, 22, 62);
+        ctx.font = '600 16px Inter, system-ui, sans-serif';
+        ctx.fillText(`${taskLabel} · ${rounded}%`, 20, 62);
 
-        // Progress bar
-        ctx.fillStyle = 'rgba(51, 65, 85, 0.9)';
-        ctx.fillRect(22, 74, 396, 10);
-        ctx.fillStyle = '#10b981';
-        ctx.fillRect(22, 74, Math.max(8, Math.round((396 * rounded) / 100)), 10);
+        ctx.fillStyle = 'rgba(51, 65, 85, 0.92)';
+        ctx.fillRect(20, 76, 420, 10);
+        ctx.fillStyle = spec.isIslandSite ? '#38bdf8' : '#10b981';
+        ctx.fillRect(20, 76, Math.max(8, Math.round((420 * rounded) / 100)), 10);
 
         tex.needsUpdate = true;
       };
@@ -205,6 +407,8 @@ function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
     frameGroup,
     facadeGroup,
     crownGroup,
+    expansionWingGroup,
+    expansionTowerGroup,
     craneBoomPivot,
     update: (siteState, elapsed) => {
       const pct = siteState.progressPct;
@@ -219,7 +423,13 @@ function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
       facadeGroup.scale.y = siteState.tier > 1 ? 1 : Math.min(1, Math.max(0.25, (pct - 50) / 40));
 
       crownGroup.visible = showCrown;
-      craneBoomPivot.rotation.y = Math.sin(elapsed * 0.35 + spec.x * 0.1) * 0.85;
+      expansionWingGroup.visible =
+        (spec.isIslandSite || spec.isAutoExpansion) ? (siteState.tier >= 2 || pct >= 85) : siteState.tier >= 2;
+      expansionTowerGroup.visible = Boolean(
+        siteState.tier >= 3 || (spec.isIslandSite && siteState.tier >= 2 && pct >= 50),
+      );
+
+      craneBoomPivot.rotation.y = Math.sin(elapsed * 0.38 + spec.x * 0.08) * 0.85;
       updateBadge?.(pct, siteState.tier, siteState.currentTaskLabel);
     },
     dispose: () => {
@@ -232,6 +442,42 @@ function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
 
 export function createCityConstructionWorldRig(): CityConstructionWorldRig {
   const group = new THREE.Group();
+  const staticGeos: THREE.BufferGeometry[] = [];
+  const staticMats: THREE.Material[] = [];
+  const tg = <T extends THREE.BufferGeometry>(g: T): T => {
+    staticGeos.push(g);
+    return g;
+  };
+  const tm = <T extends THREE.Material>(m: T): T => {
+    staticMats.push(m);
+    return m;
+  };
+
+  // Build 4 Uninhabited Tropical Islands & Boat Piers
+  for (const isl of UNINHABITED_ISLANDS) {
+    group.add(buildIslandMesh(isl, tg, tm));
+  }
+
+  // Build 2 Reclaimed Coastal Auto-Expansion Terraces
+  const terraceDeckMat = tm(
+    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.78, metalness: 0.08 }),
+  );
+  const terraceWallMat = tm(
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 }),
+  );
+  for (const ter of AUTO_EXPANSION_TERRACES) {
+    const w = ter.maxX - ter.minX;
+    const d = ter.maxZ - ter.minZ;
+    const cx = (ter.minX + ter.maxX) * 0.5;
+    const cz = (ter.minZ + ter.maxZ) * 0.5;
+    const plinth = new THREE.Mesh(tg(new THREE.BoxGeometry(w, 0.9, d)), terraceWallMat);
+    plinth.position.set(cx, ter.surfaceY - 0.52, cz);
+    const deck = new THREE.Mesh(tg(new THREE.BoxGeometry(w - 0.3, 0.14, d - 0.3)), terraceDeckMat);
+    deck.position.set(cx, ter.surfaceY - 0.07, cz);
+    deck.receiveShadow = true;
+    group.add(plinth, deck);
+  }
+
   const sites = CITY_CONSTRUCTION_SITES.map((spec) => {
     const rig = createSiteRig(spec);
     group.add(rig.group);
@@ -250,6 +496,8 @@ export function createCityConstructionWorldRig(): CityConstructionWorldRig {
       }
     },
     dispose: () => {
+      staticGeos.forEach((g) => g.dispose());
+      staticMats.forEach((m) => m.dispose());
       sites.forEach((s) => s.dispose());
     },
   };

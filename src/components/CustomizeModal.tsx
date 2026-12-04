@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { Check, Shirt, ShoppingBag, Sparkles, X } from 'lucide-react';
+import { Check, Shirt, ShoppingBag, Sparkles, UserRound, X } from 'lucide-react';
 import {
   ACCESSORY_CATALOG,
   JACKET_COLOR_SWATCHES,
@@ -7,10 +7,14 @@ import {
   PANTS_COLOR_SWATCHES,
   SHOE_COLOR_SWATCHES,
 } from '../game/progressionSystem';
+import { HAIR_COLOR_SWATCHES, SKIN_TONE_SWATCHES } from '../game/rewardShopCatalog';
 import type {
   AccessoryId,
   CharacterCustomization,
+  CharacterGender,
+  HairStyleId,
   OutfitId,
+  SkirtStyleId,
 } from '../game/types';
 
 interface CustomizeModalProps {
@@ -22,9 +26,30 @@ interface CustomizeModalProps {
   onSelectOutfit: (id: OutfitId) => void;
   onSelectAccessory: (id: AccessoryId) => void;
   onChangeColors: (
-    colors: Partial<Pick<CharacterCustomization, 'jacketColor' | 'pantsColor' | 'shoeColor'>>,
+    colors: Partial<
+      Pick<
+        CharacterCustomization,
+        'skinTone' | 'hairColor' | 'jacketColor' | 'pantsColor' | 'shoeColor'
+      >
+    >,
   ) => void;
+  onChangeAppearance?: (patch: Partial<CharacterCustomization>) => void;
 }
+
+const HAIR_OPTIONS: Array<{ id: HairStyleId; label: string }> = [
+  { id: 'long_wave', label: 'Long Wave' },
+  { id: 'ponytail', label: 'Ponytail' },
+  { id: 'bob', label: 'Sleek Bob' },
+  { id: 'short_crop', label: 'Short Crop' },
+  { id: 'fade', label: 'Sharp Fade' },
+  { id: 'curly', label: 'Curly' },
+];
+
+const SKIRT_OPTIONS: Array<{ id: SkirtStyleId; label: string }> = [
+  { id: 'none', label: 'Celana Panjang' },
+  { id: 'pleated', label: 'Rok Lipit' },
+  { id: 'pencil', label: 'Rok Pensil' },
+];
 
 function hexToCss(hex: number): string {
   return `#${(hex & 0xffffff).toString(16).padStart(6, '0')}`;
@@ -39,10 +64,42 @@ export const CustomizeModal: FC<CustomizeModalProps> = ({
   onSelectOutfit,
   onSelectAccessory,
   onChangeColors,
+  onChangeAppearance,
 }) => {
+  const isFemale = customization.gender === 'female';
+  const activeHair = customization.hairStyle || 'short_crop';
+  const activeSkirt = customization.skirtStyle || 'none';
+
+  const handleGenderSwitch = (gender: CharacterGender) => {
+    if (!onChangeAppearance) return;
+    if (gender === 'female') {
+      onChangeAppearance({
+        gender: 'female',
+        characterPresetId: 'char_maya',
+        hairStyle:
+          activeHair === 'short_crop' || activeHair === 'fade' ? 'long_wave' : activeHair,
+        skirtStyle: activeSkirt === 'none' ? 'pleated' : activeSkirt,
+        faceStyle: 'cheerful',
+        bodyType: 'slim',
+      });
+    } else {
+      onChangeAppearance({
+        gender: 'male',
+        characterPresetId: 'char_alex',
+        hairStyle:
+          activeHair === 'long_wave' || activeHair === 'ponytail' || activeHair === 'bob'
+            ? 'short_crop'
+            : activeHair,
+        skirtStyle: 'none',
+        faceStyle: 'friendly',
+        bodyType: 'classic',
+      });
+    }
+  };
+
   return (
     <div
-      className="fixed top-3 right-3 bottom-3 z-30 w-[calc(100vw-24px)] max-w-[340px] sm:max-w-[368px] flex flex-col rounded-xl border border-white/15 shadow-2xl overflow-hidden"
+      className="fixed top-3 right-3 bottom-3 z-30 w-[calc(100vw-24px)] max-w-[340px] sm:max-w-[376px] flex flex-col rounded-xl border border-white/15 shadow-2xl overflow-hidden"
       style={{ backgroundColor: 'rgba(15, 23, 42, 0.94)' }}
       role="dialog"
       aria-modal="false"
@@ -81,6 +138,151 @@ export const CustomizeModal: FC<CustomizeModalProps> = ({
 
       {/* Scrollable Options */}
       <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
+        {/* Gender & Realistic Character Preset */}
+        {onChangeAppearance && (
+          <div className="pb-3 border-b border-white/10 flex flex-col gap-3">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-rose-300 mb-2 flex items-center gap-1.5">
+                <UserRound className="w-3.5 h-3.5" />
+                <span>Karakter (Pria / Wanita)</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-testid="gender-female"
+                  onClick={() => handleGenderSwitch('female')}
+                  className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                    isFemale
+                      ? 'border-rose-400 bg-rose-500/20 text-white'
+                      : 'border-white/10 bg-slate-900/70 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  Wanita (Female)
+                </button>
+                <button
+                  type="button"
+                  data-testid="gender-male"
+                  onClick={() => handleGenderSwitch('male')}
+                  className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                    !isFemale
+                      ? 'border-sky-400 bg-sky-500/20 text-white'
+                      : 'border-white/10 bg-slate-900/70 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  Pria (Male)
+                </button>
+              </div>
+            </div>
+
+            {/* Hairstyle */}
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                Gaya Rambut (Hairstyle)
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {HAIR_OPTIONS.map((h) => {
+                  const selected = activeHair === h.id;
+                  return (
+                    <button
+                      key={h.id}
+                      type="button"
+                      data-testid={`hair-${h.id}`}
+                      onClick={() => onChangeAppearance({ hairStyle: h.id })}
+                      className={`rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                        selected
+                          ? 'border-amber-400 bg-amber-500/20 text-white'
+                          : 'border-white/10 bg-slate-900/70 text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      {h.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Skirt / Bottom Silhouette */}
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                Model Bawahan (Celana / Rok)
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {SKIRT_OPTIONS.map((s) => {
+                  const selected = activeSkirt === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      data-testid={`skirt-${s.id}`}
+                      onClick={() => onChangeAppearance({ skirtStyle: s.id })}
+                      className={`rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                        selected
+                          ? 'border-rose-400 bg-rose-500/20 text-white'
+                          : 'border-white/10 bg-slate-900/70 text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Skin Tone & Hair Color */}
+            <div className="grid grid-cols-1 gap-2.5">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                  Warna Kulit (Skin Tone)
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {SKIN_TONE_SWATCHES.map((sw) => {
+                    const selected = (customization.skinTone ?? 0xe2b28b) === sw.color;
+                    return (
+                      <button
+                        key={sw.id}
+                        type="button"
+                        aria-label={`Skin tone ${sw.label}`}
+                        onClick={() => onChangeColors({ skinTone: sw.color })}
+                        className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition-transform ${
+                          selected ? 'border-white scale-110' : 'border-white/25 hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: sw.hex }}
+                      >
+                        {selected && <Check className="w-3.5 h-3.5 text-slate-900 drop-shadow" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                  Warna Rambut (Hair Color)
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {HAIR_COLOR_SWATCHES.map((sw) => {
+                    const selected = (customization.hairColor ?? 0x1e2028) === sw.color;
+                    return (
+                      <button
+                        key={sw.label}
+                        type="button"
+                        aria-label={`Hair color ${sw.label}`}
+                        onClick={() => onChangeColors({ hairColor: sw.color })}
+                        className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition-transform ${
+                          selected ? 'border-white scale-110' : 'border-white/25 hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: sw.hex }}
+                      >
+                        {selected && <Check className="w-3.5 h-3.5 text-white drop-shadow" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Outfits */}
         <div>
           <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-400 mb-2">
@@ -146,7 +348,7 @@ export const CustomizeModal: FC<CustomizeModalProps> = ({
 
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-              Pants Color
+              Bottom / Skirt Color
             </div>
             <div className="flex flex-wrap gap-2">
               {PANTS_COLOR_SWATCHES.map((hex) => {

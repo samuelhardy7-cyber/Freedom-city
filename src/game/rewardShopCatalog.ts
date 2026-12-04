@@ -1,6 +1,7 @@
 import type {
   BodyProportionType,
   CharacterCustomization,
+  CharacterGender,
   FaceStyleId,
   GlassesSlotId,
   HairStyleId,
@@ -9,6 +10,7 @@ import type {
   OutfitId,
   PantsStyleId,
   ShoeStyleId,
+  SkirtStyleId,
   TopStyleId,
   WatchSlotId,
   BackpackSlotId,
@@ -168,12 +170,15 @@ export const REWARD_SHOP_CATALOG: RewardShopItem[] = [
     rarity: 'starter',
     accentHex: '#34d399',
     patch: {
+      gender: 'female',
       characterPresetId: 'char_maya',
       bodyType: 'slim',
       skinTone: 0xf4cfb4,
       hairStyle: 'long_wave',
       hairColor: 0x1e2028,
       faceStyle: 'cheerful',
+      skirtStyle: 'pleated',
+      jacketColor: 0xb93838,
     },
   },
   {
@@ -187,12 +192,14 @@ export const REWARD_SHOP_CATALOG: RewardShopItem[] = [
     rarity: 'common',
     accentHex: '#f59e0b',
     patch: {
+      gender: 'male',
       characterPresetId: 'char_leo',
       bodyType: 'athletic',
       skinTone: 0x9c6442,
       hairStyle: 'fade',
       hairColor: 0x1e2028,
       faceStyle: 'determined',
+      skirtStyle: 'none',
     },
   },
   {
@@ -206,12 +213,14 @@ export const REWARD_SHOP_CATALOG: RewardShopItem[] = [
     rarity: 'common',
     accentHex: '#fb7185',
     patch: {
+      gender: 'female',
       characterPresetId: 'char_sara',
       bodyType: 'athletic',
       skinTone: 0x6b422a,
       hairStyle: 'ponytail',
       hairColor: 0x1e2028,
       faceStyle: 'cool',
+      skirtStyle: 'none',
     },
   },
   {
@@ -225,12 +234,14 @@ export const REWARD_SHOP_CATALOG: RewardShopItem[] = [
     rarity: 'rare',
     accentHex: '#2dd4bf',
     patch: {
+      gender: 'male',
       characterPresetId: 'char_kai',
       bodyType: 'tall',
       skinTone: 0xe2b28b,
       hairStyle: 'curly',
       hairColor: 0x5c3a21,
       faceStyle: 'cool',
+      skirtStyle: 'none',
     },
   },
   {
@@ -244,12 +255,14 @@ export const REWARD_SHOP_CATALOG: RewardShopItem[] = [
     rarity: 'rare',
     accentHex: '#a78bfa',
     patch: {
+      gender: 'female',
       characterPresetId: 'char_nina',
       bodyType: 'classic',
       skinTone: 0xc98f63,
       hairStyle: 'bob',
       hairColor: 0x8f3f26,
       faceStyle: 'determined',
+      skirtStyle: 'pencil',
     },
   },
 
@@ -702,6 +715,8 @@ export const STARTER_OWNED_ITEM_IDS = REWARD_SHOP_CATALOG.filter((i) => i.starte
   (i) => i.id,
 );
 
+const FEMALE_PRESET_IDS = new Set(['char_maya', 'char_sara', 'char_nina']);
+
 export function createDefaultCharacterCustomization(): CharacterCustomization {
   return {
     outfitId: 'street_runner',
@@ -711,6 +726,7 @@ export function createDefaultCharacterCustomization(): CharacterCustomization {
     accessoryId: 'none',
     unlockedOutfits: ['street_runner', 'coast_polo'],
     unlockedAccessories: ['none'],
+    gender: 'male',
     characterPresetId: 'char_alex',
     bodyType: 'classic',
     skinTone: 0xe2b28b,
@@ -719,6 +735,7 @@ export function createDefaultCharacterCustomization(): CharacterCustomization {
     faceStyle: 'friendly',
     topStyle: 'jacket',
     pantsStyle: 'jeans',
+    skirtStyle: 'none',
     shoeStyle: 'sneakers',
     hatId: 'none',
     glassesId: 'none',
@@ -752,6 +769,18 @@ export function normalizeCharacterCustomization(
     else topStyle = 'jacket';
   }
 
+  const presetId = raw.characterPresetId || base.characterPresetId;
+  const inferredFemale =
+    raw.gender === 'female' ||
+    (!raw.gender && Boolean(presetId && FEMALE_PRESET_IDS.has(presetId)));
+  const gender: CharacterGender = inferredFemale ? 'female' : 'male';
+  const skirtStyle: SkirtStyleId =
+    raw.skirtStyle === 'pleated' || raw.skirtStyle === 'pencil' || raw.skirtStyle === 'none'
+      ? raw.skirtStyle
+      : gender === 'female' && presetId === 'char_maya'
+        ? 'pleated'
+        : 'none';
+
   const ownedSet = new Set<string>([
     ...STARTER_OWNED_ITEM_IDS,
     ...(Array.isArray(raw.ownedItemIds) ? raw.ownedItemIds : []),
@@ -771,14 +800,16 @@ export function normalizeCharacterCustomization(
       Array.isArray(raw.unlockedAccessories) && raw.unlockedAccessories.length > 0
         ? [...raw.unlockedAccessories]
         : base.unlockedAccessories,
-    characterPresetId: raw.characterPresetId || base.characterPresetId,
+    gender,
+    characterPresetId: presetId,
     bodyType: (raw.bodyType as BodyProportionType) || base.bodyType,
     skinTone: typeof raw.skinTone === 'number' ? raw.skinTone : base.skinTone,
-    hairStyle: (raw.hairStyle as HairStyleId) || base.hairStyle,
+    hairStyle: (raw.hairStyle as HairStyleId) || (gender === 'female' ? 'long_wave' : base.hairStyle),
     hairColor: typeof raw.hairColor === 'number' ? raw.hairColor : base.hairColor,
     faceStyle: (raw.faceStyle as FaceStyleId) || base.faceStyle,
     topStyle,
     pantsStyle: (raw.pantsStyle as PantsStyleId) || base.pantsStyle,
+    skirtStyle,
     shoeStyle: (raw.shoeStyle as ShoeStyleId) || base.shoeStyle,
     hatId,
     glassesId,

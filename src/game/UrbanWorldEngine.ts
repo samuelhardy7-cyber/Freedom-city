@@ -21,6 +21,7 @@ import {
   type PlayerNameplateRig,
 } from './characterMesh';
 import { buildCityScene, type BuiltCity } from './cityBuilder';
+import { normalizeCharacterCustomization } from './rewardShopCatalog';
 import {
   applyOfflineCityWork,
   CITY_CONSTRUCTION_SITES,
@@ -35,6 +36,19 @@ import {
   createCityConstructionWorldRig,
   type CityConstructionWorldRig,
 } from './constructionMesh';
+import {
+  buildBillboardNetwork,
+  findNearestBillboard,
+  loadBillboardStore,
+  saveBillboardStore,
+  setBillboardEntry,
+  type BillboardCustomEntry,
+  type BillboardStoreMap,
+  type BuiltBillboardNetwork,
+  type CityBillboardSpec,
+} from './billboardSystem';
+import { buildMarineLifeSystem, type BuiltMarineLife } from './marineLifeSystem';
+import { buildZooPark, type BuiltZooPark } from './zooSystem';
 import {
   claimDailyMissionReward,
   createDailyMissionsState,
@@ -151,6 +165,7 @@ import {
   findRooftopAt,
   stepLadderClimb,
 } from './rooftopSystem';
+import { createAircraftAssetLibrary } from './aircraftMesh';
 import {
   buildSkyLifeVisuals,
   createSkyLifeState,
@@ -301,6 +316,7 @@ export interface EngineCallbacks {
   onTriggerSocialEmote?: (targetPlayerId: string, emote: EmoteKind) => void;
   onPhotoModeChange?: (state: PhotoModeState) => void;
   onOpenNpcChat?: (payload: NpcChatOpenPayload) => void;
+  onOpenBillboard?: (payload: { spec: CityBillboardSpec; entry: BillboardCustomEntry }) => void;
 }
 
 const _tmpColor = new THREE.Color();
@@ -450,6 +466,7 @@ export class UrbanWorldEngine {
 
   // Intercity Airplane Travel Sequence
   private flightJetGroup!: THREE.Group;
+  private flightJetProps: THREE.Object3D[] = [];
   private flightSequence: {
     originCityName: string;
     destCityId: CityId;
@@ -489,7 +506,8 @@ export class UrbanWorldEngine {
     | 'emotes'
     | 'social'
     | 'photo'
-    | 'npc_chat' = 'none';
+    | 'npc_chat'
+    | 'billboard' = 'none';
   private activeTalkingNpcId: string | null = null;
   private photoState: PhotoModeState = {
     active: false,
@@ -512,6 +530,10 @@ export class UrbanWorldEngine {
 
   // Daily Missions & Autonomous NPC City Construction
   private constructionWorldRig!: CityConstructionWorldRig;
+  private billboardRig!: BuiltBillboardNetwork;
+  private billboardStore: BillboardStoreMap = loadBillboardStore();
+  private zooParkRig!: BuiltZooPark;
+  private marineLifeRig!: BuiltMarineLife;
   private cityConstructionState: CityConstructionState = createInitialCityConstructionState();
   private dailyMissionsState: DailyMissionsState = createDailyMissionsState();
   private offlineConstructionSummary: string | null = null;
@@ -692,11 +714,17 @@ export class UrbanWorldEngine {
     this.createWeatherEffects();
 
     this.skyLifeState = createSkyLifeState();
-    this.skyLifeRig = buildSkyLifeVisuals(this.skyLifeState);
+    this.skyLifeRig = buildSkyLifeVisuals(this.skyLifeState, maxAniso);
     this.scene.add(this.skyLifeRig.group);
 
     this.constructionWorldRig = createCityConstructionWorldRig();
     this.scene.add(this.constructionWorldRig.group);
+    this.billboardRig = buildBillboardNetwork(this.billboardStore, !this.isSoftwareGl);
+    this.scene.add(this.billboardRig.group);
+    this.zooParkRig = buildZooPark(!this.isSoftwareGl);
+    this.scene.add(this.zooParkRig.group);
+    this.marineLifeRig = buildMarineLifeSystem();
+    this.scene.add(this.marineLifeRig.group);
     const bootSaved = loadGameFromStorage();
     if (bootSaved?.dailyMissions) {
       this.dailyMissionsState = normalizeDailyMissionsState(bootSaved.dailyMissions, Date.now());
@@ -712,57 +740,21 @@ export class UrbanWorldEngine {
     this.constructionWorldRig.update(this.cityConstructionState, 0);
 
     // Intercity Player Flight Jetliner (visible during active city-to-city flight)
-    const fjGroup = new THREE.Group();
-    const fjWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.24, metalness: 0.32 });
-    const fjBlue = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.32, metalness: 0.25 });
-    const fjDark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.65 });
-    const fjGlass = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.14, metalness: 0.68 });
-    const fjRed = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-    const fjGreen = new THREE.MeshBasicMaterial({ color: 0x10b981 });
-
-    const fjGeos: THREE.BufferGeometry[] = [];
-    const tfg = <T extends THREE.BufferGeometry>(g: T): T => {
-      fjGeos.push(g);
-      return g;
-    };
-    const fjFuse = new THREE.Mesh(tfg(new THREE.CapsuleGeometry(1.15, 13.5, 8, 16)), fjWhite);
-    fjFuse.rotation.x = Math.PI * 0.5;
-    fjFuse.castShadow = !this.isSoftwareGl;
-    const fjStripe = new THREE.Mesh(tfg(new THREE.CylinderGeometry(1.18, 1.18, 10.5, 14)), fjBlue);
-    fjStripe.rotation.x = Math.PI * 0.5;
-    fjStripe.scale.set(1, 1, 0.34);
-    const fjCockpit = new THREE.Mesh(tfg(new THREE.SphereGeometry(0.95, 10, 8)), fjGlass);
-    fjCockpit.scale.set(0.95, 0.6, 1.4);
-    fjCockpit.position.set(0, 0.48, -6.2);
-    const fjWingL = new THREE.Mesh(tfg(new THREE.BoxGeometry(8.2, 0.2, 2.3)), fjWhite);
-    fjWingL.position.set(-4.1, -0.15, 0.4);
-    fjWingL.rotation.y = 0.25;
-    const fjWingR = new THREE.Mesh(tfg(new THREE.BoxGeometry(8.2, 0.2, 2.3)), fjWhite);
-    fjWingR.position.set(4.1, -0.15, 0.4);
-    fjWingR.rotation.y = -0.25;
-    const fjEngGeo = tfg(new THREE.CylinderGeometry(0.45, 0.4, 1.8, 12));
-    for (const ex of [-3.0, 3.0]) {
-      const eng = new THREE.Mesh(fjEngGeo, fjDark);
-      eng.rotation.x = Math.PI * 0.5;
-      eng.position.set(ex, -0.58, 0);
-      fjGroup.add(eng);
-    }
-    const fjTail = new THREE.Mesh(tfg(new THREE.BoxGeometry(0.22, 2.8, 2.1)), fjBlue);
-    fjTail.position.set(0, 1.75, 6.2);
-    fjTail.rotation.x = -0.28;
-    const fjHTail = new THREE.Mesh(tfg(new THREE.BoxGeometry(5.2, 0.16, 1.3)), fjWhite);
-    fjHTail.position.set(0, 0.35, 6.4);
-    const fjNavL = new THREE.Mesh(tfg(new THREE.SphereGeometry(0.2, 6, 6)), fjRed);
-    fjNavL.position.set(-7.9, -0.1, 1.45);
-    const fjNavR = new THREE.Mesh(tfg(new THREE.SphereGeometry(0.2, 6, 6)), fjGreen);
-    fjNavR.position.set(7.9, -0.1, 1.45);
-    fjGroup.add(fjFuse, fjStripe, fjCockpit, fjWingL, fjWingR, fjTail, fjHTail, fjNavL, fjNavR);
-    fjGroup.visible = false;
-    this.flightJetGroup = fjGroup;
+    const flightJetLib = createAircraftAssetLibrary(maxAniso);
+    const flightJetRig = flightJetLib.buildAircraft({
+      kind: 'widebody_airliner',
+      liveryIndex: 0,
+      includeLandingGear: true,
+      includeContactShadow: false,
+      castShadow: !this.isSoftwareGl,
+      scale: 0.96,
+    });
+    this.flightJetGroup = flightJetRig.root;
+    this.flightJetProps = flightJetRig.propellers;
+    this.flightJetGroup.visible = false;
     this.scene.add(this.flightJetGroup);
     this.disposeCallbacks.push(() => {
-      fjGeos.forEach((g) => g.dispose());
-      [fjWhite, fjBlue, fjDark, fjGlass, fjRed, fjGreen].forEach((m) => m.dispose());
+      flightJetLib.dispose();
     });
 
     this.playerRig = createCharacterRig(textures.contactShadowMap, !this.isSoftwareGl, {
@@ -896,6 +888,9 @@ export class UrbanWorldEngine {
       this.transitRig.dispose();
       this.skyLifeRig.dispose();
       this.constructionWorldRig.dispose();
+      this.billboardRig.dispose();
+      this.zooParkRig.dispose();
+      this.marineLifeRig.dispose();
       this.playerRig.dispose();
       this.npcRigs.forEach((nr) => nr.dispose());
       this.vehicleRigs.forEach((vr) => vr.dispose());
@@ -1016,6 +1011,69 @@ export class UrbanWorldEngine {
         this.playerState.yaw = -Math.PI * 0.5;
         this.playerState.cameraYaw = -Math.PI * 0.5;
         this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'airport') {
+        this.playerState.x = -172.0;
+        this.playerState.z = -134.0;
+        this.playerState.y = getGroundHeightAt(-172.0, -134.0, CITY_LAYOUT);
+        this.playerState.yaw = -1.06;
+        this.playerState.cameraYaw = -1.06;
+        this.playerState.cameraPitch = 0.16;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'airport_lby_west') {
+        this.playerState.x = -182.0;
+        this.playerState.z = -133.0;
+        this.playerState.y = getGroundHeightAt(-182.0, -133.0, CITY_LAYOUT);
+        this.playerState.yaw = 0.72;
+        this.playerState.cameraYaw = 0.72;
+        this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'airport_emb') {
+        this.playerState.x = 432.0;
+        this.playerState.z = -4.0;
+        this.playerState.y = getGroundHeightAt(432.0, -4.0, CITY_LAYOUT);
+        this.playerState.yaw = -0.92;
+        this.playerState.cameraYaw = -0.92;
+        this.playerState.cameraPitch = 0.15;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'zoo') {
+        this.playerState.x = -114.0;
+        this.playerState.z = 119.0;
+        this.playerState.y = getGroundHeightAt(-114.0, 119.0, CITY_LAYOUT);
+        this.playerState.yaw = Math.PI * 0.62;
+        this.playerState.cameraYaw = Math.PI * 0.62;
+        this.playerState.cameraPitch = 0.16;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'island') {
+        this.playerState.x = 151.0;
+        this.playerState.z = 135.0;
+        this.playerState.y = getGroundHeightAt(151.0, 135.0, CITY_LAYOUT);
+        this.playerState.yaw = -Math.PI * 0.58;
+        this.playerState.cameraYaw = -Math.PI * 0.58;
+        this.playerState.cameraPitch = 0.16;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'billboard') {
+        this.playerState.x = 9.4;
+        this.playerState.z = -10.2;
+        this.playerState.y = getGroundHeightAt(9.4, -10.2, CITY_LAYOUT);
+        this.playerState.yaw = 2.26;
+        this.playerState.cameraYaw = 2.26;
+        this.playerState.cameraPitch = 0.08;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'ocean') {
+        this.playerState.x = 123.5;
+        this.playerState.z = 42.0;
+        this.playerState.y = getGroundHeightAt(123.5, 42.0, CITY_LAYOUT);
+        this.playerState.yaw = -Math.PI * 0.5;
+        this.playerState.cameraYaw = -Math.PI * 0.5;
+        this.playerState.cameraPitch = 0.16;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else {
@@ -1503,12 +1561,28 @@ export class UrbanWorldEngine {
     this.pushHudSnapshot(true);
   }
 
+  private getCullingMultiplier(): number {
+    if (this.isSoftwareGl) return 0.55;
+    switch (this.settings.graphicsQuality) {
+      case 'low':
+        return 0.6;
+      case 'medium':
+        return 0.82;
+      case 'uhd':
+        return 1.35;
+      default:
+        return 1.0;
+    }
+  }
+
   private applyGraphicsQualitySettings(quality: GraphicsQuality): void {
     this.settings.graphicsQuality = quality;
     if (this.isSoftwareGl) {
       this.renderer.setPixelRatio(0.55);
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
+      this.camera.far = 240;
+      this.camera.updateProjectionMatrix();
       return;
     }
     const dpr = window.devicePixelRatio || 1;
@@ -1517,17 +1591,29 @@ export class UrbanWorldEngine {
       this.renderer.setPixelRatio(1);
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
+      this.camera.far = 520;
     } else if (quality === 'medium') {
       this.renderer.setPixelRatio(Math.min(dpr, 1.5));
       this.renderer.shadowMap.enabled = true;
       this.sunLight.castShadow = true;
       this.sunLight.shadow.mapSize.set(1024, 1024);
+      this.camera.far = 850;
+    } else if (quality === 'high') {
+      this.renderer.setPixelRatio(Math.min(dpr, 2.0));
+      this.renderer.shadowMap.enabled = true;
+      this.sunLight.castShadow = true;
+      this.sunLight.shadow.mapSize.set(2048, 2048);
+      this.camera.far = 1250;
     } else {
+      // UHD quality tier: native crisp DPR up to 2.5, soft 2048 shadows, full view range
       this.renderer.setPixelRatio(Math.min(dpr, 2.5));
       this.renderer.shadowMap.enabled = true;
       this.sunLight.castShadow = true;
       this.sunLight.shadow.mapSize.set(2048, 2048);
+      this.camera.far = 1650;
+      this.scene.environmentIntensity = 1.05;
     }
+    this.camera.updateProjectionMatrix();
     if (this.sunLight.shadow.map && prevShadowSize !== this.sunLight.shadow.mapSize.width) {
       this.sunLight.shadow.map.dispose();
       this.sunLight.shadow.map = null;
@@ -1537,6 +1623,15 @@ export class UrbanWorldEngine {
   public setGraphicsQuality(quality: GraphicsQuality): void {
     this.audio.playUiClick();
     this.applyGraphicsQualitySettings(quality);
+    this.pushHudSnapshot(true);
+  }
+
+  public updateBillboardEntry(billboardId: string, patch: Partial<BillboardCustomEntry>): void {
+    this.billboardStore = setBillboardEntry(this.billboardStore, billboardId, patch);
+    saveBillboardStore(this.billboardStore);
+    this.billboardRig.applyBillboardEntry(billboardId, this.billboardStore[billboardId]);
+    this.audio.playUiClick();
+    this.showActivityToast('Gambar billboard berhasil diperbarui!', 3.2);
     this.pushHudSnapshot(true);
   }
 
@@ -2521,7 +2616,8 @@ export class UrbanWorldEngine {
       | 'emotes'
       | 'social'
       | 'photo'
-      | 'npc_chat',
+      | 'npc_chat'
+      | 'billboard',
   ): void {
     this.previewMode = mode;
     if (mode !== 'npc_chat') {
@@ -2884,6 +2980,19 @@ export class UrbanWorldEngine {
     >,
   ): void {
     Object.assign(this.progression.customization, colors);
+    this.audio.playUiClick();
+    applyCharacterCustomization(this.playerRig, this.progression.customization);
+    this.saveGame(true);
+    this.renderer.render(this.scene, this.camera);
+    this.pushHudSnapshot(true);
+  }
+
+  public setCharacterAppearance(patch: Partial<CharacterCustomization>): void {
+    const merged = normalizeCharacterCustomization({
+      ...this.progression.customization,
+      ...patch,
+    });
+    this.progression.customization = merged;
     this.audio.playUiClick();
     applyCharacterCustomization(this.playerRig, this.progression.customization);
     this.saveGame(true);
@@ -3479,8 +3588,15 @@ export class UrbanWorldEngine {
       2.75,
     );
 
+    const nearBillboard = findNearestBillboard(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      5.2,
+    );
+
     const candidates: Array<{
-      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station';
+      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station' | 'billboard';
       dist: number;
     }> = [];
     if (nearTrain) {
@@ -3535,6 +3651,12 @@ export class UrbanWorldEngine {
       candidates.push({
         kind: 'npc_talk',
         dist: nearNpc.distance,
+      });
+    }
+    if (nearBillboard) {
+      candidates.push({
+        kind: 'billboard',
+        dist: nearBillboard.distance,
       });
     }
     candidates.sort((a, b) => a.dist - b.dist);
@@ -3614,6 +3736,14 @@ export class UrbanWorldEngine {
       this.openQuizForKiosk(nearKiosk);
     } else if (chosen === 'npc_talk' && nearNpc) {
       this.openNpcChat(nearNpc.npc);
+    } else if (chosen === 'billboard' && nearBillboard) {
+      this.clearHeldInputs();
+      this.audio.playUiClick();
+      this.setPreviewMode('billboard');
+      this.callbacks.onOpenBillboard?.({
+        spec: nearBillboard.spec,
+        entry: this.billboardStore[nearBillboard.spec.id],
+      });
     }
   }
 
@@ -3714,10 +3844,10 @@ export class UrbanWorldEngine {
     };
 
     this.flightJetGroup.visible = true;
-    this.flightJetGroup.position.set(startX, 1.9, startZ);
+    this.flightJetGroup.position.set(startX, 0.02, startZ);
     this.flightJetGroup.rotation.set(0, yaw, 0, 'YXZ');
     this.playerState.x = startX;
-    this.playerState.y = 1.9;
+    this.playerState.y = 0.02;
     this.playerState.z = startZ;
     this.playerState.yaw = yaw;
     this.camPos.set(startX + Math.sin(yaw) * 24, 10, startZ + Math.cos(yaw) * 24);
@@ -4779,6 +4909,19 @@ export class UrbanWorldEngine {
             dist: nearNpc.distance,
           });
         }
+        const nearBillboard = findNearestBillboard(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          5.2,
+        );
+        if (nearBillboard) {
+          prompts.push({
+            kind: 'billboard',
+            label: `Pasang Gambar di ${nearBillboard.spec.label}`,
+            dist: nearBillboard.distance,
+          });
+        }
         prompts.sort((a, b) => a.dist - b.dist);
         if (prompts.length > 0) {
           interactPrompt = { kind: prompts[0].kind, label: prompts[0].label };
@@ -5393,9 +5536,19 @@ export class UrbanWorldEngine {
       }
       if (!this.activeBlueprint) {
         this.constructionWorldRig.group.visible = true;
+        this.billboardRig.group.visible = true;
+        this.zooParkRig.group.visible = true;
+        this.marineLifeRig.group.visible = true;
         this.constructionWorldRig.update(this.cityConstructionState, this.worldElapsed);
+        this.billboardRig.update(this.worldElapsed);
+        const cullMul = this.getCullingMultiplier();
+        this.zooParkRig.update(this.worldElapsed, this.playerState.x, this.playerState.z, cullMul);
+        this.marineLifeRig.update(this.worldElapsed, this.playerState.x, this.playerState.z, cullMul);
       } else {
         this.constructionWorldRig.group.visible = false;
+        this.billboardRig.group.visible = false;
+        this.zooParkRig.group.visible = false;
+        this.marineLifeRig.group.visible = false;
       }
 
       // Periodically verify 24h UTC Daily Missions reset while active
@@ -5510,7 +5663,8 @@ export class UrbanWorldEngine {
           this.previewMode === 'session' ||
           this.previewMode === 'elevator' ||
           this.previewMode === 'flight' ||
-          this.previewMode === 'shop')
+          this.previewMode === 'shop' ||
+          this.previewMode === 'billboard')
       ) {
         // Freeze gameplay physics & timers while modal dialogs are open
         this.audio.updateEngineSound(false, 0, 1);
@@ -6228,14 +6382,14 @@ export class UrbanWorldEngine {
             const px = fl.startX + dx * easeT + perpX * arcBump;
             const pz = fl.startZ + dz * easeT + perpZ * arcBump;
 
-            let py = 1.9;
+            let py = 0.02;
             let pitch = 0;
             if (rawT < 0.14) {
-              py = 1.9;
+              py = 0.02;
               pitch = 0.04;
             } else {
               const airT = (rawT - 0.14) / 0.86;
-              py = 1.9 + Math.pow(Math.sin(airT * Math.PI), 0.72) * 76;
+              py = 0.02 + Math.pow(Math.sin(airT * Math.PI), 0.72) * 76;
               pitch = Math.cos(airT * Math.PI) * 0.24;
             }
 
@@ -6256,6 +6410,9 @@ export class UrbanWorldEngine {
             this.flightJetGroup.visible = true;
             this.flightJetGroup.position.set(px, py, pz);
             this.flightJetGroup.rotation.set(pitch, flyYaw, bank, 'YXZ');
+            for (let fi = 0; fi < this.flightJetProps.length; fi++) {
+              this.flightJetProps[fi].rotation.z += dt * 32;
+            }
 
             const camDist = 24;
             const targetCamX = px + Math.sin(flyYaw) * camDist + perpX * 4;
@@ -6444,7 +6601,7 @@ export class UrbanWorldEngine {
             : q === 'low'
               ? 8
               : q === 'medium'
-                ? 12
+                ? 14
                 : this.npcs.length;
           const npcCullDistSq = this.isSoftwareGl
             ? 72 * 72
@@ -6452,14 +6609,18 @@ export class UrbanWorldEngine {
               ? 68 * 68
               : q === 'medium'
                 ? 95 * 95
-                : 135 * 135;
+                : q === 'uhd'
+                  ? 165 * 165
+                  : 135 * 135;
           const vehCullDistSq = this.isSoftwareGl
             ? 105 * 105
             : q === 'low'
               ? 95 * 95
               : q === 'medium'
                 ? 135 * 135
-                : 185 * 185;
+                : q === 'uhd'
+                  ? 220 * 220
+                  : 185 * 185;
 
           for (let i = 0; i < this.npcs.length; i++) {
             const npc = this.npcs[i];

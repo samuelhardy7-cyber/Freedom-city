@@ -64,7 +64,21 @@ export interface CharacterRig {
   browL: THREE.Mesh;
   browR: THREE.Mesh;
   cargoPocketMeshes: THREE.Mesh[];
-  updateFaceStyle: (face: FaceStyleId, skinColor: number, mood?: FaceMood) => void;
+  waistMesh: THREE.Mesh;
+  shoulderBridge: THREE.Mesh;
+  jawMesh: THREE.Mesh;
+  chinMesh: THREE.Mesh;
+  eyePivots: THREE.Group[];
+  lashWingMeshes: THREE.Mesh[];
+  femaleBustGroup: THREE.Group;
+  skirtPleatedGroup: THREE.Group;
+  skirtPencilGroup: THREE.Group;
+  thighMeshes: THREE.Mesh[];
+  hipCapMeshes: THREE.Mesh[];
+  kneeCapMeshes: THREE.Mesh[];
+  shinMeshes: THREE.Mesh[];
+  isFemaleFace: boolean;
+  updateFaceStyle: (face: FaceStyleId, skinColor: number, mood?: FaceMood, isFemale?: boolean) => void;
   baseScale: { x: number; y: number; z: number };
   dispose: () => void;
 }
@@ -75,13 +89,29 @@ export interface PlayerNameplateRig {
   dispose: () => void;
 }
 
-const NPC_PALETTES = [
-  { jacket: 0x355f8c, pants: 0x242c38, skin: 0xdca784, hair: 0x261d18, iris: 0x2c4b6e, hairKind: 'short' as const, hat: 'none' as const },
-  { jacket: 0x397a5e, pants: 0x3b3530, skin: 0xc88d68, hair: 0x1c1816, iris: 0x3d2a1d, hairKind: 'fade' as const, hat: 'cap' as const },
-  { jacket: 0xd98a24, pants: 0x2a3442, skin: 0xe3b695, hair: 0x3d2a1e, iris: 0x4b5d3b, hairKind: 'short' as const, hat: 'hardhat' as const },
-  { jacket: 0x7b456e, pants: 0x212936, skin: 0x9c6548, hair: 0x171413, iris: 0x2b1d16, hairKind: 'bob' as const, hat: 'none' as const },
-  { jacket: 0x4ca3b0, pants: 0xc9bfa8, skin: 0xdeb08c, hair: 0x4f3524, iris: 0x295674, hairKind: 'parted' as const, hat: 'cap' as const },
-  { jacket: 0x9c3e33, pants: 0x2d323b, skin: 0xb87e5b, hair: 0x211b18, iris: 0x433022, hairKind: 'curly' as const, hat: 'none' as const },
+interface NpcPaletteEntry {
+  gender: 'male' | 'female';
+  jacket: number;
+  pants: number;
+  skin: number;
+  hair: number;
+  iris: number;
+  hairKind: 'short' | 'fade' | 'parted' | 'curly' | 'bob' | 'long_wave' | 'ponytail';
+  hat: 'none' | 'cap' | 'hardhat';
+  skirt?: 'none' | 'pleated' | 'pencil';
+}
+
+const NPC_PALETTES: NpcPaletteEntry[] = [
+  { gender: 'male', jacket: 0x355f8c, pants: 0x242c38, skin: 0xdca784, hair: 0x261d18, iris: 0x2c4b6e, hairKind: 'short', hat: 'none' },
+  { gender: 'female', jacket: 0xc24962, pants: 0x1e293b, skin: 0xf1c7ab, hair: 0x231a16, iris: 0x3a261c, hairKind: 'long_wave', hat: 'none', skirt: 'pleated' },
+  { gender: 'male', jacket: 0x397a5e, pants: 0x3b3530, skin: 0xc88d68, hair: 0x1c1816, iris: 0x3d2a1d, hairKind: 'fade', hat: 'cap' },
+  { gender: 'female', jacket: 0x0f766e, pants: 0x263244, skin: 0xd8a17e, hair: 0x3d261a, iris: 0x2a4e6c, hairKind: 'ponytail', hat: 'none', skirt: 'none' },
+  { gender: 'male', jacket: 0xd98a24, pants: 0x2a3442, skin: 0xe3b695, hair: 0x3d2a1e, iris: 0x4b5d3b, hairKind: 'short', hat: 'hardhat' },
+  { gender: 'female', jacket: 0x7e4276, pants: 0x212936, skin: 0x9c6548, hair: 0x171413, iris: 0x2b1d16, hairKind: 'bob', hat: 'none', skirt: 'pencil' },
+  { gender: 'male', jacket: 0x4ca3b0, pants: 0xc9bfa8, skin: 0xdeb08c, hair: 0x4f3524, iris: 0x295674, hairKind: 'parted', hat: 'cap' },
+  { gender: 'female', jacket: 0xe07a5f, pants: 0x3d405b, skin: 0xe7bc98, hair: 0x6b3a24, iris: 0x3b6e5c, hairKind: 'long_wave', hat: 'none', skirt: 'none' },
+  { gender: 'male', jacket: 0x9c3e33, pants: 0x2d323b, skin: 0xb87e5b, hair: 0x211b18, iris: 0x433022, hairKind: 'curly', hat: 'none' },
+  { gender: 'female', jacket: 0x4f6d9a, pants: 0x28303f, skin: 0xc58a66, hair: 0x1e1918, iris: 0x3d2b1f, hairKind: 'ponytail', hat: 'none', skirt: 'pleated' },
 ];
 
 function createLatheProfile(
@@ -364,7 +394,6 @@ export function createCharacterRig(
   chestMesh.scale.set(1.12, 1.0, 0.65);
   chestPivot.add(chestMesh);
 
-  // Natural sloped clavicle / trapezius shoulder bridge
   const shoulderBridge = setShadow(
     new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.058, 0.27, 8, 14)), jacketMat),
   );
@@ -372,6 +401,82 @@ export function createCharacterRig(
   shoulderBridge.scale.set(0.86, 1.0, 0.94);
   shoulderBridge.position.set(0, 0.272, 0.005);
   chestPivot.add(shoulderBridge);
+
+  // Subtle sculpted feminine upper-chest contour integrated smoothly with jacket lapels
+  const femaleBustGroup = new THREE.Group();
+  const bustContourGeo = trackGeo(new THREE.SphereGeometry(0.072, 16, 12));
+  const bustL = setShadow(new THREE.Mesh(bustContourGeo, jacketMat));
+  bustL.scale.set(1.06, 0.74, 0.38);
+  bustL.position.set(-0.062, 0.194, -0.068);
+  const bustR = setShadow(new THREE.Mesh(bustContourGeo, jacketMat));
+  bustR.scale.set(1.06, 0.74, 0.38);
+  bustR.position.set(0.062, 0.194, -0.068);
+  const bustBridge = new THREE.Mesh(
+    trackGeo(new THREE.CapsuleGeometry(0.046, 0.11, 6, 10)),
+    jacketMat,
+  );
+  bustBridge.rotation.z = Math.PI * 0.5;
+  bustBridge.scale.set(0.72, 1.0, 0.36);
+  bustBridge.position.set(0, 0.196, -0.066);
+  femaleBustGroup.add(bustL, bustR, bustBridge);
+  femaleBustGroup.visible = false;
+  chestPivot.add(femaleBustGroup);
+
+  // Optional sculpted 3D Skirts mounted around pelvis (pleated A-line & tailored pencil)
+  const skirtPleatedGroup = new THREE.Group();
+  const pleatedBody = setShadow(
+    new THREE.Mesh(
+      trackGeo(
+        createLatheProfile(
+          [
+            [0.215, -0.305],
+            [0.195, -0.19],
+            [0.165, -0.075],
+            [0.136, 0.055],
+            [0.128, 0.092],
+          ],
+          20,
+        ),
+      ),
+      jeansMat,
+    ),
+  );
+  pleatedBody.scale.set(1.12, 1.0, 0.78);
+  skirtPleatedGroup.add(pleatedBody);
+  const pleatFinGeo = trackGeo(new THREE.BoxGeometry(0.012, 0.36, 0.018));
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const pleat = new THREE.Mesh(pleatFinGeo, jeansMat);
+    pleat.position.set(Math.sin(a) * 0.175 * 1.12, -0.125, Math.cos(a) * 0.175 * 0.78);
+    pleat.rotation.y = a;
+    pleat.rotation.x = -0.16;
+    skirtPleatedGroup.add(pleat);
+  }
+  skirtPleatedGroup.visible = false;
+  hipsGroup.add(skirtPleatedGroup);
+
+  const skirtPencilGroup = new THREE.Group();
+  const pencilBody = setShadow(
+    new THREE.Mesh(
+      trackGeo(
+        createLatheProfile(
+          [
+            [0.146, -0.355],
+            [0.156, -0.22],
+            [0.162, -0.06],
+            [0.142, 0.055],
+            [0.128, 0.092],
+          ],
+          20,
+        ),
+      ),
+      jeansMat,
+    ),
+  );
+  pencilBody.scale.set(1.12, 1.0, 0.76);
+  skirtPencilGroup.add(pencilBody);
+  skirtPencilGroup.visible = false;
+  hipsGroup.add(skirtPencilGroup);
 
   const innerTee = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.056, 0.044, 0.34, 14)),
@@ -660,6 +765,8 @@ export function createCharacterRig(
   mouthGroup.add(upperLipL, upperLipR, lowerLip, teethMesh, cornerL, cornerR);
 
   // Proportional Realistic Almond Eyes (orbital brow ridge + upper/lower lash rim + sclera + striated iris + pupil + catchlight + open eyelid)
+  const eyePivots: THREE.Group[] = [];
+  const lashWingMeshes: THREE.Mesh[] = [];
   const buildEye = (side: -1 | 1) => {
     const eyePivot = new THREE.Group();
     eyePivot.position.set(side * 0.031, 0.172, -0.081);
@@ -697,6 +804,16 @@ export function createCharacterRig(
     lashRim.position.set(0, 0.0102, -0.0084);
     eyePivot.add(lashRim);
 
+    const lashWing = new THREE.Mesh(
+      trackGeo(new THREE.CapsuleGeometry(0.0014, 0.011, 4, 6)),
+      browMat,
+    );
+    lashWing.rotation.z = Math.PI * 0.5 + side * 0.42;
+    lashWing.position.set(side * 0.014, 0.0095, -0.0072);
+    lashWing.visible = false;
+    eyePivot.add(lashWing);
+    lashWingMeshes.push(lashWing);
+
     const lowerLash = new THREE.Mesh(
       trackGeo(new THREE.CapsuleGeometry(0.001, 0.016, 4, 6)),
       earInnerMat,
@@ -714,6 +831,7 @@ export function createCharacterRig(
     eyePivot.add(eyelid);
 
     headGroup.add(eyePivot);
+    eyePivots.push(eyePivot);
     return eyelid;
   };
   const eyelidL = buildEye(-1);
@@ -739,16 +857,48 @@ export function createCharacterRig(
   headGroup.add(browL, browR);
 
   let currentFaceMood: FaceMood = 'neutral';
-  const updateFaceStyle = (face: FaceStyleId, skinColor: number, mood?: FaceMood) => {
+  let currentIsFemale = false;
+  const updateFaceStyle = (
+    face: FaceStyleId,
+    skinColor: number,
+    mood?: FaceMood,
+    isFemale?: boolean,
+  ) => {
     const resolvedMood: FaceMood = mood ?? currentFaceMood;
     currentFaceMood = resolvedMood;
+    if (typeof isFemale === 'boolean') {
+      currentIsFemale = isFemale;
+    }
 
-    // Tint skin, facial albedo, inner ear, and natural lip pigment per skin tone
+    // Swap soft rosy female facial albedo texture vs subtle male face tint
+    const nextFaceMap = currentIsFemale ? faceMaps.femaleFaceTintMap : faceMaps.faceTintMap;
+    if (faceSkinMat.map !== nextFaceMap) {
+      faceSkinMat.map = nextFaceMap;
+      faceSkinMat.needsUpdate = true;
+    }
+
+    // Tint skin, facial albedo, inner ear, and natural lip pigment per skin tone + gender
     const sc = new THREE.Color(skinColor);
     skinMat.color.copy(sc);
     faceSkinMat.color.copy(sc);
     earInnerMat.color.copy(sc).lerp(new THREE.Color(0x9a594a), 0.24);
-    lipMat.color.copy(sc).lerp(new THREE.Color(0xa65856), 0.38);
+    lipMat.color
+      .copy(sc)
+      .lerp(new THREE.Color(currentIsFemale ? 0xc44b5e : 0xa65856), currentIsFemale ? 0.5 : 0.38);
+
+    // Subtle feminine brow lift & arch, slimmer jaw/chin, expressive eyes + winged eyelashes
+    for (const ep of eyePivots) {
+      ep.scale.set(currentIsFemale ? 1.07 : 1.0, currentIsFemale ? 1.12 : 1.0, 1.0);
+    }
+    for (const lw of lashWingMeshes) {
+      lw.visible = currentIsFemale;
+    }
+    jaw.scale.set(currentIsFemale ? 0.77 : 0.85, currentIsFemale ? 0.88 : 0.92, currentIsFemale ? 0.8 : 0.86);
+    chin.scale.set(currentIsFemale ? 0.88 : 1.04, currentIsFemale ? 0.72 : 0.76, currentIsFemale ? 0.84 : 0.92);
+    const browThickness = currentIsFemale ? 0.72 : 1.0;
+    browL.scale.set(browThickness, 1, browThickness);
+    browR.scale.set(browThickness, 1, browThickness);
+
     if (face === 'cheerful') {
       irisMat.color.setHex(0x1f6e8c);
     } else if (face === 'cool') {
@@ -759,41 +909,43 @@ export function createCharacterRig(
       irisMat.color.setHex(0x2c4b6e);
     }
 
+    const femArch = currentIsFemale ? 0.003 : 0;
+    const femAngle = currentIsFemale ? 0.07 : 0;
     if (face === 'determined' || resolvedMood === 'focused') {
-      browL.rotation.z = Math.PI * 0.5 - 0.18;
-      browR.rotation.z = Math.PI * 0.5 + 0.18;
-      browL.position.y = 0.191;
-      browR.position.y = 0.191;
+      browL.rotation.z = Math.PI * 0.5 - 0.18 + femAngle;
+      browR.rotation.z = Math.PI * 0.5 + 0.18 - femAngle;
+      browL.position.y = 0.191 + femArch;
+      browR.position.y = 0.191 + femArch;
       teethMesh.visible = false;
       cornerL.position.y = -0.002;
       cornerR.position.y = -0.002;
       lowerLip.position.y = -0.004;
       mouthGroup.rotation.z = 0;
     } else if (face === 'cool' || resolvedMood === 'wink') {
-      browL.rotation.z = Math.PI * 0.5 - 0.04;
+      browL.rotation.z = Math.PI * 0.5 - 0.04 + femAngle;
       browR.rotation.z = Math.PI * 0.5 - 0.12;
-      browL.position.y = 0.195;
-      browR.position.y = 0.199;
+      browL.position.y = 0.195 + femArch;
+      browR.position.y = 0.199 + femArch;
       teethMesh.visible = false;
       cornerL.position.y = 0.0;
       cornerR.position.y = 0.004;
       lowerLip.position.y = -0.0045;
       mouthGroup.rotation.z = 0.08;
     } else if (resolvedMood === 'grin' || face === 'cheerful') {
-      browL.rotation.z = Math.PI * 0.5 + 0.08;
-      browR.rotation.z = Math.PI * 0.5 - 0.08;
-      browL.position.y = 0.198;
-      browR.position.y = 0.198;
+      browL.rotation.z = Math.PI * 0.5 + 0.08 + femAngle;
+      browR.rotation.z = Math.PI * 0.5 - 0.08 - femAngle;
+      browL.position.y = 0.198 + femArch;
+      browR.position.y = 0.198 + femArch;
       teethMesh.visible = true;
       cornerL.position.y = 0.0045;
       cornerR.position.y = 0.0045;
       lowerLip.position.y = -0.0065;
       mouthGroup.rotation.z = 0;
     } else {
-      browL.rotation.z = Math.PI * 0.5 + 0.05;
-      browR.rotation.z = Math.PI * 0.5 - 0.05;
-      browL.position.y = 0.195;
-      browR.position.y = 0.195;
+      browL.rotation.z = Math.PI * 0.5 + 0.05 + femAngle;
+      browR.rotation.z = Math.PI * 0.5 - 0.05 - femAngle;
+      browL.position.y = 0.195 + femArch;
+      browR.position.y = 0.195 + femArch;
       teethMesh.visible = false;
       cornerL.position.y = 0.0025;
       cornerR.position.y = 0.0025;
@@ -801,7 +953,7 @@ export function createCharacterRig(
       mouthGroup.rotation.z = 0;
     }
   };
-  updateFaceStyle('friendly', 0xe2b28b, 'smile');
+  updateFaceStyle('friendly', 0xe2b28b, 'smile', false);
 
   // 4. Anatomically Proportioned Layered 3D Hairstyles + Secondary Motion Child Pivots
   const hairShort = new THREE.Group();
@@ -846,49 +998,64 @@ export function createCharacterRig(
   const hairLongWave = new THREE.Group();
   const lwCrown = setShadow(
     new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.105, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65)),
+      trackGeo(new THREE.SphereGeometry(0.104, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58)),
       hairMat,
     ),
   );
-  lwCrown.scale.set(0.9, 1.02, 1.0);
-  lwCrown.position.set(0, 0.178, 0.012);
+  lwCrown.scale.set(0.9, 1.0, 1.0);
+  lwCrown.position.set(0, 0.19, 0.014);
+  lwCrown.rotation.x = 0.22;
+  // Soft temple-hugging side strands (angled cleanly downward along cheeks)
+  const lwBangL = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.014, 0.048, 6, 8)), hairMat);
+  lwBangL.position.set(-0.066, 0.208, -0.046);
+  lwBangL.rotation.set(0.18, 0.12, -0.24);
+  const lwBangR = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.014, 0.048, 6, 8)), hairMat);
+  lwBangR.position.set(0.066, 0.208, -0.046);
+  lwBangR.rotation.set(0.18, -0.12, 0.24);
+
   const longWavePivot = new THREE.Group();
   longWavePivot.position.set(0, 0.205, 0.056);
   const lwCurtain = setShadow(
-    new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.082, 0.16, 8, 12)), hairMat),
+    new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.084, 0.21, 8, 12)), hairMat),
   );
-  lwCurtain.scale.set(1.06, 1.0, 0.54);
-  lwCurtain.position.set(0, -0.115, 0.03);
-  const lwSideL = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.025, 0.15, 6, 8)), hairMat);
-  lwSideL.position.set(-0.086, -0.09, -0.042);
-  const lwSideR = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.025, 0.15, 6, 8)), hairMat);
-  lwSideR.position.set(0.086, -0.09, -0.042);
+  lwCurtain.scale.set(1.08, 1.0, 0.56);
+  lwCurtain.position.set(0, -0.135, 0.032);
+  const lwSideL = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.025, 0.2, 6, 8)), hairMat);
+  lwSideL.position.set(-0.084, -0.115, -0.038);
+  const lwSideR = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.025, 0.2, 6, 8)), hairMat);
+  lwSideR.position.set(0.084, -0.115, -0.038);
   longWavePivot.add(lwCurtain, lwSideL, lwSideR);
-  hairLongWave.add(lwCrown, longWavePivot);
+  hairLongWave.add(lwCrown, lwBangL, lwBangR, longWavePivot);
   hairLongWave.visible = false;
   headGroup.add(hairLongWave);
 
   const hairPonytail = new THREE.Group();
   const ptCrown = setShadow(
     new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.103, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62)),
+      trackGeo(new THREE.SphereGeometry(0.102, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58)),
       hairMat,
     ),
   );
-  ptCrown.scale.set(0.9, 1.02, 1.0);
-  ptCrown.position.set(0, 0.178, 0.01);
-  ptCrown.rotation.x = 0.2;
+  ptCrown.scale.set(0.9, 1.0, 1.0);
+  ptCrown.position.set(0, 0.19, 0.014);
+  ptCrown.rotation.x = 0.24;
+  const ptBangL = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.013, 0.044, 6, 8)), hairMat);
+  ptBangL.position.set(-0.064, 0.208, -0.046);
+  ptBangL.rotation.set(0.16, 0.14, -0.22);
+  const ptBangR = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.013, 0.044, 6, 8)), hairMat);
+  ptBangR.position.set(0.064, 0.208, -0.046);
+  ptBangR.rotation.set(0.16, -0.14, 0.22);
   const ptTie = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.024, 0.008, 8, 12)), goldMat);
   ptTie.position.set(0, 0.214, 0.1);
   const ponytailPivot = new THREE.Group();
   ponytailPivot.position.set(0, 0.214, 0.104);
   const ptTail = setShadow(
-    new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.03, 0.15, 8, 10)), hairMat),
+    new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.032, 0.19, 8, 10)), hairMat),
   );
-  ptTail.position.set(0, -0.088, 0.026);
-  ptTail.rotation.x = 0.24;
+  ptTail.position.set(0, -0.102, 0.028);
+  ptTail.rotation.x = 0.26;
   ponytailPivot.add(ptTail);
-  hairPonytail.add(ptCrown, ptTie, ponytailPivot);
+  hairPonytail.add(ptCrown, ptBangL, ptBangR, ptTie, ponytailPivot);
   hairPonytail.visible = false;
   headGroup.add(hairPonytail);
 
@@ -912,24 +1079,31 @@ export function createCharacterRig(
   const hairBob = new THREE.Group();
   const bobCrown = setShadow(
     new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.106, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65)),
+      trackGeo(new THREE.SphereGeometry(0.104, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58)),
       hairMat,
     ),
   );
-  bobCrown.scale.set(0.92, 1.02, 1.0);
-  bobCrown.position.set(0, 0.178, 0.01);
+  bobCrown.scale.set(0.92, 1.0, 1.0);
+  bobCrown.position.set(0, 0.19, 0.014);
+  bobCrown.rotation.x = 0.22;
+  const bobBangL = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.014, 0.046, 6, 8)), hairMat);
+  bobBangL.position.set(-0.066, 0.208, -0.046);
+  bobBangL.rotation.set(0.18, 0.12, -0.22);
+  const bobBangR = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.014, 0.046, 6, 8)), hairMat);
+  bobBangR.position.set(0.066, 0.208, -0.046);
+  bobBangR.rotation.set(0.18, -0.12, 0.22);
   const bobPivot = new THREE.Group();
   bobPivot.position.set(0, 0.196, 0.015);
   const bobSides = setShadow(
     new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.1, 0.112, 0.13, 14, 1, false, -Math.PI * 0.15, Math.PI * 1.3)),
+      trackGeo(new THREE.CylinderGeometry(0.1, 0.112, 0.138, 14, 1, false, -Math.PI * 0.15, Math.PI * 1.3)),
       hairMat,
     ),
   );
-  bobSides.position.set(0, -0.056, 0.008);
+  bobSides.position.set(0, -0.058, 0.008);
   bobSides.rotation.y = Math.PI * 0.35;
   bobPivot.add(bobSides);
-  hairBob.add(bobCrown, bobPivot);
+  hairBob.add(bobCrown, bobBangL, bobBangR, bobPivot);
   hairBob.visible = false;
   headGroup.add(hairBob);
 
@@ -1199,6 +1373,10 @@ export function createCharacterRig(
   const soleGeo = trackGeo(createShoeSoleGeometry());
 
   const cargoPocketMeshes: THREE.Mesh[] = [];
+  const thighMeshes: THREE.Mesh[] = [];
+  const hipCapMeshes: THREE.Mesh[] = [];
+  const kneeCapMeshes: THREE.Mesh[] = [];
+  const shinMeshes: THREE.Mesh[] = [];
   const makeLeg = (
     side: -1 | 1,
   ): { hip: THREE.Group; knee: THREE.Group; ankle: THREE.Group } => {
@@ -1208,10 +1386,12 @@ export function createCharacterRig(
     const hipCap = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.072, 12, 10)), jeansMat);
     hipCap.scale.set(0.95, 1.0, 1.04);
     hip.add(hipCap);
+    hipCapMeshes.push(hipCap);
 
     const thigh = setShadow(new THREE.Mesh(thighGeo, jeansMat));
     thigh.scale.set(0.96, 1.0, 1.05);
     hip.add(thigh);
+    thighMeshes.push(thigh);
 
     const cargoPocket = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(0.024, 0.125, 0.095)),
@@ -1225,6 +1405,7 @@ export function createCharacterRig(
     const kneeCap = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.052, 12, 10)), jeansMat);
     kneeCap.position.set(0, -0.405, 0);
     hip.add(kneeCap);
+    kneeCapMeshes.push(kneeCap);
 
     const knee = new THREE.Group();
     knee.position.set(0, -0.405, 0);
@@ -1233,6 +1414,7 @@ export function createCharacterRig(
     const shin = setShadow(new THREE.Mesh(shinGeo, jeansMat));
     shin.scale.set(0.95, 1.0, 1.06);
     knee.add(shin);
+    shinMeshes.push(shin);
 
     const ankle = new THREE.Group();
     ankle.position.set(0, -0.395, 0);
@@ -1360,6 +1542,20 @@ export function createCharacterRig(
     browL,
     browR,
     cargoPocketMeshes,
+    waistMesh,
+    shoulderBridge,
+    jawMesh: jaw,
+    chinMesh: chin,
+    eyePivots,
+    lashWingMeshes,
+    femaleBustGroup,
+    skirtPleatedGroup,
+    skirtPencilGroup,
+    thighMeshes,
+    hipCapMeshes,
+    kneeCapMeshes,
+    shinMeshes,
+    isFemaleFace: false,
     updateFaceStyle,
     baseScale: { x: 1, y: 1, z: 1 },
     dispose: () => {
@@ -1375,6 +1571,8 @@ export function applyCharacterCustomization(
   rawCustomization: CharacterCustomization,
 ): void {
   const c = normalizeCharacterCustomization(rawCustomization);
+  const isFemale = c.gender === 'female';
+  const skirtStyle = c.skirtStyle ?? 'none';
 
   rig.jacketMat.color.setHex(c.jacketColor);
   rig.pantsMat.color.setHex(c.pantsColor);
@@ -1386,17 +1584,50 @@ export function applyCharacterCustomization(
   if (typeof c.hairColor === 'number') {
     rig.hairMat.color.setHex(c.hairColor);
   }
-  rig.updateFaceStyle(c.faceStyle || 'friendly', c.skinTone || 0xe2b28b);
+  rig.isFemaleFace = isFemale;
+  rig.updateFaceStyle(c.faceStyle || 'friendly', c.skinTone || 0xe2b28b, undefined, isFemale);
+
+  // Female anatomical upper-body vs lower-body proportions (slimmer shoulders/waist, fuller hips, bust contour)
+  rig.femaleBustGroup.visible = isFemale;
+  rig.shoulderBridge.scale.set(isFemale ? 0.78 : 0.86, isFemale ? 0.84 : 1.0, isFemale ? 0.88 : 0.94);
+  rig.chestMesh.scale.set(isFemale ? 0.94 : 1.12, 1.0, isFemale ? 0.63 : 0.65);
+  rig.waistMesh.scale.set(isFemale ? 0.86 : 1.07, 1.0, isFemale ? 0.61 : 0.68);
+  rig.pelvisMesh.scale.set(isFemale ? 1.15 : 1.08, 1.0, isFemale ? 0.73 : 0.68);
+  rig.leftArmPivot.position.x = isFemale ? -0.174 : -0.205;
+  rig.rightArmPivot.position.x = isFemale ? 0.174 : 0.205;
+  for (const ua of rig.upperArmMeshes) {
+    ua.scale.set(isFemale ? 0.88 : 1.0, 1.0, isFemale ? 0.88 : 1.0);
+  }
+
+  // Optional 3D pleated or pencil skirt; reveal natural bare knees & shins when wearing a skirt
+  rig.skirtPleatedGroup.visible = skirtStyle === 'pleated';
+  rig.skirtPencilGroup.visible = skirtStyle === 'pencil';
+  const showSkirt = skirtStyle !== 'none';
+  const lowerLegMat = showSkirt ? rig.skinMat : rig.pantsMat;
+  for (const kCap of rig.kneeCapMeshes) {
+    kCap.material = lowerLegMat;
+  }
+  for (const sh of rig.shinMeshes) {
+    sh.material = lowerLegMat;
+    sh.scale.set(isFemale ? 0.88 : 0.95, 1.0, isFemale ? 0.96 : 1.06);
+  }
+  for (const th of rig.thighMeshes) {
+    th.material = showSkirt ? rig.skinMat : rig.pantsMat;
+    th.scale.set(isFemale ? 0.93 : 0.96, 1.0, isFemale ? 1.02 : 1.05);
+  }
+  for (const hc of rig.hipCapMeshes) {
+    hc.material = showSkirt ? rig.pantsMat : rig.pantsMat;
+  }
 
   const body = c.bodyType || 'classic';
   if (body === 'athletic') {
-    rig.baseScale = { x: 1.07, y: 1.02, z: 1.05 };
+    rig.baseScale = isFemale ? { x: 0.99, y: 1.01, z: 0.98 } : { x: 1.07, y: 1.02, z: 1.05 };
   } else if (body === 'slim') {
     rig.baseScale = { x: 0.92, y: 1.0, z: 0.93 };
   } else if (body === 'tall') {
     rig.baseScale = { x: 0.96, y: 1.07, z: 0.96 };
   } else {
-    rig.baseScale = { x: 1, y: 1, z: 1 };
+    rig.baseScale = isFemale ? { x: 0.95, y: 0.98, z: 0.95 } : { x: 1, y: 1, z: 1 };
   }
   rig.bodyGroup.scale.set(rig.baseScale.x, rig.baseScale.y, rig.baseScale.z);
 
@@ -1408,7 +1639,7 @@ export function applyCharacterCustomization(
   rig.cyberStripeGroup.visible = top === 'cyber_jacket';
   rig.coatTailMesh.visible = top === 'champion_coat' || top === 'blazer';
 
-  const showCargo = c.pantsStyle === 'cargo';
+  const showCargo = c.pantsStyle === 'cargo' && !showSkirt;
   for (const pm of rig.cargoPocketMeshes) {
     pm.visible = showCargo;
   }
@@ -1723,6 +1954,8 @@ export function createNpcRig(
   castShadows: boolean,
 ): NpcRig {
   const pal = NPC_PALETTES[Math.abs(variant) % NPC_PALETTES.length];
+  const isFemaleNpc = pal.gender === 'female';
+  const npcSkirt = pal.skirt ?? 'none';
   const root = new THREE.Group();
   const geos: THREE.BufferGeometry[] = [];
   const mats: THREE.Material[] = [];
@@ -1751,7 +1984,7 @@ export function createNpcRig(
   const faceSkinMat = tm(
     new THREE.MeshPhysicalMaterial({
       color: pal.skin,
-      map: npcFaceMaps.faceTintMap,
+      map: isFemaleNpc ? npcFaceMaps.femaleFaceTintMap : npcFaceMaps.faceTintMap,
       bumpMap: npcFaceMaps.skinPoreBumpMap,
       bumpScale: npcFaceMaps.skinPoreBumpMap ? 0.0022 : 0,
       roughness: 0.50,
@@ -1761,12 +1994,12 @@ export function createNpcRig(
     }),
   );
   const hairMat = tm(new THREE.MeshStandardMaterial({ color: pal.hair, roughness: 0.72, metalness: 0.06 }));
-  const shoeMat = tm(new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.42 }));
+  const shoeMat = tm(new THREE.MeshStandardMaterial({ color: isFemaleNpc ? 0xf1f5f9 : 0x26292e, roughness: 0.42 }));
   const soleMat = tm(new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.75 }));
   const eyeMat = tm(new THREE.MeshStandardMaterial({ color: 0x090c12, roughness: 0.12 }));
 
   const hips = new THREE.Group();
-  hips.position.set(0, 0.89, 0);
+  hips.position.set(0, isFemaleNpc ? 0.88 : 0.89, 0);
   root.add(hips);
 
   const pelvis = new THREE.Mesh(
@@ -1783,15 +2016,53 @@ export function createNpcRig(
     ),
     pantsMat,
   );
-  pelvis.scale.set(1.06, 1, 0.68);
+  pelvis.scale.set(isFemaleNpc ? 1.13 : 1.06, 1, isFemaleNpc ? 0.73 : 0.68);
   hips.add(pelvis);
+
+  if (npcSkirt === 'pleated') {
+    const skirtMesh = new THREE.Mesh(
+      tg(
+        createLatheProfile(
+          [
+            [0.2, -0.29],
+            [0.18, -0.17],
+            [0.15, -0.06],
+            [0.128, 0.075],
+          ],
+          16,
+        ),
+      ),
+      pantsMat,
+    );
+    skirtMesh.scale.set(1.12, 1, 0.76);
+    skirtMesh.castShadow = castShadows;
+    hips.add(skirtMesh);
+  } else if (npcSkirt === 'pencil') {
+    const skirtMesh = new THREE.Mesh(
+      tg(
+        createLatheProfile(
+          [
+            [0.138, -0.34],
+            [0.152, -0.18],
+            [0.154, -0.04],
+            [0.126, 0.078],
+          ],
+          16,
+        ),
+      ),
+      pantsMat,
+    );
+    skirtMesh.scale.set(1.12, 1, 0.75);
+    skirtMesh.castShadow = castShadows;
+    hips.add(skirtMesh);
+  }
 
   const npcBeltMat = tm(new THREE.MeshStandardMaterial({ color: 0x2a231d, roughness: 0.5 }));
   const npcBelt = new THREE.Mesh(
     tg(new THREE.CylinderGeometry(0.126, 0.133, 0.036, 16)),
     npcBeltMat,
   );
-  npcBelt.scale.set(1.07, 1, 0.69);
+  npcBelt.scale.set(isFemaleNpc ? 1.0 : 1.07, 1, isFemaleNpc ? 0.66 : 0.69);
   npcBelt.position.set(0, 0.065, 0);
   hips.add(npcBelt);
 
@@ -1804,9 +2075,9 @@ export function createNpcRig(
       createLatheProfile(
         [
           [0.125, 0.0],
-          [0.122, 0.14],
-          [0.165, 0.34],
-          [0.162, 0.44],
+          [isFemaleNpc ? 0.104 : 0.122, 0.14],
+          [isFemaleNpc ? 0.142 : 0.165, 0.34],
+          [isFemaleNpc ? 0.138 : 0.162, 0.44],
           [0.078, 0.51],
           [0.05, 0.525],
         ],
@@ -1815,9 +2086,20 @@ export function createNpcRig(
     ),
     jacketMat,
   );
-  bodyMesh.scale.set(1.1, 1, 0.65);
+  bodyMesh.scale.set(isFemaleNpc ? 1.0 : 1.1, 1, isFemaleNpc ? 0.63 : 0.65);
   bodyMesh.castShadow = castShadows;
   torso.add(bodyMesh);
+
+  if (isFemaleNpc) {
+    const bustGeo = tg(new THREE.SphereGeometry(0.066, 12, 10));
+    const bustL = new THREE.Mesh(bustGeo, jacketMat);
+    bustL.scale.set(1.04, 0.72, 0.36);
+    bustL.position.set(-0.058, 0.345, -0.066);
+    const bustR = new THREE.Mesh(bustGeo, jacketMat);
+    bustR.scale.set(1.04, 0.72, 0.36);
+    bustR.position.set(0.058, 0.345, -0.066);
+    torso.add(bustL, bustR);
+  }
 
   const npcCollar = new THREE.Mesh(
     tg(new THREE.TorusGeometry(0.074, 0.018, 6, 16)),
@@ -1830,21 +2112,21 @@ export function createNpcRig(
   // Proportional anatomical sculpted Real-Human NPC Head
   const head = new THREE.Group();
   head.position.set(0, 0.535, 0);
-  const neckMesh = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.044, 0.052, 0.095, 12)), skinMat);
+  const neckMesh = new THREE.Mesh(tg(new THREE.CylinderGeometry(isFemaleNpc ? 0.039 : 0.044, isFemaleNpc ? 0.047 : 0.052, 0.095, 12)), skinMat);
   neckMesh.position.y = 0.045;
   const headSphere = new THREE.Mesh(
     tg(new THREE.SphereGeometry(0.094, 24, 18, Math.PI * 0.5, Math.PI * 2)),
     faceSkinMat,
   );
-  headSphere.scale.set(0.88, 1.06, 0.98);
+  headSphere.scale.set(isFemaleNpc ? 0.85 : 0.88, 1.06, 0.98);
   headSphere.position.set(0, 0.168, 0.006);
   headSphere.castShadow = castShadows;
   headSphere.receiveShadow = false;
   const jawMesh = new THREE.Mesh(tg(new THREE.SphereGeometry(0.071, 16, 12)), skinMat);
-  jawMesh.scale.set(0.85, 0.9, 0.85);
+  jawMesh.scale.set(isFemaleNpc ? 0.76 : 0.85, isFemaleNpc ? 0.86 : 0.9, isFemaleNpc ? 0.8 : 0.85);
   jawMesh.position.set(0, 0.12, -0.01);
   const chinNpc = new THREE.Mesh(tg(new THREE.SphereGeometry(0.029, 10, 10)), skinMat);
-  chinNpc.scale.set(1.04, 0.76, 0.92);
+  chinNpc.scale.set(isFemaleNpc ? 0.88 : 1.04, 0.74, 0.88);
   chinNpc.position.set(0, 0.084, -0.05);
 
   const skinTintBase = new THREE.Color(pal.skin);
@@ -1857,8 +2139,8 @@ export function createNpcRig(
   const npcNostrilMat = tm(new THREE.MeshStandardMaterial({ color: 0x5c372d, roughness: 0.78 }));
   const npcLipMat = tm(
     new THREE.MeshStandardMaterial({
-      color: skinTintBase.clone().lerp(new THREE.Color(0xa65856), 0.36),
-      roughness: 0.42,
+      color: skinTintBase.clone().lerp(new THREE.Color(isFemaleNpc ? 0xc44b5e : 0xa65856), isFemaleNpc ? 0.48 : 0.36),
+      roughness: 0.40,
     }),
   );
 
@@ -1866,11 +2148,11 @@ export function createNpcRig(
   for (const side of [-1, 1] as const) {
     const earOuter = new THREE.Mesh(tg(new THREE.SphereGeometry(0.022, 10, 10)), skinMat);
     earOuter.scale.set(0.42, 1.06, 0.7);
-    earOuter.position.set(side * 0.083, 0.153, 0.006);
+    earOuter.position.set(side * (isFemaleNpc ? 0.081 : 0.083), 0.153, 0.006);
     earOuter.rotation.y = side * -0.16;
     const earInner = new THREE.Mesh(tg(new THREE.SphereGeometry(0.012, 8, 8)), npcEarInnerMat);
     earInner.scale.set(0.32, 0.84, 0.55);
-    earInner.position.set(side * 0.086, 0.153, 0.003);
+    earInner.position.set(side * (isFemaleNpc ? 0.084 : 0.086), 0.153, 0.003);
     head.add(earOuter, earInner);
   }
 
@@ -1879,7 +2161,7 @@ export function createNpcRig(
   noseBridgeNpc.position.set(0, 0.158, -0.086);
   noseBridgeNpc.rotation.x = 0.24;
   const noseMesh = new THREE.Mesh(tg(new THREE.SphereGeometry(0.0118, 10, 10)), skinMat);
-  noseMesh.scale.set(0.94, 0.8, 1.12);
+  noseMesh.scale.set(isFemaleNpc ? 0.86 : 0.94, 0.8, 1.1);
   noseMesh.position.set(0, 0.144, -0.092);
   const npcAlarGeo = tg(new THREE.SphereGeometry(0.0065, 6, 6));
   const npcAlarL = new THREE.Mesh(npcAlarGeo, skinMat);
@@ -1948,6 +2230,7 @@ export function createNpcRig(
     const eyePivot = new THREE.Group();
     eyePivot.position.set(side * 0.031, 0.17, -0.079);
     eyePivot.rotation.y = side * -0.09;
+    eyePivot.scale.set(isFemaleNpc ? 1.07 : 1.0, isFemaleNpc ? 1.12 : 1.0, 1.0);
 
     const sc = new THREE.Mesh(tg(new THREE.SphereGeometry(0.0138, 12, 10)), npcScleraMat);
     sc.scale.set(1.12, 0.84, 0.72);
@@ -1973,24 +2256,30 @@ export function createNpcRig(
     lid.rotation.x = 0.16;
 
     eyePivot.add(sc, ir, pu, catchDot, lash, lid);
+    if (isFemaleNpc) {
+      const wing = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.0013, 0.01, 4, 6)), npcBrowMat);
+      wing.rotation.z = Math.PI * 0.5 + side * 0.4;
+      wing.position.set(side * 0.013, 0.009, -0.0068);
+      eyePivot.add(wing);
+    }
 
     const browRidge = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.0056, 0.02, 4, 6)), skinMat);
     browRidge.rotation.z = Math.PI * 0.5;
     browRidge.position.set(side * 0.031, 0.186, -0.082);
-    const br = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.0032, 0.022, 4, 6)), npcBrowMat);
-    br.rotation.z = Math.PI * 0.5 + side * -0.06;
-    br.position.set(side * 0.031, 0.194, -0.085);
+    const br = new THREE.Mesh(tg(new THREE.CapsuleGeometry(isFemaleNpc ? 0.0024 : 0.0032, 0.022, 4, 6)), npcBrowMat);
+    br.rotation.z = Math.PI * 0.5 + side * (isFemaleNpc ? -0.1 : -0.06);
+    br.position.set(side * 0.031, isFemaleNpc ? 0.197 : 0.194, -0.085);
     head.add(eyePivot, browRidge, br);
   }
 
-  // Diverse layered hairstyles across NPC variants (lifted hairline for clear human forehead)
+  // Diverse layered hairstyles across Male & Female NPC variants
   const npcHairCrown = new THREE.Mesh(
-    tg(new THREE.SphereGeometry(0.099, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.54)),
+    tg(new THREE.SphereGeometry(0.099, 16, 12, 0, Math.PI * 2, 0, Math.PI * (isFemaleNpc ? 0.56 : 0.54))),
     hairMat,
   );
   npcHairCrown.scale.set(0.9, 1.0, 0.99);
-  npcHairCrown.position.set(0, 0.189, 0.01);
-  npcHairCrown.rotation.x = 0.28;
+  npcHairCrown.position.set(0, isFemaleNpc ? 0.188 : 0.189, 0.012);
+  npcHairCrown.rotation.x = isFemaleNpc ? 0.22 : 0.28;
   head.add(npcHairCrown);
 
   if (pal.hairKind === 'short' || pal.hairKind === 'parted') {
@@ -2003,13 +2292,50 @@ export function createNpcRig(
     backHair.position.set(0, 0.182, 0.044);
     head.add(bangs, backHair);
   } else if (pal.hairKind === 'bob') {
+    const bobBangL = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.013, 0.044, 6, 8)), hairMat);
+    bobBangL.position.set(-0.064, 0.204, -0.044);
+    bobBangL.rotation.set(0.18, 0.12, -0.22);
+    const bobBangR = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.013, 0.044, 6, 8)), hairMat);
+    bobBangR.position.set(0.064, 0.204, -0.044);
+    bobBangR.rotation.set(0.18, -0.12, 0.22);
     const bobSides = new THREE.Mesh(
-      tg(new THREE.CylinderGeometry(0.096, 0.106, 0.125, 14, 1, false, -Math.PI * 0.15, Math.PI * 1.3)),
+      tg(new THREE.CylinderGeometry(0.096, 0.106, 0.132, 14, 1, false, -Math.PI * 0.15, Math.PI * 1.3)),
       hairMat,
     );
-    bobSides.position.set(0, 0.138, 0.018);
+    bobSides.position.set(0, 0.136, 0.018);
     bobSides.rotation.y = Math.PI * 0.35;
-    head.add(bobSides);
+    head.add(bobBangL, bobBangR, bobSides);
+  } else if (pal.hairKind === 'long_wave') {
+    const lwBangL = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.014, 0.046, 6, 8)), hairMat);
+    lwBangL.position.set(-0.064, 0.204, -0.044);
+    lwBangL.rotation.set(0.18, 0.12, -0.24);
+    const lwBangR = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.014, 0.046, 6, 8)), hairMat);
+    lwBangR.position.set(0.064, 0.204, -0.044);
+    lwBangR.rotation.set(0.18, -0.12, 0.24);
+    const lwBack = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.078, 0.19, 8, 10)), hairMat);
+    lwBack.scale.set(1.06, 1.0, 0.54);
+    lwBack.position.set(0, 0.072, 0.082);
+    const lwSideL = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.025, 0.18, 6, 8)), hairMat);
+    lwSideL.position.set(-0.082, 0.088, 0.012);
+    const lwSideR = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.025, 0.18, 6, 8)), hairMat);
+    lwSideR.position.set(0.082, 0.088, 0.012);
+    head.add(lwBangL, lwBangR, lwBack, lwSideL, lwSideR);
+  } else if (pal.hairKind === 'ponytail') {
+    const ptBangL = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.013, 0.042, 6, 8)), hairMat);
+    ptBangL.position.set(-0.062, 0.204, -0.044);
+    ptBangL.rotation.set(0.16, 0.14, -0.22);
+    const ptBangR = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.013, 0.042, 6, 8)), hairMat);
+    ptBangR.position.set(0.062, 0.204, -0.044);
+    ptBangR.rotation.set(0.16, -0.14, 0.22);
+    const ptTie = new THREE.Mesh(
+      tg(new THREE.TorusGeometry(0.022, 0.007, 6, 10)),
+      tm(new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, metalness: 0.7 })),
+    );
+    ptTie.position.set(0, 0.21, 0.098);
+    const ptTail = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.03, 0.17, 6, 8)), hairMat);
+    ptTail.position.set(0, 0.115, 0.125);
+    ptTail.rotation.x = 0.25;
+    head.add(ptBangL, ptBangR, ptTie, ptTail);
   } else if (pal.hairKind === 'curly') {
     [
       [0, 0.246, 0.008, 0.068],
@@ -2082,13 +2408,15 @@ export function createNpcRig(
   const npcThumbGeo = tg(new THREE.CapsuleGeometry(0.007, 0.03, 4, 6));
   const makeNpcArm = (side: -1 | 1) => {
     const pivot = new THREE.Group();
-    pivot.position.set(side * 0.195, 0.455, 0);
-    const deltoid = new THREE.Mesh(tg(new THREE.SphereGeometry(0.046, 12, 10)), jacketMat);
+    pivot.position.set(side * (isFemaleNpc ? 0.168 : 0.195), 0.455, 0);
+    const deltoid = new THREE.Mesh(tg(new THREE.SphereGeometry(isFemaleNpc ? 0.04 : 0.046, 12, 10)), jacketMat);
     const ua = new THREE.Mesh(upperArmGeo, jacketMat);
+    if (isFemaleNpc) ua.scale.set(0.86, 1, 0.86);
     ua.castShadow = castShadows;
     const elbow = new THREE.Group();
     elbow.position.set(0, -0.255, 0);
     const fa = new THREE.Mesh(forearmGeo, skinMat);
+    if (isFemaleNpc) fa.scale.set(0.88, 1, 0.88);
     fa.castShadow = castShadows;
 
     // Sculpted 6-part human hand (palm + 4 fingers + opposable thumb)
@@ -2140,14 +2468,17 @@ export function createNpcRig(
   );
   const shoeGeo = tg(new THREE.CapsuleGeometry(0.042, 0.115, 6, 10));
   const npcSoleGeo = tg(createShoeSoleGeometry());
+  const npcLegMat = npcSkirt !== 'none' ? skinMat : pantsMat;
   const makeNpcLeg = (side: -1 | 1) => {
     const legPivot = new THREE.Group();
     legPivot.position.set(side * 0.092, -0.02, 0);
-    const th = new THREE.Mesh(thighGeo, pantsMat);
+    const th = new THREE.Mesh(thighGeo, npcLegMat);
+    if (isFemaleNpc) th.scale.set(0.92, 1, 0.98);
     th.castShadow = castShadows;
     const knee = new THREE.Group();
     knee.position.set(0, -0.395, 0);
-    const sh = new THREE.Mesh(shinGeo, pantsMat);
+    const sh = new THREE.Mesh(shinGeo, npcLegMat);
+    if (isFemaleNpc) sh.scale.set(0.88, 1, 0.94);
     sh.castShadow = castShadows;
     const shoeUpper = new THREE.Mesh(shoeGeo, shoeMat);
     shoeUpper.rotation.x = Math.PI * 0.5;

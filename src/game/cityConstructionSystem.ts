@@ -1,4 +1,4 @@
-import type { NpcState } from './types';
+import type { NpcState } from './types.ts';
 
 export type ConstructionStage = 'foundation' | 'framing' | 'facade' | 'completed';
 
@@ -16,6 +16,8 @@ export interface CityConstructionSiteSpec {
   ratePerSecond: number;
   crewNames: [string, string];
   crewRoles: [string, string];
+  isIslandSite?: boolean;
+  isAutoExpansion?: boolean;
 }
 
 export interface CityConstructionSiteState {
@@ -105,6 +107,108 @@ export const CITY_CONSTRUCTION_SITES: CityConstructionSiteSpec[] = [
     crewNames: ['Teknisi Galih', 'Arsitek Dina'],
     crewRoles: ['Spesialis Konstruksi Pesisir', 'Desainer Fasad Kota'],
   },
+  // 4 Uninhabited Island Autonomous Colonies (Pulau Tidak Berpenghuni)
+  {
+    id: 'site_island_karang',
+    name: 'Koloni Eko Pulau Karang',
+    districtName: 'Pulau Karang Timur',
+    cityName: 'Kepulauan Ekspansi',
+    x: 168,
+    y: 0.28,
+    z: 138,
+    width: 7.4,
+    depth: 7.4,
+    accentColor: 0x10b981,
+    ratePerSecond: 0.52,
+    crewNames: ['Mandor Bagas', 'Arsitek Clara'],
+    crewRoles: ['Kepala Koloni Pulau', 'Arsitek Resor Modern'],
+    isIslandSite: true,
+    isAutoExpansion: true,
+  },
+  {
+    id: 'site_island_hijau',
+    name: 'Vila Kaca Nusa Hijau',
+    districtName: 'Pulau Nusa Hijau',
+    cityName: 'Kepulauan Ekspansi',
+    x: 166,
+    y: 0.28,
+    z: -142,
+    width: 7.4,
+    depth: 7.4,
+    accentColor: 0x0ea5e9,
+    ratePerSecond: 0.48,
+    crewNames: ['Insinyur Reza', 'Teknisi Rina'],
+    crewRoles: ['Insinyur Pulau Baru', 'Spesialis Energi Surya'],
+    isIslandSite: true,
+    isAutoExpansion: true,
+  },
+  {
+    id: 'site_island_cendana',
+    name: 'Menara Maritim Cendana',
+    districtName: 'Pulau Cendana Selatan',
+    cityName: 'Kepulauan Ekspansi',
+    x: 168,
+    y: 0.28,
+    z: 336,
+    width: 7.4,
+    depth: 7.4,
+    accentColor: 0xf59e0b,
+    ratePerSecond: 0.46,
+    crewNames: ['Tukang Budi', 'ArsitekMaya'],
+    crewRoles: ['Konstruktor Dermaga', 'Perancang Menara Pulau'],
+    isIslandSite: true,
+    isAutoExpansion: true,
+  },
+  {
+    id: 'site_island_samudra',
+    name: 'Hub Samudra Barat',
+    districtName: 'Pulau Samudra Barat',
+    cityName: 'Kepulauan Ekspansi',
+    x: -296,
+    y: 0.28,
+    z: -218,
+    width: 7.4,
+    depth: 7.4,
+    accentColor: 0xa855f7,
+    ratePerSecond: 0.45,
+    crewNames: ['Mandor Anton', 'Teknisi Putri'],
+    crewRoles: ['Koordinator Ekspansi Barat', 'Insinyur Kelautan'],
+    isIslandSite: true,
+    isAutoExpansion: true,
+  },
+  // 2 Automatic Coastal City Expansion Annexes
+  {
+    id: 'site_expansion_liberty_coast',
+    name: 'Ekspansi Distrik Pesisir Selatan',
+    districtName: 'Ekspansi Liberty',
+    cityName: 'Liberty Metro',
+    x: 111,
+    y: 0.2,
+    z: 71,
+    width: 7.2,
+    depth: 7.2,
+    accentColor: 0x0ea5e9,
+    ratePerSecond: 0.44,
+    crewNames: ['Kepala Proyek Fajar', 'Desainer Laila'],
+    crewRoles: ['Pembangun Kawasan Baru', 'Arsitek Fasad Kaca'],
+    isAutoExpansion: true,
+  },
+  {
+    id: 'site_expansion_emerald_west',
+    name: 'Ekspansi Teluk Emerald Barat',
+    districtName: 'Ekspansi Emerald',
+    cityName: 'Emerald Bay',
+    x: 223,
+    y: 0.2,
+    z: -63,
+    width: 7.2,
+    depth: 7.2,
+    accentColor: 0x10b981,
+    ratePerSecond: 0.42,
+    crewNames: ['Teknisi Dimas', 'Arsitek Nadia'],
+    crewRoles: ['Teknisi Reklamasi Kota', 'Arsitek Tata Ruang'],
+    isAutoExpansion: true,
+  },
 ];
 
 export function resolveConstructionStage(progressPct: number): ConstructionStage {
@@ -135,19 +239,26 @@ export function createInitialCityConstructionState(
     site_park_library: 58,
     site_downtown_hub: 22,
     site_coastal_observatory: 45,
+    site_island_karang: 66,
+    site_island_hijau: 42,
+    site_island_cendana: 28,
+    site_island_samudra: 52,
+    site_expansion_liberty_coast: 62,
+    site_expansion_emerald_west: 38,
   };
   const sites: Record<string, CityConstructionSiteState> = {};
   for (const spec of CITY_CONSTRUCTION_SITES) {
     const pct = initialSeeds[spec.id] ?? 25;
+    const tier = spec.isIslandSite || spec.isAutoExpansion ? 1 : 1;
     const stage = resolveConstructionStage(pct);
     sites[spec.id] = {
       id: spec.id,
       progressPct: pct,
       stage,
-      tier: 1,
+      tier,
       completedProjectsCount: 0,
       activeWorkersCount: 2,
-      currentTaskLabel: getConstructionTaskLabel(stage, 1),
+      currentTaskLabel: getConstructionTaskLabel(stage, tier),
     };
   }
   return {
@@ -323,7 +434,7 @@ export function createConstructionWorkerNpcs(): NpcState[] {
       const wz = site.z + off.dz;
       workers.push({
         id: `npc_builder_${site.id}_${wIdx}`,
-        variant: 2, // Hardhat construction worker palette
+        variant: wIdx === 1 && (site.isIslandSite || site.isAutoExpansion) ? 3 : 4, // Mix of male hardhat & female engineer NPCs
         x: wx,
         y: site.y,
         z: wz,

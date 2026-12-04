@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createAircraftAssetLibrary } from './aircraftMesh';
 
 export interface SkyBirdActor {
   id: string;
@@ -237,8 +238,9 @@ export interface SkyLifeSystemRig {
   dispose: () => void;
 }
 
-export function buildSkyLifeVisuals(state: SkyLifeState): SkyLifeSystemRig {
+export function buildSkyLifeVisuals(state: SkyLifeState, maxAnisotropy = 4): SkyLifeSystemRig {
   const group = new THREE.Group();
+  const aircraftLib = createAircraftAssetLibrary(maxAnisotropy);
   const geos: THREE.BufferGeometry[] = [];
   const mats: THREE.Material[] = [];
   const tg = <T extends THREE.BufferGeometry>(g: T): T => {
@@ -321,83 +323,33 @@ export function buildSkyLifeVisuals(state: SkyLifeState): SkyLifeSystemRig {
     rotors: THREE.Object3D[];
   }> = [];
 
-  for (const a of state.aircraft) {
+  for (let i = 0; i < state.aircraft.length; i++) {
+    const a = state.aircraft[i];
     const aGroup = new THREE.Group();
     aGroup.scale.setScalar(a.scale);
     const rotors: THREE.Object3D[] = [];
 
     if (a.kind === 'jetliner') {
-      const fuse = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.92, 9.2, 8, 16)), whiteAirMat);
-      fuse.rotation.x = Math.PI * 0.5;
-      aGroup.add(fuse);
-
-      const stripe = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.94, 0.94, 7.2, 14)), stripeAirMat);
-      stripe.rotation.x = Math.PI * 0.5;
-      stripe.scale.set(1, 1, 0.35);
-      aGroup.add(stripe);
-
-      const cockpit = new THREE.Mesh(tg(new THREE.SphereGeometry(0.75, 10, 8)), canopyGlassMat);
-      cockpit.scale.set(0.95, 0.62, 1.4);
-      cockpit.position.set(0, 0.36, -4.25);
-      aGroup.add(cockpit);
-
-      // Swept Main Wings
-      const wingL = new THREE.Mesh(tg(new THREE.BoxGeometry(6.8, 0.16, 1.9)), whiteAirMat);
-      wingL.position.set(-3.4, -0.1, 0.2);
-      wingL.rotation.y = 0.28;
-      const wingR = new THREE.Mesh(tg(new THREE.BoxGeometry(6.8, 0.16, 1.9)), whiteAirMat);
-      wingR.position.set(3.4, -0.1, 0.2);
-      wingR.rotation.y = -0.28;
-      aGroup.add(wingL, wingR);
-
-      // Twin Underwing Jet Engines
-      const engGeo = tg(new THREE.CylinderGeometry(0.36, 0.32, 1.5, 12));
-      for (const sx of [-2.4, 2.4]) {
-        const eng = new THREE.Mesh(engGeo, darkRotorMat);
-        eng.rotation.x = Math.PI * 0.5;
-        eng.position.set(sx, -0.45, -0.1);
-        aGroup.add(eng);
-      }
-
-      // Tail Fin + Horizontal Stabilizer
-      const vTail = new THREE.Mesh(tg(new THREE.BoxGeometry(0.18, 2.1, 1.6)), stripeAirMat);
-      vTail.position.set(0, 1.25, 4.4);
-      vTail.rotation.x = -0.3;
-      const hTail = new THREE.Mesh(tg(new THREE.BoxGeometry(4.2, 0.14, 1.0)), whiteAirMat);
-      hTail.position.set(0, 0.28, 4.5);
-      aGroup.add(vTail, hTail);
-
-      // Navigation lights
-      const lLight = new THREE.Mesh(tg(new THREE.SphereGeometry(0.16, 6, 6)), navRedMat);
-      lLight.position.set(-6.6, -0.05, 1.15);
-      const rLight = new THREE.Mesh(tg(new THREE.SphereGeometry(0.16, 6, 6)), navGreenMat);
-      rLight.position.set(6.6, -0.05, 1.15);
-      aGroup.add(lLight, rLight);
+      const rig = aircraftLib.buildAircraft({
+        kind: 'widebody_airliner',
+        liveryIndex: i,
+        includeLandingGear: false,
+        includeContactShadow: false,
+        scale: 0.72,
+      });
+      aGroup.add(rig.root);
+      rotors.push(...rig.propellers);
     } else if (a.kind === 'prop_plane') {
-      const fuse = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.55, 4.8, 6, 12)), propYellowMat);
-      fuse.rotation.x = Math.PI * 0.5;
-      aGroup.add(fuse);
-
-      const cabin = new THREE.Mesh(tg(new THREE.BoxGeometry(0.95, 0.58, 1.6)), canopyGlassMat);
-      cabin.position.set(0, 0.45, -0.5);
-      aGroup.add(cabin);
-
-      const mainWing = new THREE.Mesh(tg(new THREE.BoxGeometry(8.6, 0.14, 1.35)), whiteAirMat);
-      mainWing.position.set(0, 0.72, -0.2);
-      aGroup.add(mainWing);
-
-      const vTail = new THREE.Mesh(tg(new THREE.BoxGeometry(0.14, 1.25, 0.95)), stripeAirMat);
-      vTail.position.set(0, 0.72, 2.45);
-      const hTail = new THREE.Mesh(tg(new THREE.BoxGeometry(2.8, 0.12, 0.72)), whiteAirMat);
-      hTail.position.set(0, 0.25, 2.55);
-      aGroup.add(vTail, hTail);
-
-      const propHub = new THREE.Group();
-      propHub.position.set(0, 0, -3.0);
-      const blade = new THREE.Mesh(tg(new THREE.BoxGeometry(2.1, 0.16, 0.06)), darkRotorMat);
-      propHub.add(blade);
-      aGroup.add(propHub);
-      rotors.push(propHub);
+      const useRegional = i % 2 === 1;
+      const rig = aircraftLib.buildAircraft({
+        kind: useRegional ? 'turboprop_regional' : 'light_cessna',
+        liveryIndex: i,
+        includeLandingGear: false,
+        includeContactShadow: false,
+        scale: useRegional ? 0.68 : 0.92,
+      });
+      aGroup.add(rig.root);
+      rotors.push(...rig.propellers);
     } else {
       // Helicopter
       const hull = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.76, 2.2, 8, 12)), stripeAirMat);
@@ -452,7 +404,7 @@ export function buildSkyLifeVisuals(state: SkyLifeState): SkyLifeSystemRig {
       rig.root.position.set(a.x, a.y, a.z);
       rig.root.rotation.set(a.pitch, a.yaw, a.bank, 'YXZ');
       for (const r of rig.rotors) {
-        if (a.kind === 'prop_plane') {
+        if (a.kind === 'prop_plane' || a.kind === 'jetliner') {
           r.rotation.z = a.rotorAngle;
         } else {
           r.rotation.y = a.rotorAngle;
@@ -467,6 +419,7 @@ export function buildSkyLifeVisuals(state: SkyLifeState): SkyLifeSystemRig {
     group,
     update,
     dispose: () => {
+      aircraftLib.dispose();
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());
     },

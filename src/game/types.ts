@@ -17,6 +17,8 @@ export type DistrictId =
   | 'mataram_heritage'
   | 'dewata_bali'
   | 'minang_raya'
+  | 'zoo_park'
+  | 'island_expansion'
   | 'airport'
   | 'bridge';
 
@@ -324,8 +326,8 @@ export type NpcGoal =
   | 'focus_work'
   | 'explore_shop';
 
-import type { DailyMissionsState } from './dailyMissions';
-import type { CityConstructionState, ConstructionStage } from './cityConstructionSystem';
+import type { DailyMissionsState } from './dailyMissions.ts';
+import type { CityConstructionState, ConstructionStage } from './cityConstructionSystem.ts';
 
 export interface NpcWorldContext {
   cityName: string;
@@ -501,7 +503,9 @@ export interface MissionBannerState {
   timer: number;
 }
 
-export type GraphicsQuality = 'low' | 'medium' | 'high';
+export type GraphicsQuality = 'low' | 'medium' | 'high' | 'uhd';
+
+export type CharacterGender = 'male' | 'female';
 
 export type OutfitId = 'street_runner' | 'urban_hoodie' | 'metro_blazer' | 'coast_polo';
 
@@ -525,6 +529,8 @@ export type TopStyleId =
 
 export type PantsStyleId = 'jeans' | 'chinos' | 'joggers' | 'cargo';
 
+export type SkirtStyleId = 'none' | 'pleated' | 'pencil';
+
 export type ShoeStyleId = 'sneakers' | 'boots' | 'runners' | 'loafers';
 
 export type HatSlotId = 'none' | 'cap' | 'beanie' | 'fedora' | 'grad_cap';
@@ -546,6 +552,7 @@ export interface CharacterCustomization {
   unlockedOutfits: OutfitId[];
   unlockedAccessories: AccessoryId[];
   // Expanded KP Reward Shop & Full Character Customization fields
+  gender?: CharacterGender;
   characterPresetId?: string;
   bodyType?: BodyProportionType;
   skinTone?: number;
@@ -554,6 +561,7 @@ export interface CharacterCustomization {
   faceStyle?: FaceStyleId;
   topStyle?: TopStyleId;
   pantsStyle?: PantsStyleId;
+  skirtStyle?: SkirtStyleId;
   shoeStyle?: ShoeStyleId;
   hatId?: HatSlotId;
   glassesId?: GlassesSlotId;
@@ -1026,7 +1034,8 @@ export interface HudSnapshot {
       | 'board_flight'
       | 'npc_talk'
       | 'transit_station'
-      | 'transit_board';
+      | 'transit_board'
+      | 'billboard';
     label: string;
   } | null;
   activeTransitRide?: {

@@ -11,6 +11,8 @@ import {
 } from './transitNetwork';
 import type { BuildingSpec, CityLayout, HouseSpec, ParkedVehicleSpec } from './types';
 import { getSingleBridgeHeight, OCEAN_SEABED_Y, WATER_SURFACE_Y } from './worldData';
+import { computeAirportAircraftStands } from './airportAircraftLayout';
+import { createAircraftAssetLibrary } from './aircraftMesh';
 
 export interface BuiltCity {
   group: THREE.Group;
@@ -519,9 +521,15 @@ export function buildCityScene(
   const atcRadarMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xfef08a, emissiveIntensity: 0.55 }),
   );
-  const jetWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.24, metalness: 0.32 }));
-  const jetTailMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.34 }));
-  const jetDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.68 }));
+  const aircraftLib = createAircraftAssetLibrary(textures.asphaltMap.anisotropy || 4);
+  const standBayMarkMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xfacc15,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
   const boardingBeaconMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
@@ -541,7 +549,7 @@ export function buildCityScene(
   ];
   const sharedAtcShaftGeo = trackGeo(new THREE.LatheGeometry(atcShaftProfile, 12));
 
-  for (const ap of layout.airports) {
+  layout.airports.forEach((ap, apIdx) => {
     const apW = ap.apronMaxX - ap.apronMinX;
     const apD = ap.apronMaxZ - ap.apronMinZ;
     const apCx = (ap.apronMinX + ap.apronMaxX) * 0.5;
@@ -632,38 +640,37 @@ export function buildCityScene(
     atcRadars.push(atcRadar);
     group.add(atcShaft, atcCab, atcCap, atcRadar);
 
-    // Swept-Wing Passenger Jetliner at Gate + Boarding Zone Beacon Ring
-    const parkedJet = new THREE.Group();
-    parkedJet.position.set(ap.gateJetX, 1.85, ap.gateJetZ);
-    parkedJet.rotation.y = ap.gateJetYaw;
-    const jetFuse = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(1.18, 13.8, 6, 12)), jetWhiteMat);
-    jetFuse.rotation.z = Math.PI * 0.5;
-    jetFuse.castShadow = enableShadows;
-    const jetNose = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.12, 2.6, 12)), jetWhiteMat);
-    jetNose.rotation.z = -Math.PI * 0.5;
-    jetNose.position.set(8.0, -0.05, 0);
-    const wingL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 0.2, 7.6)), jetWhiteMat);
-    wingL.position.set(-0.6, -0.25, -4.1);
-    wingL.rotation.y = 0.26;
-    wingL.castShadow = enableShadows;
-    const wingR = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 0.2, 7.6)), jetWhiteMat);
-    wingR.position.set(-0.6, -0.25, 4.1);
-    wingR.rotation.y = -0.26;
-    wingR.castShadow = enableShadows;
-    const jetTail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.5, 3.6, 0.25)), jetTailMat);
-    jetTail.position.set(-6.5, 1.95, 0);
-    jetTail.rotation.z = 0.28;
-    const jetHTail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.5, 0.16, 4.8)), jetWhiteMat);
-    jetHTail.position.set(-6.7, 0.45, 0);
-    const jetEngGeo = trackGeo(new THREE.CylinderGeometry(0.46, 0.4, 1.75, 10));
-    for (const ez of [-3.6, 3.6]) {
-      const eng = new THREE.Mesh(jetEngGeo, jetDarkMat);
-      eng.rotation.z = Math.PI * 0.5;
-      eng.position.set(0.0, -0.65, ez);
-      parkedJet.add(eng);
+    // Multiple Realistic Aircraft Parked Across Airport Apron Bays (Widebody, BizJet, Turboprop, Cessna)
+    const stands = computeAirportAircraftStands(ap, layout.buildings, layout.colliders, apIdx);
+    const standCenterLineGeo = trackGeo(new THREE.PlaneGeometry(0.28, 12.5));
+    const standStopBarGeo = trackGeo(new THREE.PlaneGeometry(2.6, 0.28));
+
+    for (const stand of stands) {
+      const rig = aircraftLib.buildAircraft({
+        kind: stand.kind,
+        liveryIndex: stand.liveryIndex,
+        includeLandingGear: true,
+        includeContactShadow: true,
+        castShadow: enableShadows,
+        scale: stand.scale,
+      });
+      rig.root.position.set(stand.x, 0.02, stand.z);
+      rig.root.rotation.y = stand.rotY;
+      group.add(rig.root);
+
+      // Yellow apron lead-in centerline + nose-wheel stop T-bar
+      const bayMarkGroup = new THREE.Group();
+      bayMarkGroup.position.set(stand.x, 0.038, stand.z);
+      bayMarkGroup.rotation.y = stand.rotY;
+      const bayCenter = new THREE.Mesh(standCenterLineGeo, standBayMarkMat);
+      bayCenter.rotation.x = -Math.PI * 0.5;
+      bayCenter.scale.set(1, stand.length / 12.5, 1);
+      const bayStopBar = new THREE.Mesh(standStopBarGeo, standBayMarkMat);
+      bayStopBar.rotation.x = -Math.PI * 0.5;
+      bayStopBar.position.z = -stand.length * 0.34;
+      bayMarkGroup.add(bayCenter, bayStopBar);
+      group.add(bayMarkGroup);
     }
-    parkedJet.add(jetFuse, jetNose, wingL, wingR, jetTail, jetHTail);
-    group.add(parkedJet);
 
     const boardingRing = new THREE.Mesh(
       trackGeo(new THREE.RingGeometry(4.8, 5.4, 24)),
@@ -672,7 +679,7 @@ export function buildCityScene(
     boardingRing.rotation.x = -Math.PI / 2;
     boardingRing.position.set(ap.gateJetX, 0.05, ap.gateJetZ);
     group.add(boardingRing);
-  }
+  });
 
   // 2D. Intercity Suspension Bridges (Grand Harbor East Bridge + Northern Aero Skyway Bridge)
   const bridgeAsphaltMat = trackMat(
@@ -908,7 +915,7 @@ export function buildCityScene(
     [182, 58, -0.6, 0x0ea5e9],
     [194, -54, 0.9, 0xf59e0b],
     [142, 224, -0.4, 0xf97316],
-    [-148, 168, 0.7, 0xeab308],
+    [-152, 206, 0.7, 0xeab308],
   ];
   for (let i = 0; i < boatCoords.length; i++) {
     const [bx, bz, yaw, accentCol] = boatCoords[i];
@@ -1737,10 +1744,31 @@ export function buildCityScene(
   );
 
   const glassLobbyMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x2a4559, roughness: 0.16, metalness: 0.65 }),
+    new THREE.MeshStandardMaterial({ color: 0x264b68, roughness: 0.12, metalness: 0.74 }),
+  );
+  const modernCurtainGlassMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xa5d8ff,
+      map: textures.buildingWindowMap,
+      emissive: 0x38bdf8,
+      emissiveMap: textures.buildingWindowMap,
+      emissiveIntensity: 0.14,
+      roughness: 0.1,
+      metalness: 0.72,
+    }),
+  );
+  buildingWindowMats.push(modernCurtainGlassMat);
+  const sleekAluminumMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.24, metalness: 0.74 }),
+  );
+  const bronzeFinMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xb08d57, roughness: 0.28, metalness: 0.65 }),
+  );
+  const modernSolarPanelMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x0f2547, roughness: 0.18, metalness: 0.72 }),
   );
   const darkMetalMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x373e47, roughness: 0.36, metalness: 0.72 }),
+    new THREE.MeshStandardMaterial({ color: 0x29323d, roughness: 0.32, metalness: 0.76 }),
   );
   const roofHvacMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x8d959e, roughness: 0.78, metalness: 0.2 }),
@@ -1748,14 +1776,23 @@ export function buildCityScene(
 
   const enterableBuildingIds = new Set(layout.entrances.map((e) => e.buildingId));
 
-  // 6. Composite 3D Buildings (Skyscrapers, Offices, Mall, Store, Apartments, Factories, Warehouses, Workshops, Restaurants)
+  // 6. Composite 3D Modern Buildings (Skyscrapers, Offices, Mall, Store, Apartments, Clean-Tech Warehouses, Restaurants)
   const buildUrbanBuilding = (b: BuildingSpec) => {
     const bGroup = new THREE.Group();
     bGroup.position.set(b.x, layout.sidewalkHeight, b.z);
 
     if (b.style === 'store') {
       const wallMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: b.primaryColor, roughness: 0.72 }),
+        new THREE.MeshStandardMaterial({ color: b.primaryColor, roughness: 0.42, metalness: 0.18 }),
+      );
+      const storeAccentMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: b.accentColor,
+          emissive: b.accentColor,
+          emissiveIntensity: 0.22,
+          roughness: 0.3,
+          metalness: 0.55,
+        }),
       );
       const body = new THREE.Mesh(
         trackGeo(new THREE.BoxGeometry(b.width, b.height, b.depth)),
@@ -1767,29 +1804,52 @@ export function buildCityScene(
       bGroup.add(body);
 
       const signBand = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(b.width + 0.25, 0.75, b.depth + 0.25)),
-        trackMat(new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.42 })),
+        trackGeo(new THREE.BoxGeometry(b.width + 0.34, 0.72, b.depth + 0.34)),
+        storeAccentMat,
       );
-      signBand.position.y = b.height - 0.55;
+      signBand.position.y = b.height - 0.48;
       bGroup.add(signBand);
 
-      // West-facing storefront window flanking the entrance + canopy
-      const storeWin = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(0.1, 1.8, 2.2)),
-        windowGlowMat,
+      const parapet = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width + 0.42, 0.24, b.depth + 0.42)),
+        sleekAluminumMat,
       );
-      storeWin.position.set(-b.width * 0.5 - 0.04, 1.35, -2.25);
+      parapet.position.y = b.height + 0.12;
+      bGroup.add(parapet);
+
+      // Modern wraparound showcase glass vitrine + vertical aluminum blades
+      const storeWin = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.14, 2.2, 2.4)),
+        modernCurtainGlassMat,
+      );
+      storeWin.position.set(-b.width * 0.5 - 0.04, 1.5, -2.25);
       const storeWin2 = storeWin.clone();
       storeWin2.position.z = 2.25;
-      bGroup.add(storeWin, storeWin2);
-
-      const awning = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(1.5, 0.22, b.depth * 0.78)),
-        trackMat(new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.6 })),
+      const sideWin = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width * 0.62, 2.0, 0.14)),
+        modernCurtainGlassMat,
       );
-      awning.position.set(-b.width * 0.5 - 0.7, 3.05, 0);
-      awning.rotation.z = -0.22;
-      bGroup.add(awning);
+      sideWin.position.set(0, 1.5, b.depth * 0.5 + 0.04);
+      const bladeFin = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.55, b.height + 0.7, 0.18)),
+        sleekAluminumMat,
+      );
+      bladeFin.position.set(-b.width * 0.5 - 0.15, (b.height + 0.7) * 0.5, -b.depth * 0.42);
+      bGroup.add(storeWin, storeWin2, sideWin, bladeFin);
+
+      // Cantilevered flat architectural glass-and-aluminum canopy + rooftop solar panels
+      const canopy = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(1.85, 0.16, b.depth * 0.84)),
+        sleekAluminumMat,
+      );
+      canopy.position.set(-b.width * 0.5 - 0.85, 3.2, 0);
+      const solar = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width * 0.55, 0.12, b.depth * 0.5)),
+        modernSolarPanelMat,
+      );
+      solar.position.set(0, b.height + 0.35, 0);
+      solar.rotation.z = -0.14;
+      bGroup.add(canopy, solar);
 
       group.add(bGroup);
       return;
@@ -2126,12 +2186,12 @@ export function buildCityScene(
     }
 
     if (b.style === 'factory' || b.style === 'warehouse' || b.style === 'workshop') {
-      // Industrial Factory / Warehouse / Workshop with corrugated siding & roof details
+      // Modern Clean-Tech Logistics & Eco-Industry Hub with clerestory ribbon windows & rooftop solar arrays
       const wallMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: b.primaryColor, roughness: 0.76, metalness: 0.22 }),
+        new THREE.MeshStandardMaterial({ color: b.primaryColor, roughness: 0.48, metalness: 0.34 }),
       );
       const trimMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.55, metalness: 0.35 }),
+        new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.34, metalness: 0.52 }),
       );
       const body = new THREE.Mesh(
         trackGeo(new THREE.BoxGeometry(b.width, b.height, b.depth)),
@@ -2142,27 +2202,50 @@ export function buildCityScene(
       body.receiveShadow = enableShadows;
       bGroup.add(body);
 
+      const clerestoryGlass = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width + 0.14, 0.9, b.depth + 0.14)),
+        modernCurtainGlassMat,
+      );
+      clerestoryGlass.position.y = b.height - 1.25;
+      bGroup.add(clerestoryGlass);
+
       const trimBand = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(b.width + 0.25, 0.5, b.depth + 0.25)),
+        trackGeo(new THREE.BoxGeometry(b.width + 0.36, 0.45, b.depth + 0.36)),
         trimMat,
       );
-      trimBand.position.y = b.height - 0.6;
+      trimBand.position.y = b.height - 0.35;
       bGroup.add(trimBand);
 
+      // Vertical architectural ribs & cantilevered loading canopy
+      const ribGeo = trackGeo(new THREE.BoxGeometry(0.24, b.height, 0.26));
+      for (const rx of [-b.width * 0.34, 0, b.width * 0.34]) {
+        const rf = new THREE.Mesh(ribGeo, sleekAluminumMat);
+        rf.position.set(rx, b.height * 0.5, b.depth * 0.5 + 0.06);
+        const rb = new THREE.Mesh(ribGeo, sleekAluminumMat);
+        rb.position.set(rx, b.height * 0.5, -b.depth * 0.5 - 0.06);
+        bGroup.add(rf, rb);
+      }
+      const bayCanopy = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width * 0.6, 0.16, 1.9)),
+        sleekAluminumMat,
+      );
+      bayCanopy.position.set(0, 3.6, b.depth * 0.5 + 0.9);
+      bGroup.add(bayCanopy);
+
+      // Rooftop clean-energy photovoltaic solar rows
+      const solarGeo = trackGeo(new THREE.BoxGeometry(b.width * 0.72, 0.1, 1.9));
+      for (const sz of [-b.depth * 0.22, 0, b.depth * 0.22]) {
+        const panel = new THREE.Mesh(solarGeo, modernSolarPanelMat);
+        panel.position.set(0, b.height + 0.32, sz);
+        panel.rotation.x = 0.24;
+        bGroup.add(panel);
+      }
+
       if (b.style === 'factory') {
-        for (let r = -1; r <= 1; r++) {
-          const ridge = new THREE.Mesh(
-            trackGeo(new THREE.CylinderGeometry(1.4, 1.4, b.depth * 0.9, 3)),
-            trimMat,
-          );
-          ridge.rotation.x = Math.PI * 0.5;
-          ridge.position.set(r * (b.width * 0.28), b.height + 0.7, 0);
-          bGroup.add(ridge);
-        }
-        const stackGeo = trackGeo(new THREE.CylinderGeometry(0.6, 0.85, 7.5, 12));
-        for (const sx of [-b.width * 0.28, b.width * 0.28]) {
-          const stack = new THREE.Mesh(stackGeo, darkMetalMat);
-          stack.position.set(sx, b.height + 3.5, -b.depth * 0.24);
+        const stackGeo = trackGeo(new THREE.CylinderGeometry(0.55, 0.78, 7.2, 12));
+        for (const sx of [-b.width * 0.3, b.width * 0.3]) {
+          const stack = new THREE.Mesh(stackGeo, sleekAluminumMat);
+          stack.position.set(sx, b.height + 3.4, -b.depth * 0.28);
           stack.castShadow = enableShadows;
           bGroup.add(stack);
         }
@@ -2172,17 +2255,17 @@ export function buildCityScene(
     }
 
     if (b.style === 'mall') {
-      // Sculpted Shopping Mall: fluted corner pilasters, curved barrel-vault skylight atrium, arched entrance portico & roof sign
+      // Sleek Modern Shopping Mall: glass curtain-wall podium, anodized brise-soleil louvers, barrel-vault atrium skylight
       const wallMat = trackMat(
         new THREE.MeshStandardMaterial({
           color: b.primaryColor,
           map: textures.commercialFacadeMap,
-          roughness: 0.5,
-          metalness: 0.14,
+          roughness: 0.32,
+          metalness: 0.34,
         }),
       );
       const accentMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.4, metalness: 0.35 }),
+        new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.26, metalness: 0.62 }),
       );
       const base = new THREE.Mesh(
         trackGeo(new THREE.BoxGeometry(b.width, b.height * 0.66, b.depth)),
@@ -2193,11 +2276,25 @@ export function buildCityScene(
       base.receiveShadow = enableShadows;
       bGroup.add(base);
 
-      // Vertical architectural pilasters on corners & bays
-      const pilGeo = trackGeo(new THREE.BoxGeometry(0.55, b.height * 0.72, 0.55));
+      // Sleek glass curtain frieze + horizontal brise-soleil sun fins
+      const glassFrieze = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width + 0.16, b.height * 0.24, b.depth + 0.16)),
+        modernCurtainGlassMat,
+      );
+      glassFrieze.position.y = b.height * 0.5;
+      bGroup.add(glassFrieze);
+
+      const louverBand = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width + 0.65, 0.26, b.depth + 0.65)),
+        sleekAluminumMat,
+      );
+      louverBand.position.y = b.height * 0.64;
+      bGroup.add(louverBand);
+
+      const pilGeo = trackGeo(new THREE.BoxGeometry(0.45, b.height * 0.72, 0.45));
       for (const px of [-b.width * 0.48, -b.width * 0.22, b.width * 0.22, b.width * 0.48]) {
         for (const pz of [-b.depth * 0.49, b.depth * 0.49]) {
-          const pil = new THREE.Mesh(pilGeo, accentMat);
+          const pil = new THREE.Mesh(pilGeo, sleekAluminumMat);
           pil.position.set(px, b.height * 0.36, pz);
           bGroup.add(pil);
         }
@@ -2205,21 +2302,20 @@ export function buildCityScene(
 
       const atriumMat = trackMat(
         new THREE.MeshStandardMaterial({
-          color: 0xc2dced,
+          color: 0xbde4ff,
           map: textures.buildingWindowMap,
-          emissive: 0xffd791,
+          emissive: 0x38bdf8,
           emissiveMap: textures.buildingWindowMap,
-          emissiveIntensity: 0.14,
-          roughness: 0.16,
-          metalness: 0.48,
+          emissiveIntensity: 0.16,
+          roughness: 0.1,
+          metalness: 0.68,
         }),
       );
       buildingWindowMats.push(atriumMat);
 
-      // Curved Barrel-Vaulted Glass Skylight Roof
       const vaultRadius = b.depth * 0.44;
       const barrelVault = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(vaultRadius, vaultRadius, b.width * 0.9, 16, 1, false, 0, Math.PI)),
+        trackGeo(new THREE.CylinderGeometry(vaultRadius, vaultRadius, b.width * 0.9, 18, 1, false, 0, Math.PI)),
         atriumMat,
       );
       barrelVault.rotation.z = Math.PI * 0.5;
@@ -2237,10 +2333,9 @@ export function buildCityScene(
         bGroup.add(rib);
       }
 
-      // Curved entrance portico canopy + twin pillars
       const porticoArch = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(2.6, 2.6, 3.0, 12, 1, false, 0, Math.PI)),
-        accentMat,
+        trackGeo(new THREE.CylinderGeometry(2.6, 2.6, 3.0, 14, 1, false, 0, Math.PI)),
+        sleekAluminumMat,
       );
       porticoArch.rotation.x = Math.PI * 0.5;
       porticoArch.scale.set(1.35, 1, 0.45);
@@ -2259,23 +2354,24 @@ export function buildCityScene(
     }
 
     if (b.style === 'apartment') {
-      // Multi-story Urban Apartment with ground lobby band, corner pilasters, floor slabs, 3D balconies & rooftop water tower
+      // Contemporary Urban Condominium with floor-to-ceiling glazing, glass balcony balustrades & rooftop pergola + solar
       const wallMat = trackMat(
         new THREE.MeshStandardMaterial({
           color: b.primaryColor,
           map: textures.commercialFacadeMap,
           emissive: 0xffd599,
           emissiveMap: textures.commercialFacadeMap,
-          emissiveIntensity: 0.09,
-          roughness: 0.62,
+          emissiveIntensity: 0.11,
+          roughness: 0.36,
+          metalness: 0.28,
         }),
       );
       buildingWindowMats.push(wallMat);
 
-      const lobbyBandH = Math.min(3.1, b.height * 0.22);
+      const lobbyBandH = Math.min(3.3, b.height * 0.22);
       const lobbyBand = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(b.width + 0.12, lobbyBandH, b.depth + 0.12)),
-        glassLobbyMat,
+        trackGeo(new THREE.BoxGeometry(b.width + 0.16, lobbyBandH, b.depth + 0.16)),
+        modernCurtainGlassMat,
       );
       lobbyBand.position.y = lobbyBandH * 0.5;
       bGroup.add(lobbyBand);
@@ -2289,12 +2385,12 @@ export function buildCityScene(
       body.receiveShadow = enableShadows;
       bGroup.add(body);
 
-      const balcMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe6e2da, roughness: 0.72 }));
-      const railMat = trackMat(new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.36, metalness: 0.52 }));
-      const pilGeo = trackGeo(new THREE.BoxGeometry(0.42, b.height + 0.25, 0.42));
+      const balcMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.42, metalness: 0.22 }));
+      const railMat = trackMat(new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.28, metalness: 0.62 }));
+      const pilGeo = trackGeo(new THREE.BoxGeometry(0.36, b.height + 0.3, 0.36));
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-          const pil = new THREE.Mesh(pilGeo, railMat);
+          const pil = new THREE.Mesh(pilGeo, sleekAluminumMat);
           pil.position.set(sx * (b.width * 0.49), b.height * 0.5, sz * (b.depth * 0.49));
           bGroup.add(pil);
         }
@@ -2302,38 +2398,43 @@ export function buildCityScene(
 
       for (let fy = 3.5; fy < b.height - 1.2; fy += 3.2) {
         const slab = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(b.width + 0.28, 0.18, b.depth + 0.28)),
-          balcMat,
+          trackGeo(new THREE.BoxGeometry(b.width + 0.36, 0.18, b.depth + 0.36)),
+          sleekAluminumMat,
         );
         slab.position.y = fy - 0.14;
         bGroup.add(slab);
 
-        const balc = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(b.width * 0.46, 0.22, 1.15)), balcMat);
-        balc.position.set(0, fy, b.depth * 0.5 + 0.54);
-        bGroup.add(balc);
-        const rail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(b.width * 0.46, 0.72, 0.08)), railMat);
-        rail.position.set(0, fy + 0.45, b.depth * 0.5 + 1.06);
-        bGroup.add(rail);
+        const balc = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(b.width * 0.52, 0.2, 1.25)), balcMat);
+        balc.position.set(0, fy, b.depth * 0.5 + 0.58);
+        const rail = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(b.width * 0.52, 0.85, 0.08)),
+          modernCurtainGlassMat,
+        );
+        rail.position.set(0, fy + 0.5, b.depth * 0.5 + 1.16);
+        const topBar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(b.width * 0.54, 0.08, 0.12)), railMat);
+        topBar.position.set(0, fy + 0.94, b.depth * 0.5 + 1.16);
+        bGroup.add(balc, rail, topBar);
       }
 
       const parapet = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(b.width + 0.36, 0.48, b.depth + 0.36)),
-        railMat,
+        trackGeo(new THREE.BoxGeometry(b.width + 0.42, 0.45, b.depth + 0.42)),
+        sleekAluminumMat,
       );
-      parapet.position.y = b.height + 0.24;
+      parapet.position.y = b.height + 0.22;
       bGroup.add(parapet);
 
       const pent = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(b.width * 0.34, 1.5, b.depth * 0.32)),
-        darkMetalMat,
+        trackGeo(new THREE.BoxGeometry(b.width * 0.42, 1.75, b.depth * 0.38)),
+        modernCurtainGlassMat,
       );
-      pent.position.set(-b.width * 0.18, b.height + 0.95, -b.depth * 0.14);
-      const tank = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.62, 0.62, 1.4, 10)),
-        railMat,
+      pent.position.set(-b.width * 0.14, b.height + 1.1, -b.depth * 0.12);
+      const solar = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width * 0.36, 0.1, b.depth * 0.32)),
+        modernSolarPanelMat,
       );
-      tank.position.set(b.width * 0.22, b.height + 1.1, -b.depth * 0.18);
-      bGroup.add(pent, tank);
+      solar.position.set(b.width * 0.22, b.height + 0.65, b.depth * 0.14);
+      solar.rotation.x = 0.2;
+      bGroup.add(pent, solar);
 
       group.add(bGroup);
       return;
@@ -2349,18 +2450,28 @@ export function buildCityScene(
 
     const lobby = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(b.width, lobbyH, b.depth)),
-      b.style === 'restaurant' ? windowGlowMat : isEnterable ? glassLobbyMat : decorativeBaseMat,
+      b.style === 'restaurant' ? windowGlowMat : isEnterable ? modernCurtainGlassMat : glassLobbyMat,
     );
     lobby.position.y = lobbyH * 0.5;
     lobby.castShadow = enableShadows;
     lobby.receiveShadow = enableShadows;
     bGroup.add(lobby);
 
+    // Modern cantilevered glass & anodized-metal entrance canopy
+    if (isEnterable || b.style === 'skyscraper' || b.style === 'office') {
+      const lobbyCanopy = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(Math.min(b.width * 0.54, 6.2), 0.16, 1.75)),
+        sleekAluminumMat,
+      );
+      lobbyCanopy.position.set(0, Math.min(3.35, lobbyH - 0.15), b.depth * 0.5 + 0.85);
+      bGroup.add(lobbyCanopy);
+    }
+
     const cornice = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(b.width + 0.45, 0.42, b.depth + 0.45)),
-      trackMat(new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.55, metalness: 0.25 })),
+      trackGeo(new THREE.BoxGeometry(b.width + 0.55, 0.34, b.depth + 0.55)),
+      sleekAluminumMat,
     );
-    cornice.position.y = lobbyH + 0.21;
+    cornice.position.y = lobbyH + 0.17;
     bGroup.add(cornice);
 
     const tex = b.style === 'restaurant' ? textures.commercialFacadeMap : textures.buildingWindowMap;
@@ -2368,18 +2479,18 @@ export function buildCityScene(
       new THREE.MeshStandardMaterial({
         color: b.primaryColor,
         map: tex,
-        emissive: 0xffd796,
+        emissive: 0xbae6fd,
         emissiveMap: tex,
-        emissiveIntensity: 0.08,
-        roughness: 0.5,
-        metalness: 0.18,
+        emissiveIntensity: 0.11,
+        roughness: 0.2,
+        metalness: 0.58,
       }),
     );
     buildingWindowMats.push(shaftMat);
 
     const mainH = b.hasSetback ? upperH * 0.74 : Math.max(1.2, upperH - 0.4);
     const shaft = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(b.width - 0.15, mainH, b.depth - 0.15)),
+      trackGeo(new THREE.BoxGeometry(b.width - 0.12, mainH, b.depth - 0.12)),
       shaftMat,
     );
     shaft.position.y = lobbyH + 0.4 + mainH * 0.5;
@@ -2390,7 +2501,7 @@ export function buildCityScene(
     const roofY = lobbyH + 0.4 + mainH;
     const isRooftopBuilding = layout.rooftops.some((r) => r.buildingId === b.id);
     const accentTrimMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.36, metalness: 0.55 }),
+      new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.24, metalness: 0.68 }),
     );
     const glowFinMat = trackMat(
       new THREE.MeshStandardMaterial({
@@ -2775,20 +2886,26 @@ export function buildCityScene(
       bGroup.add(crownSignS);
     } else if (!isRooftopBuilding) {
       const hvac = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(b.width * 0.34, 1.0, b.depth * 0.28)),
-        roofHvacMat,
+        trackGeo(new THREE.BoxGeometry(b.width * 0.36, 1.05, b.depth * 0.28)),
+        sleekAluminumMat,
       );
-      hvac.position.set(b.width * 0.14, roofY + 0.8, -b.depth * 0.12);
-      bGroup.add(hvac);
+      hvac.position.set(-b.width * 0.16, roofY + 0.8, -b.depth * 0.14);
+      const solarRoof = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width * 0.38, 0.1, b.depth * 0.32)),
+        modernSolarPanelMat,
+      );
+      solarRoof.position.set(b.width * 0.18, roofY + 0.62, b.depth * 0.14);
+      solarRoof.rotation.x = 0.2;
+      bGroup.add(hvac, solarRoof);
     }
 
     if (b.hasAwning) {
       const awning = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(b.width * 0.76, 0.24, 1.6)),
-        trackMat(new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.72 })),
+        trackGeo(new THREE.BoxGeometry(b.width * 0.78, 0.16, 1.65)),
+        sleekAluminumMat,
       );
-      awning.position.set(0, 3.0, b.depth * 0.5 + 0.75);
-      awning.rotation.x = 0.24;
+      awning.position.set(0, 3.1, b.depth * 0.5 + 0.82);
+      awning.rotation.x = 0.1;
       bGroup.add(awning);
     }
 
@@ -2797,21 +2914,25 @@ export function buildCityScene(
 
   layout.buildings.forEach(buildUrbanBuilding);
 
-  // 7. Composite 3D Residential Houses
-  const chimneyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x824438, roughness: 0.9 }));
-
+  // 7. Composite 3D Modern Tropical Residential Villas
   const buildHouse = (h: HouseSpec) => {
     const hGroup = new THREE.Group();
     hGroup.position.set(h.x, layout.sidewalkHeight, h.z);
     hGroup.rotation.y = h.facing;
 
-    const wallMat = trackMat(new THREE.MeshStandardMaterial({ color: h.wallColor, roughness: 0.86 }));
-    const roofMat = trackMat(new THREE.MeshStandardMaterial({ color: h.roofColor, roughness: 0.78 }));
-    const trimMat = trackMat(new THREE.MeshStandardMaterial({ color: h.trimColor, roughness: 0.6 }));
+    const wallMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: h.wallColor, roughness: 0.48, metalness: 0.08 }),
+    );
+    const roofMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: h.roofColor, roughness: 0.36, metalness: 0.42 }),
+    );
+    const trimMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: h.trimColor, roughness: 0.34, metalness: 0.28 }),
+    );
 
     const plinth = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(h.width + 0.2, 0.36, h.depth + 0.2)),
-      curbMat,
+      trackGeo(new THREE.BoxGeometry(h.width + 0.32, 0.36, h.depth + 0.32)),
+      sleekAluminumMat,
     );
     plinth.position.y = 0.18;
     hGroup.add(plinth);
@@ -2825,11 +2946,26 @@ export function buildCityScene(
     body.receiveShadow = enableShadows;
     hGroup.add(body);
 
-    const overhang = 0.42;
+    // Modern cantilevered slab eave between floors + warm vertical timber-bronze corner accent fins
+    const eyebrowSlab = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(h.width + 0.68, 0.18, h.depth + 0.68)),
+      sleekAluminumMat,
+    );
+    eyebrowSlab.position.y = 0.36 + h.wallHeight * 0.55;
+    hGroup.add(eyebrowSlab);
+
+    const finGeo = trackGeo(new THREE.BoxGeometry(0.16, h.wallHeight, 0.38));
+    for (const sx of [-1, 1]) {
+      const fin = new THREE.Mesh(finGeo, bronzeFinMat);
+      fin.position.set(sx * (h.width * 0.49), 0.36 + h.wallHeight * 0.5, -h.depth * 0.48);
+      hGroup.add(fin);
+    }
+
+    const overhang = 0.54;
     const halfW = h.width * 0.5 + overhang;
     const roofShape = new THREE.Shape();
     roofShape.moveTo(-halfW, 0);
-    roofShape.lineTo(0, h.roofHeight);
+    roofShape.lineTo(0, h.roofHeight * 0.82);
     roofShape.lineTo(halfW, 0);
     roofShape.closePath();
 
@@ -2842,30 +2978,32 @@ export function buildCityScene(
     roof.castShadow = enableShadows;
     hGroup.add(roof);
 
-    const chimney = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.75, h.roofHeight + 1.1, 0.75)),
-      chimneyMat,
+    // Rooftop solar panel on contemporary villa roof
+    const villaSolar = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(h.width * 0.42, 0.08, h.depth * 0.46)),
+      modernSolarPanelMat,
     );
-    chimney.position.set(h.width * 0.26, 0.36 + h.wallHeight + h.roofHeight * 0.65, -h.depth * 0.18);
-    hGroup.add(chimney);
+    villaSolar.position.set(h.width * 0.24, 0.36 + h.wallHeight + h.roofHeight * 0.44, 0);
+    villaSolar.rotation.z = -0.45;
+    hGroup.add(villaSolar);
 
-    const porchRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 0.18, 1.2)), trimMat);
-    porchRoof.position.set(0, 2.75, -h.depth * 0.5 - 0.55);
+    const porchRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.8, 0.14, 1.35)), sleekAluminumMat);
+    porchRoof.position.set(0, 2.85, -h.depth * 0.5 - 0.62);
     hGroup.add(porchRoof);
 
-    const colGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.09, 2.4, 8));
-    for (const sx of [-1.05, 1.05]) {
+    const colGeo = trackGeo(new THREE.BoxGeometry(0.12, 2.5, 0.12));
+    for (const sx of [-1.15, 1.15]) {
       const col = new THREE.Mesh(colGeo, trimMat);
-      col.position.set(sx, 1.56, -h.depth * 0.5 - 0.95);
+      col.position.set(sx, 1.6, -h.depth * 0.5 - 1.12);
       hGroup.add(col);
     }
 
-    const winGeo = trackGeo(new THREE.BoxGeometry(1.1, 1.1, 0.12));
-    for (const wx of [-h.width * 0.28, h.width * 0.28]) {
-      const wf = new THREE.Mesh(winGeo, windowGlowMat);
-      wf.position.set(wx, 2.2, -h.depth * 0.5 - 0.02);
-      const wb = new THREE.Mesh(winGeo, windowGlowMat);
-      wb.position.set(wx, 2.2, h.depth * 0.5 + 0.02);
+    const winGeo = trackGeo(new THREE.BoxGeometry(1.5, 1.85, 0.14));
+    for (const wx of [-h.width * 0.27, h.width * 0.27]) {
+      const wf = new THREE.Mesh(winGeo, modernCurtainGlassMat);
+      wf.position.set(wx, 1.75, -h.depth * 0.5 - 0.02);
+      const wb = new THREE.Mesh(winGeo, modernCurtainGlassMat);
+      wb.position.set(wx, 1.75, h.depth * 0.5 + 0.02);
       hGroup.add(wf, wb);
     }
 
@@ -4877,6 +5015,7 @@ export function buildCityScene(
     },
     dispose: () => {
       exteriorDoors.forEach((rig) => rig.dispose());
+      aircraftLib.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       texturesToDispose.forEach((t) => t.dispose());

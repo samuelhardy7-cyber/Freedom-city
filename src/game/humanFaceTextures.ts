@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 export interface HumanFaceTextureSet {
   faceTintMap: THREE.CanvasTexture | null;
+  femaleFaceTintMap: THREE.CanvasTexture | null;
   skinPoreBumpMap: THREE.CanvasTexture | null;
   irisDetailMap: THREE.CanvasTexture | null;
 }
@@ -34,6 +35,101 @@ function drawSoftEllipse(
   ctx.restore();
 }
 
+function buildFaceTintTexture(feminine: boolean): THREE.CanvasTexture | null {
+  const faceCanvas = document.createElement('canvas');
+  faceCanvas.width = 512;
+  faceCanvas.height = 512;
+  const fctx = faceCanvas.getContext('2d');
+  if (!fctx) return null;
+
+  fctx.fillStyle = '#ffffff';
+  fctx.fillRect(0, 0, 512, 512);
+
+  // Warm forehead & T-zone radiance
+  drawSoftEllipse(
+    fctx,
+    256,
+    174,
+    78,
+    44,
+    feminine ? 'rgba(255, 250, 246, 0.96)' : 'rgba(255, 249, 242, 0.92)',
+    'rgba(255, 255, 255, 0)',
+  );
+
+  // Delicate orbital contour + upper lid warmth
+  drawSoftEllipse(
+    fctx,
+    224,
+    256,
+    25,
+    18,
+    feminine ? 'rgba(234, 212, 222, 0.42)' : 'rgba(232, 222, 226, 0.34)',
+    'rgba(255, 255, 255, 0)',
+  );
+  drawSoftEllipse(
+    fctx,
+    288,
+    256,
+    25,
+    18,
+    feminine ? 'rgba(234, 212, 222, 0.42)' : 'rgba(232, 222, 226, 0.34)',
+    'rgba(255, 255, 255, 0)',
+  );
+
+  // Brow-bone & under-eye brightener
+  drawSoftEllipse(fctx, 224, 232, 26, 9, 'rgba(255, 253, 248, 0.78)', 'rgba(255, 255, 255, 0)');
+  drawSoftEllipse(fctx, 288, 232, 26, 9, 'rgba(255, 253, 248, 0.78)', 'rgba(255, 255, 255, 0)');
+
+  // Natural rosy zygomatic cheek apples + nasal bridge glow
+  drawSoftEllipse(
+    fctx,
+    204,
+    294,
+    feminine ? 40 : 36,
+    feminine ? 28 : 25,
+    feminine ? 'rgba(248, 172, 168, 0.62)' : 'rgba(248, 194, 184, 0.46)',
+    'rgba(255, 255, 255, 0)',
+  );
+  drawSoftEllipse(
+    fctx,
+    308,
+    294,
+    feminine ? 40 : 36,
+    feminine ? 28 : 25,
+    feminine ? 'rgba(248, 172, 168, 0.62)' : 'rgba(248, 194, 184, 0.46)',
+    'rgba(255, 255, 255, 0)',
+  );
+  drawSoftEllipse(fctx, 256, 286, 12, 18, 'rgba(252, 214, 204, 0.44)', 'rgba(255, 255, 255, 0)');
+
+  // Soft temple & under-chin contour depth
+  drawSoftEllipse(fctx, 168, 246, 28, 46, 'rgba(232, 224, 220, 0.28)', 'rgba(255, 255, 255, 0)');
+  drawSoftEllipse(fctx, 344, 246, 28, 46, 'rgba(232, 224, 220, 0.28)', 'rgba(255, 255, 255, 0)');
+  drawSoftEllipse(fctx, 256, 376, 84, 34, 'rgba(234, 224, 220, 0.24)', 'rgba(255, 255, 255, 0)');
+
+  // Ultra-subtle organic skin variation
+  let seed = feminine ? 5151 : 4242;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < 1200; i++) {
+    const px = Math.floor(rand() * 512);
+    const py = Math.floor(rand() * 512);
+    const shade = 244 + Math.floor(rand() * 12);
+    fctx.fillStyle = `rgba(${shade}, ${shade - 3}, ${shade - 4}, 0.22)`;
+    fctx.fillRect(px, py, 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(faceCanvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /**
  * Generates and caches realistic human facial tonal shading, skin micro-pore bump map,
  * and radially striated iris textures. Aligned to SphereGeometry(r, w, h, Math.PI * 0.5, Math.PI * 2)
@@ -47,67 +143,15 @@ export function getSharedHumanFaceTextures(): HumanFaceTextureSet {
   if (typeof document === 'undefined') {
     cachedTextureSet = {
       faceTintMap: null,
+      femaleFaceTintMap: null,
       skinPoreBumpMap: null,
       irisDetailMap: null,
     };
     return cachedTextureSet;
   }
 
-  // 1. Neutral-white-based multiplicative facial tonal map (512x512)
-  // Designed to multiply cleanly with any character or NPC skinColor.
-  const faceCanvas = document.createElement('canvas');
-  faceCanvas.width = 512;
-  faceCanvas.height = 512;
-  const fctx = faceCanvas.getContext('2d');
-  let faceTintMap: THREE.CanvasTexture | null = null;
-
-  if (fctx) {
-    fctx.fillStyle = '#ffffff';
-    fctx.fillRect(0, 0, 512, 512);
-
-    // Subtle warm forehead & T-zone radiance
-    drawSoftEllipse(fctx, 256, 174, 78, 44, 'rgba(255, 249, 242, 0.92)', 'rgba(255, 255, 255, 0)');
-
-    // Gentle orbital depth (delicate eye-socket contour without harsh dark bands)
-    drawSoftEllipse(fctx, 224, 256, 24, 17, 'rgba(232, 222, 226, 0.34)', 'rgba(255, 255, 255, 0)');
-    drawSoftEllipse(fctx, 288, 256, 24, 17, 'rgba(232, 222, 226, 0.34)', 'rgba(255, 255, 255, 0)');
-
-    // Brow-bone soft highlight
-    drawSoftEllipse(fctx, 224, 232, 25, 8, 'rgba(255, 253, 248, 0.72)', 'rgba(255, 255, 255, 0)');
-    drawSoftEllipse(fctx, 288, 232, 25, 8, 'rgba(255, 253, 248, 0.72)', 'rgba(255, 255, 255, 0)');
-
-    // Natural rosy zygomatic cheek apples + nasal bridge warmth
-    drawSoftEllipse(fctx, 206, 296, 36, 25, 'rgba(248, 194, 184, 0.46)', 'rgba(255, 255, 255, 0)');
-    drawSoftEllipse(fctx, 306, 296, 36, 25, 'rgba(248, 194, 184, 0.46)', 'rgba(255, 255, 255, 0)');
-    drawSoftEllipse(fctx, 256, 286, 12, 18, 'rgba(252, 214, 204, 0.42)', 'rgba(255, 255, 255, 0)');
-
-    // Soft temple & under-chin contour depth
-    drawSoftEllipse(fctx, 168, 246, 28, 46, 'rgba(232, 224, 220, 0.28)', 'rgba(255, 255, 255, 0)');
-    drawSoftEllipse(fctx, 344, 246, 28, 46, 'rgba(232, 224, 220, 0.28)', 'rgba(255, 255, 255, 0)');
-    drawSoftEllipse(fctx, 256, 376, 84, 34, 'rgba(234, 224, 220, 0.24)', 'rgba(255, 255, 255, 0)');
-
-    // Ultra-subtle organic skin variation freckles/micro-tone
-    let seed = 4242;
-    const rand = () => {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
-    };
-    for (let i = 0; i < 1400; i++) {
-      const px = Math.floor(rand() * 512);
-      const py = Math.floor(rand() * 512);
-      const shade = 242 + Math.floor(rand() * 14);
-      fctx.fillStyle = `rgba(${shade}, ${shade - 3}, ${shade - 5}, 0.24)`;
-      fctx.fillRect(px, py, 2, 2);
-    }
-
-    faceTintMap = new THREE.CanvasTexture(faceCanvas);
-    faceTintMap.colorSpace = THREE.SRGBColorSpace;
-    faceTintMap.wrapS = THREE.ClampToEdgeWrapping;
-    faceTintMap.wrapT = THREE.ClampToEdgeWrapping;
-    faceTintMap.minFilter = THREE.LinearMipmapLinearFilter;
-    faceTintMap.magFilter = THREE.LinearFilter;
-    faceTintMap.needsUpdate = true;
-  }
+  const faceTintMap = buildFaceTintTexture(false);
+  const femaleFaceTintMap = buildFaceTintTexture(true);
 
   // 2. Skin micro-pore bump map (256x256 grayscale)
   const bumpCanvas = document.createElement('canvas');
@@ -190,6 +234,7 @@ export function getSharedHumanFaceTextures(): HumanFaceTextureSet {
 
   cachedTextureSet = {
     faceTintMap,
+    femaleFaceTintMap,
     skinPoreBumpMap,
     irisDetailMap,
   };

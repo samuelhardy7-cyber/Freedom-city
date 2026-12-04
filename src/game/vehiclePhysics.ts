@@ -238,7 +238,7 @@ export function stepPlayerVehiclePhysics(
     const fwdZ = -Math.cos(vehicle.yaw);
     vehicle.x += fwdX * vehicle.speed * dt;
     vehicle.z += fwdZ * vehicle.speed * dt;
-    vehicle.y = Math.min(175, vehicle.y + vehicle.verticalSpeed * dt);
+    vehicle.y = Math.min(260, vehicle.y + vehicle.verticalSpeed * dt);
 
     const surfaceY = getHelicopterSurfaceHeightAt(vehicle.x, vehicle.z, vehicle.y, layout);
     if (vehicle.y <= surfaceY) {

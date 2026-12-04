@@ -642,7 +642,7 @@ export class UrbanWorldEngine {
     this.renderer = rendererResult.renderer;
     this.isSoftwareGl = detectSoftwareGlFromRenderer(this.renderer);
 
-    const maxDpr = rendererResult.usedFallback ? 1.5 : 2.5;
+    const maxDpr = rendererResult.usedFallback ? 1.25 : 2.0;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 0.55 : Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.setSize(width, height);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -914,6 +914,8 @@ export class UrbanWorldEngine {
       const params =
         typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
       const enterId = params?.get('enter');
+      const floorParam = Number(params?.get('floor'));
+      const initialFloor = Number.isFinite(floorParam) && floorParam >= 1 ? Math.floor(floorParam) : undefined;
       const spawnPreset = params?.get('spawn');
       const cityParam = params?.get('city');
       const enterTarget = enterId
@@ -931,7 +933,7 @@ export class UrbanWorldEngine {
       };
       const targetCitySpawn = cityParam ? citySpawns[cityParam] : undefined;
       if (enterTarget) {
-        this.swapToInterior(enterTarget);
+        this.swapToInterior(enterTarget, initialFloor);
       } else if (targetCitySpawn) {
         this.playerState.x = targetCitySpawn.x;
         this.playerState.z = targetCitySpawn.z;
@@ -1041,12 +1043,12 @@ export class UrbanWorldEngine {
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'zoo') {
-        this.playerState.x = -114.0;
-        this.playerState.z = 119.0;
-        this.playerState.y = getGroundHeightAt(-114.0, 119.0, CITY_LAYOUT);
-        this.playerState.yaw = Math.PI * 0.62;
-        this.playerState.cameraYaw = Math.PI * 0.62;
-        this.playerState.cameraPitch = 0.16;
+        this.playerState.x = -121.0;
+        this.playerState.z = 139.0;
+        this.playerState.y = getGroundHeightAt(-121.0, 139.0, CITY_LAYOUT);
+        this.playerState.yaw = Math.PI * 0.56;
+        this.playerState.cameraYaw = Math.PI * 0.56;
+        this.playerState.cameraPitch = 0.14;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'island') {
@@ -1058,6 +1060,15 @@ export class UrbanWorldEngine {
         this.playerState.cameraPitch = 0.16;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'island_landmarks') {
+        this.playerState.x = 138.0;
+        this.playerState.z = 140.0;
+        this.playerState.y = getGroundHeightAt(138.0, 140.0, CITY_LAYOUT);
+        this.playerState.yaw = -Math.PI * 0.52;
+        this.playerState.cameraYaw = -Math.PI * 0.52;
+        this.playerState.cameraPitch = -0.16;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'billboard') {
         this.playerState.x = 9.4;
         this.playerState.z = -10.2;
@@ -1065,6 +1076,15 @@ export class UrbanWorldEngine {
         this.playerState.yaw = 2.26;
         this.playerState.cameraYaw = 2.26;
         this.playerState.cameraPitch = 0.08;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'burj') {
+        this.playerState.x = 21.0;
+        this.playerState.z = -36.0;
+        this.playerState.y = getGroundHeightAt(21.0, -36.0, CITY_LAYOUT);
+        this.playerState.yaw = 0;
+        this.playerState.cameraYaw = 0;
+        this.playerState.cameraPitch = -0.20;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'ocean') {
@@ -1591,26 +1611,26 @@ export class UrbanWorldEngine {
       this.renderer.setPixelRatio(1);
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
-      this.camera.far = 520;
+      this.camera.far = 480;
     } else if (quality === 'medium') {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.5));
+      this.renderer.setPixelRatio(Math.min(dpr, 1.25));
       this.renderer.shadowMap.enabled = true;
       this.sunLight.castShadow = true;
       this.sunLight.shadow.mapSize.set(1024, 1024);
-      this.camera.far = 850;
+      this.camera.far = 820;
     } else if (quality === 'high') {
+      this.renderer.setPixelRatio(Math.min(dpr, 1.75));
+      this.renderer.shadowMap.enabled = true;
+      this.sunLight.castShadow = true;
+      this.sunLight.shadow.mapSize.set(1536, 1536);
+      this.camera.far = 1150;
+    } else {
+      // UHD quality tier: native crisp DPR up to 2.0, soft 2048 shadows, full view range
       this.renderer.setPixelRatio(Math.min(dpr, 2.0));
       this.renderer.shadowMap.enabled = true;
       this.sunLight.castShadow = true;
       this.sunLight.shadow.mapSize.set(2048, 2048);
-      this.camera.far = 1250;
-    } else {
-      // UHD quality tier: native crisp DPR up to 2.5, soft 2048 shadows, full view range
-      this.renderer.setPixelRatio(Math.min(dpr, 2.5));
-      this.renderer.shadowMap.enabled = true;
-      this.sunLight.castShadow = true;
-      this.sunLight.shadow.mapSize.set(2048, 2048);
-      this.camera.far = 1650;
+      this.camera.far = 1550;
       this.scene.environmentIntensity = 1.05;
     }
     this.camera.updateProjectionMatrix();
@@ -4265,8 +4285,16 @@ export class UrbanWorldEngine {
     const originZ = this.playerState.z;
 
     const desiredX = originX + Math.sin(yaw) * horizDist;
-    const desiredY = this.playerState.y + heightOffset;
+    const unclampedDesiredY = this.playerState.y + heightOffset;
     const desiredZ = originZ + Math.cos(yaw) * horizDist;
+
+    const camWaterPre = getWaterInfoAt(desiredX, desiredZ, this.playerState.y + 0.4, CITY_LAYOUT);
+    const camGroundPre = camWaterPre.inWater
+      ? camWaterPre.seabedY
+      : getGroundHeightAt(desiredX, desiredZ, CITY_LAYOUT, this.playerState.y + 0.8);
+    const minCamPreY = camGroundPre + 0.42;
+    const desiredY = Math.max(unclampedDesiredY, minCamPreY);
+    const targetY = originY + Math.max(0, minCamPreY - unclampedDesiredY) * 1.85;
 
     const safe = raycastCameraCollision(
       originX,
@@ -4277,9 +4305,14 @@ export class UrbanWorldEngine {
       desiredZ,
       CITY_LAYOUT.colliders,
     );
+    const camWater = getWaterInfoAt(safe.x, safe.z, safe.y, CITY_LAYOUT);
+    const camGround = camWater.inWater
+      ? camWater.seabedY
+      : getGroundHeightAt(safe.x, safe.z, CITY_LAYOUT, this.playerState.y + 0.8);
+    const safeY = Math.max(camGround + 0.38, safe.y);
 
-    this.camPos.set(safe.x, safe.y, safe.z);
-    this.camTarget.set(originX, originY, originZ);
+    this.camPos.set(safe.x, safeY, safe.z);
+    this.camTarget.set(originX, targetY, originZ);
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camTarget);
     this.camInitialized = true;
@@ -4313,8 +4346,16 @@ export class UrbanWorldEngine {
     const originZ = this.playerState.z;
 
     const desiredX = originX + Math.sin(yaw) * horizDist;
-    const desiredY = this.playerState.y + heightOffset;
+    const unclampedDesiredY = this.playerState.y + heightOffset;
     const desiredZ = originZ + Math.cos(yaw) * horizDist;
+
+    const camWaterPre = getWaterInfoAt(desiredX, desiredZ, this.playerState.y + 0.4, CITY_LAYOUT);
+    const camGroundPre = camWaterPre.inWater
+      ? camWaterPre.seabedY
+      : getGroundHeightAt(desiredX, desiredZ, CITY_LAYOUT, this.playerState.y + 0.8);
+    const minCamPreY = camGroundPre + 0.42;
+    const desiredY = Math.max(unclampedDesiredY, minCamPreY);
+    const targetY = originY + Math.max(0, minCamPreY - unclampedDesiredY) * 1.85;
 
     const safe = raycastCameraCollision(
       originX,
@@ -4326,7 +4367,10 @@ export class UrbanWorldEngine {
       CITY_LAYOUT.colliders,
     );
     const camWater = getWaterInfoAt(safe.x, safe.z, safe.y, CITY_LAYOUT);
-    const safeY = camWater.inWater ? Math.max(camWater.seabedY + 0.38, safe.y) : safe.y;
+    const camGround = camWater.inWater
+      ? camWater.seabedY
+      : getGroundHeightAt(safe.x, safe.z, CITY_LAYOUT, this.playerState.y + 0.8);
+    const safeY = Math.max(camGround + 0.38, safe.y);
 
     const posLambda = safe.clipped ? 24 : 14;
     this.camPos.x = dampValue(this.camPos.x, safe.x, posLambda, dt);
@@ -4334,7 +4378,7 @@ export class UrbanWorldEngine {
     this.camPos.z = dampValue(this.camPos.z, safe.z, posLambda, dt);
 
     this.camTarget.x = dampValue(this.camTarget.x, originX, 18, dt);
-    this.camTarget.y = dampValue(this.camTarget.y, originY, 18, dt);
+    this.camTarget.y = dampValue(this.camTarget.y, targetY, 18, dt);
     this.camTarget.z = dampValue(this.camTarget.z, originZ, 18, dt);
 
     this.camera.position.copy(this.camPos);
@@ -5495,8 +5539,8 @@ export class UrbanWorldEngine {
   }
 
   private afterDraw(cb: () => void): void {
-    // Give CPU software-WebGL (SwiftShader) ample compositor breathing room between frames
-    this.frameId = window.setTimeout(cb, 260);
+    // Give CPU software-WebGL (SwiftShader) smooth pacing without starving browser inputs
+    this.frameId = window.setTimeout(cb, 140);
   }
 
   private startLoop(): void {
@@ -5539,7 +5583,12 @@ export class UrbanWorldEngine {
         this.billboardRig.group.visible = true;
         this.zooParkRig.group.visible = true;
         this.marineLifeRig.group.visible = true;
-        this.constructionWorldRig.update(this.cityConstructionState, this.worldElapsed);
+        this.constructionWorldRig.update(
+          this.cityConstructionState,
+          this.worldElapsed,
+          this.playerState.x,
+          this.playerState.z,
+        );
         this.billboardRig.update(this.worldElapsed);
         const cullMul = this.getCullingMultiplier();
         this.zooParkRig.update(this.worldElapsed, this.playerState.x, this.playerState.z, cullMul);
@@ -5573,7 +5622,11 @@ export class UrbanWorldEngine {
         this.updateTitleCamera(this.titleElapsed);
         stepSkyLifeState(this.skyLifeState, dt);
         this.skyLifeRig.update(this.skyLifeState);
-        this.builtCity.updateEnvironment(this.worldElapsed);
+        this.builtCity.updateEnvironment(
+          this.worldElapsed,
+          this.camera.position.x,
+          this.camera.position.z,
+        );
         stepNpcs(this.npcs, dt, 999, 999, CITY_LAYOUT);
         stepTrafficAndPolice(this.vehicles, dt, this.worldElapsed, 0, 999, 999, false, CITY_LAYOUT);
         resolveVehiclesPairwise(this.vehicles);
@@ -5590,7 +5643,11 @@ export class UrbanWorldEngine {
         this.worldElapsed += dt;
         stepSkyLifeState(this.skyLifeState, dt);
         this.skyLifeRig.update(this.skyLifeState);
-        this.builtCity.updateEnvironment(this.worldElapsed);
+        this.builtCity.updateEnvironment(
+          this.worldElapsed,
+          this.playerState.x,
+          this.playerState.z,
+        );
         this.audio.updateEngineSound(false, 0, 1);
 
         if (!this.activeBlueprint) {
@@ -5768,9 +5825,10 @@ export class UrbanWorldEngine {
             if (elevEvents.arrivedFloor !== null) {
               this.audio.playElevatorChime();
               if (wasInCabin) {
+                const topFloor = this.activeBlueprint.floorsCount;
                 this.showActivityToast(
-                  elevEvents.arrivedFloor === 22
-                    ? 'Arrived: Floor 22 · Open-Air Rooftop'
+                  elevEvents.arrivedFloor === topFloor
+                    ? `Arrived: Floor ${topFloor} · Open-Air Skydeck`
                     : `Arrived: Floor ${elevEvents.arrivedFloor}`,
                 );
               }
@@ -5884,11 +5942,11 @@ export class UrbanWorldEngine {
               this.currentInteriorFloor,
             );
             if (res.floorInfo.hasOpenSky) {
-              this.showActivityToast('Floor 22 · Open-Air Rooftop!');
+              this.showActivityToast(`Floor ${this.currentInteriorFloor} · Open-Air Skydeck!`);
             }
           }
 
-          // Open-Air Rooftop Skyline visibility: reveal city skyline, sky life & time-of-day sky on Floor 22 Rooftop
+          // Open-Air Rooftop Skyline visibility: reveal city skyline, sky life & time-of-day sky on highest Skydeck
           if (res.floorInfo.hasOpenSky) {
             if (!this.builtCity.group.visible) {
               this.builtCity.group.visible = true;
@@ -5896,7 +5954,11 @@ export class UrbanWorldEngine {
             this.skyLifeRig.group.visible = true;
             stepSkyLifeState(this.skyLifeState, dt);
             this.skyLifeRig.update(this.skyLifeState);
-            this.builtCity.updateEnvironment(this.worldElapsed);
+            this.builtCity.updateEnvironment(
+              this.worldElapsed,
+              this.playerState.x,
+              this.playerState.z,
+            );
             this.updateTimeOfDayLighting(dt);
           } else {
             this.skyLifeRig.group.visible = false;
@@ -5979,7 +6041,11 @@ export class UrbanWorldEngine {
           this.skyLifeRig.group.visible = true;
           stepSkyLifeState(this.skyLifeState, dt);
           this.skyLifeRig.update(this.skyLifeState);
-          this.builtCity.updateEnvironment(this.worldElapsed);
+          this.builtCity.updateEnvironment(
+            this.worldElapsed,
+            this.playerState.x,
+            this.playerState.z,
+          );
           stepTrains(this.trains, dt);
           this.transitRig.updateTrains(this.trains, this.worldElapsed);
 
@@ -6658,12 +6724,15 @@ export class UrbanWorldEngine {
           }
 
           if (!this.isSoftwareGl && this.settings.graphicsQuality !== 'low') {
+            const shadowTexel = (46 * 2) / Math.max(512, this.sunLight.shadow.mapSize.width);
+            const snapX = Math.round(this.playerState.x / shadowTexel) * shadowTexel;
+            const snapZ = Math.round(this.playerState.z / shadowTexel) * shadowTexel;
             this.sunLight.position.set(
-              this.playerState.x + this.sunOffset.x,
+              snapX + this.sunOffset.x,
               this.sunOffset.y,
-              this.playerState.z + this.sunOffset.z,
+              snapZ + this.sunOffset.z,
             );
-            this.sunLight.target.position.set(this.playerState.x, 0, this.playerState.z);
+            this.sunLight.target.position.set(snapX, 0, snapZ);
           }
           this.fillLight.position.set(
             this.playerState.x - this.sunOffset.x * 0.8,

@@ -358,7 +358,7 @@ test('expanded multi-story towers (10F, 8F), tall apartments (5F), offices (4F),
     { buildingId: 'c5_menara_garuda', floors: 10, hasElevator: true, openSkyTop: true },
     { buildingId: 'c1_liberty_grand_hotel', floors: 8, hasElevator: true, openSkyTop: true },
     { buildingId: 'c5_apt_kemayoran', floors: 5, hasElevator: true },
-    { buildingId: 'c1_liberty_plaza_office', floors: 4, hasElevator: false },
+    { buildingId: 'c1_liberty_plaza_office', floors: 4, hasElevator: true },
     { buildingId: 'apt_a_0_1', floors: 3, hasElevator: true },
   ];
 
@@ -379,3 +379,61 @@ test('expanded multi-story towers (10F, 8F), tall apartments (5F), offices (4F),
     }
   }
 });
+
+test('Menara Burj Nusantara (38F), Taipei 101 (34F), Petronas Twin (32F + Skybridge), and Borobudur (5F) have complete interiors and top-floor elevators', () => {
+  // 1. Menara Burj Nusantara (38F, 152m)
+  const burjEnt = CITY_LAYOUT.entrances.find((e) => e.buildingId === 'burj_nusantara');
+  assert.ok(burjEnt);
+  const burjBp = createInteriorBlueprintForEntrance(burjEnt);
+  assert.equal(burjBp.floorsCount, 38);
+  assert.equal(burjBp.elevators[0]?.floors.length, 38);
+  assert.equal(burjBp.staircases.length, 74);
+
+  const f35Slab = burjBp.floorSlabs.find((s) => s.floorNumber === 35)!;
+  const f35GlassWalls = burjBp.walls.filter((w) => w.kind === 'glass' && Math.abs(w.minY - f35Slab.y) < 0.1);
+  assert.ok(f35GlassWalls.length >= 4, 'Floor 35 Observatory should have 360° glass perimeter walls');
+  assert.ok(f35GlassWalls.every((w) => w.blocksCamera === false));
+
+  const f38Slab = burjBp.floorSlabs.find((s) => s.floorNumber === 38)!;
+  assert.equal(f38Slab.hasOpenSky, true);
+  assert.equal(burjBp.doors.find((d) => d.id === 'ct_rooftop_door')?.rooftopTarget?.rooftopId, 'roof_burj_nusantara');
+
+  const doors = createInteriorDoorStates(burjBp);
+  const elevState = createElevatorRuntimeState(burjBp.elevators[0], 38);
+  const f38Info = getInteriorFloorAndCeilingAt(-2.0, f38Slab.y, -4.6, burjBp);
+  assert.equal(f38Info.currentFloor, 38);
+  assert.equal(resolveInteriorCollision(burjBp.spawn.x, burjBp.spawn.z, PLAYER_RADIUS, 0, PLAYER_HEIGHT, burjBp, doors, elevState).collided, false);
+
+  // 2. Gedung Taipei 101 (34F, 136m)
+  const taipeiEnt = CITY_LAYOUT.entrances.find((e) => e.buildingId === 'taipei_101');
+  assert.ok(taipeiEnt);
+  const taipeiBp = createInteriorBlueprintForEntrance(taipeiEnt);
+  assert.equal(taipeiBp.floorsCount, 34);
+  assert.equal(taipeiBp.elevators[0]?.floors.length, 34);
+  const t34Slab = taipeiBp.floorSlabs.find((s) => s.floorNumber === 34)!;
+  assert.equal(t34Slab.hasOpenSky, true);
+  assert.equal(taipeiBp.doors.find((d) => d.id === 'ct_rooftop_door')?.rooftopTarget?.rooftopId, 'roof_taipei_101');
+
+  // 3. Menara Kembar Petronas (32F, 128m + Floor 14-15 Skybridge Gallery)
+  const petronasEnt = CITY_LAYOUT.entrances.find((e) => e.buildingId === 'petronas_twin_towers');
+  assert.ok(petronasEnt);
+  const petronasBp = createInteriorBlueprintForEntrance(petronasEnt);
+  assert.equal(petronasBp.floorsCount, 32);
+  assert.equal(petronasBp.elevators[0]?.floors.length, 32);
+  const f14Skybridge = petronasBp.floorSlabs.filter((s) => s.floorNumber === 14 && (s.minX <= -12 || s.maxX >= 12));
+  assert.equal(f14Skybridge.length, 2, 'Floor 14 Petronas should include wide East & West Skybridge decks');
+  const p32Slab = petronasBp.floorSlabs.find((s) => s.floorNumber === 32)!;
+  assert.equal(p32Slab.hasOpenSky, true);
+  assert.equal(petronasBp.doors.find((d) => d.id === 'ct_rooftop_door')?.rooftopTarget?.rooftopId, 'roof_petronas_twin_towers');
+
+  // 4. Candi Borobudur Nusantara (5F + Heritage Elevator + Rooftop Stupa Door)
+  const borobudurEnt = CITY_LAYOUT.entrances.find((e) => e.buildingId === 'candi_borobudur');
+  assert.ok(borobudurEnt);
+  const borobudurBp = createInteriorBlueprintForEntrance(borobudurEnt);
+  assert.equal(borobudurBp.floorsCount, 5);
+  assert.equal(borobudurBp.elevators[0]?.floors.length, 5);
+  const b5Slab = borobudurBp.floorSlabs.find((s) => s.floorNumber === 5)!;
+  assert.equal(b5Slab.hasOpenSky, true);
+  assert.equal(borobudurBp.doors.find((d) => d.id === 'ct_rooftop_door')?.rooftopTarget?.rooftopId, 'roof_candi_borobudur');
+});
+

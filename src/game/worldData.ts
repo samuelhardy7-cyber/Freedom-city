@@ -205,7 +205,10 @@ function createCityLayout(): CityLayout {
     if (bx === 21 && bz === -21) {
       return { type: 'downtown_mall', district: 'downtown', label: DISTRICT_LABELS.downtown };
     }
-    if ((bx === -21 || bx === 21) && bz === -63) {
+    if (bx === 21 && bz === -63) {
+      return { type: 'downtown_tower', district: 'downtown', label: DISTRICT_LABELS.downtown };
+    }
+    if (bx === -21 && bz === -63) {
       return { type: 'downtown_parking', district: 'downtown', label: DISTRICT_LABELS.downtown };
     }
 
@@ -295,6 +298,63 @@ function createCityLayout(): CityLayout {
           },
           { name: 'Liberty Plaza Business Center', category: 'business', subtype: 'office', doorStyle: 'glass_double' },
         );
+      } else if (cfg.type === 'downtown_tower' && bx === 21 && bz === -63) {
+        // MENARA BURJ NUSANTARA (World's Tallest Megatall Tower, 152m body + 36m spire = 188m total)
+        buildings.push({
+          id: 'burj_nusantara',
+          x: bx,
+          z: bz,
+          width: 19.6,
+          depth: 19.6,
+          height: 152,
+          style: 'megatall_burj',
+          primaryColor: 0xdbeafe,
+          accentColor: 0x38bdf8,
+          hasSetback: true,
+          hasSpire: true,
+        });
+        pushCollider(
+          colliders,
+          'burj_nusantara',
+          bx,
+          bz,
+          19.6,
+          19.6,
+          SIDEWALK_HEIGHT,
+          SIDEWALK_HEIGHT + 152,
+          'building',
+          true,
+        );
+        entrances.push({
+          id: 'ent_burj_nusantara',
+          buildingId: 'burj_nusantara',
+          name: 'Menara Burj Nusantara',
+          category: 'business',
+          subtype: 'corporate',
+          doorX: bx,
+          doorY: SIDEWALK_HEIGHT,
+          doorZ: bz + 9.8,
+          yaw: 0,
+          width: 2.8,
+          height: 3.1,
+          doorStyle: 'glass_double',
+          accentColor: 0x38bdf8,
+        });
+        fountains.push(
+          { x: bx - 7.6, y: SIDEWALK_HEIGHT, z: bz + 12.8, radius: 1.85 },
+          { x: bx + 7.6, y: SIDEWALK_HEIGHT, z: bz + 12.8, radius: 1.85 },
+        );
+        pushCollider(colliders, 'burj_fount_w', bx - 7.6, bz + 12.8, 3.7, 3.7, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 1.1, 'prop', false);
+        pushCollider(colliders, 'burj_fount_e', bx + 7.6, bz + 12.8, 3.7, 3.7, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 1.1, 'prop', false);
+        for (const [px, pz, tag] of [
+          [bx - 11.2, bz + 6.5, 'sw'],
+          [bx + 11.2, bz + 6.5, 'se'],
+          [bx - 11.2, bz - 10.5, 'nw'],
+          [bx + 11.2, bz - 10.5, 'ne'],
+        ] as const) {
+          trees.push({ x: px, y: SIDEWALK_HEIGHT, z: pz, scale: 1.16, tint: 0x34824f, kind: 'palm' });
+          pushCollider(colliders, `burj_palm_${tag}`, px, pz, 0.85, 0.85, 0, 5.2, 'prop', false);
+        }
       } else if (cfg.type === 'downtown_tower') {
         // CITY TOWER (22-story tallest skyscraper) + Office Wing + Civic Fountain Plaza
         buildings.push({
@@ -494,7 +554,7 @@ function createCityLayout(): CityLayout {
         const lotX = isLeft ? bx + 6.5 : bx - 6.5;
         addParkedVehicle(parkedVehicles, colliders, `lot_car_a_${ix}`, lotX, SIDEWALK_HEIGHT, bz - 6.5, Math.PI * 0.5, 'classic', 0x3b6991);
         addParkedVehicle(parkedVehicles, colliders, `lot_car_b_${ix}`, lotX, SIDEWALK_HEIGHT, bz + 0.2, Math.PI * 0.5, 'offroad', 0xd97706);
-        addParkedVehicle(parkedVehicles, colliders, `lot_car_c_${ix}`, lotX, SIDEWALK_HEIGHT, bz + 6.8, Math.PI * 0.5, isLeft ? 'sports' : 'bus', isLeft ? 0x10b981 : 0xd97706);
+        addParkedVehicle(parkedVehicles, colliders, `lot_car_c_${ix}`, lotX, SIDEWALK_HEIGHT, bz + 6.8, Math.PI * 0.5, 'bus', 0xd97706);
       } else if (cfg.type === 'industrial_factory') {
         // Industrial Manufacturing Plant + Logistics Warehouse
         buildings.push({
@@ -1119,6 +1179,7 @@ function createCityLayout(): CityLayout {
 
   // Minimap Important Location Markers
   const landmarks: LandmarkPin[] = [
+    { id: 'lm_burj', label: 'Menara Burj Nusantara (172m)', shortCode: 'BN', district: 'downtown', x: 21, z: -63, color: '#38bdf8' },
     { id: 'lm_tower', label: 'CITY TOWER', shortCode: 'CT', district: 'downtown', x: -25.5, z: -25.5, color: '#f59e0b' },
     { id: 'lm_reward_center', label: 'CITY REWARD CENTER', shortCode: 'RC', district: 'coastal', x: 13.5, z: 28.8, color: '#fbbf24' },
     { id: 'lm_mall', label: 'Grand Mall & Parking', shortCode: 'M', district: 'downtown', x: 21, z: -21, color: '#38bdf8' },
@@ -1181,6 +1242,28 @@ function createCityLayout(): CityLayout {
   };
 
   const rooftops: RooftopSpec[] = [
+    {
+      id: 'roof_burj_nusantara',
+      buildingId: 'burj_nusantara',
+      name: 'Menara Burj Nusantara Summit Skydeck',
+      minX: 14.5,
+      maxX: 27.5,
+      minZ: -69.5,
+      maxZ: -56.5,
+      y: SIDEWALK_HEIGHT + 152,
+      theme: 'helipad_skydeck',
+      hasHelipad: true,
+      hasGarden: true,
+      hasTelescopes: true,
+      interiorAccessDoor: { x: 25.2, z: -66.8, yaw: 0, targetFloor: 38 },
+      props: [
+        { id: 'rt_bn_stair', kind: 'stairhouse', x: 25.2, z: -68.4, width: 3.0, depth: 2.4, height: 3.0, color: 0x0f172a },
+        { id: 'rt_bn_tele1', kind: 'telescope', x: 21.0, z: -57.4, width: 0.7, depth: 0.7, height: 1.35, rotY: 0 },
+        { id: 'rt_bn_tele2', kind: 'telescope', x: 15.4, z: -63.0, width: 0.7, depth: 0.7, height: 1.35, rotY: Math.PI * 0.5 },
+        { id: 'rt_bn_bench1', kind: 'bench', x: 17.5, z: -58.2, width: 2.0, depth: 0.75, height: 0.85, rotY: Math.PI, vaultable: true },
+        { id: 'rt_bn_planter1', kind: 'planter', x: 24.8, z: -58.2, width: 2.0, depth: 0.9, height: 0.75, vaultable: true, color: 0x10b981 },
+      ],
+    },
     {
       id: 'roof_freedom_tower',
       buildingId: 'freedom_tower',
@@ -1752,6 +1835,20 @@ function createCityLayout(): CityLayout {
       deckHeight: 5.5,
       towerPositions: [388, 440],
       cableColor: 0xf97316,
+    },
+    {
+      id: 'bridge_island_landmarks',
+      name: 'Jembatan Pulau Landmark Nusantara',
+      axis: 'z',
+      start: 82,
+      end: 138,
+      crossCenter: 120,
+      roadWidth: 8,
+      sidewalkWidth: 1.5,
+      rampLength: 14,
+      deckHeight: 4.8,
+      towerPositions: [98, 122],
+      cableColor: 0x10b981,
     },
   ];
 
@@ -4605,8 +4702,12 @@ function createCityLayout(): CityLayout {
     { id: 'lm_c7_airport', label: 'Bandara Dewata (DWT)', shortCode: 'AP', district: 'airport', x: 438, z: 284, color: '#a78bfa' },
     { id: 'lm_c8_gadang', label: 'Rumah Gadang & Jam Gadang', shortCode: 'RG', district: 'minang_raya', x: -21, z: 543, color: '#f97316' },
     { id: 'lm_c8_airport', label: 'Bandara Minang (MNG)', shortCode: 'AP', district: 'airport', x: -152, z: 540, color: '#a78bfa' },
-    { id: 'lm_city_zoo', label: 'Taman Margasatwa Kota (Zoo)', shortCode: 'ZOO', district: 'zoo_park', x: -151, z: 139, color: '#22c55e' },
-    { id: 'lm_island_karang', label: 'Pulau Karang Timur (Ekspansi)', shortCode: 'ISL', district: 'island_expansion', x: 168, z: 138, color: '#10b981' },
+    { id: 'lm_city_zoo', label: 'Taman Margasatwa Kota (Zoo)', shortCode: 'ZOO', district: 'zoo_park', x: -192, z: 140, color: '#22c55e' },
+    { id: 'lm_island_karang', label: 'Pulau Landmark Nusantara', shortCode: 'ISL', district: 'island_expansion', x: 168, z: 140, color: '#10b981' },
+    { id: 'lm_taipei_101', label: 'Gedung Taipei 101 (168m)', shortCode: 'T101', district: 'island_expansion', x: 153, z: 123, color: '#14b8a6' },
+    { id: 'lm_petronas', label: 'Menara Kembar Petronas (154m)', shortCode: 'PET', district: 'island_expansion', x: 185, z: 123, color: '#38bdf8' },
+    { id: 'lm_borobudur', label: 'Candi Borobudur Nusantara', shortCode: 'BRB', district: 'island_expansion', x: 168, z: 160, color: '#f59e0b' },
+    { id: 'lm_bridge_island', label: 'Jembatan Pulau Landmark', shortCode: 'BR', district: 'bridge', x: 120, z: 110, color: '#10b981' },
     { id: 'lm_island_hijau', label: 'Pulau Nusa Hijau (Ekspansi)', shortCode: 'ISL', district: 'island_expansion', x: 166, z: -142, color: '#38bdf8' },
     { id: 'lm_island_cendana', label: 'Pulau Cendana Selatan', shortCode: 'ISL', district: 'island_expansion', x: 168, z: 336, color: '#f59e0b' },
     { id: 'lm_island_samudra', label: 'Pulau Samudra Barat', shortCode: 'ISL', district: 'island_expansion', x: -296, z: -218, color: '#a855f7' },
@@ -4771,7 +4872,158 @@ function createCityLayout(): CityLayout {
         { id: 'rt_mb_bench', kind: 'bench', x: -22.6, z: 502.0, width: 2.0, depth: 0.75, height: 0.85, rotY: Math.PI, vaultable: true },
       ],
     },
+    {
+      id: 'roof_taipei_101',
+      buildingId: 'taipei_101',
+      name: 'Gedung Taipei 101 Skydeck (136m)',
+      minX: 147.0,
+      maxX: 159.0,
+      minZ: 117.0,
+      maxZ: 129.0,
+      y: 136.28,
+      theme: 'helipad_skydeck',
+      hasHelipad: true,
+      hasGarden: true,
+      hasTelescopes: true,
+      interiorAccessDoor: { x: 157.0, z: 119.8, yaw: 0, targetFloor: 34 },
+      props: [
+        { id: 'rt_t101_stair', kind: 'stairhouse', x: 157.0, z: 118.2, width: 2.8, depth: 2.4, height: 2.9, color: 0x0f766e },
+        { id: 'rt_t101_tele', kind: 'telescope', x: 148.0, z: 127.8, width: 0.7, depth: 0.7, height: 1.35, rotY: 0 },
+        { id: 'rt_t101_bench', kind: 'bench', x: 155.5, z: 127.6, width: 2.0, depth: 0.75, height: 0.85, rotY: Math.PI, vaultable: true },
+      ],
+    },
+    {
+      id: 'roof_petronas_twin_towers',
+      buildingId: 'petronas_twin_towers',
+      name: 'Menara Petronas Crown Skydeck (128m)',
+      minX: 175.6,
+      maxX: 194.4,
+      minZ: 118.4,
+      maxZ: 127.6,
+      y: 128.28,
+      theme: 'helipad_skydeck',
+      hasHelipad: true,
+      hasGarden: true,
+      hasTelescopes: true,
+      interiorAccessDoor: { x: 178.8, z: 121.0, yaw: 0, targetFloor: 32 },
+      props: [
+        { id: 'rt_pet_stair', kind: 'stairhouse', x: 178.8, z: 119.4, width: 2.8, depth: 2.3, height: 2.9, color: 0x0369a1 },
+        { id: 'rt_pet_tele', kind: 'telescope', x: 185.0, z: 126.8, width: 0.7, depth: 0.7, height: 1.35, rotY: 0 },
+        { id: 'rt_pet_bench', kind: 'bench', x: 185.0, z: 120.2, width: 2.0, depth: 0.75, height: 0.85, rotY: 0, vaultable: true },
+      ],
+    },
+    {
+      id: 'roof_candi_borobudur',
+      buildingId: 'candi_borobudur',
+      name: 'Teras Stupa Arupadhatu Borobudur',
+      minX: 162.5,
+      maxX: 173.5,
+      minZ: 154.5,
+      maxZ: 165.5,
+      y: 14.28,
+      theme: 'lounge_deck',
+      hasHelipad: false,
+      hasGarden: false,
+      hasTelescopes: true,
+      interiorAccessDoor: { x: 171.2, z: 157.4, yaw: 0, targetFloor: 5 },
+      props: [
+        { id: 'rt_brb_stair', kind: 'stairhouse', x: 171.2, z: 155.8, width: 2.6, depth: 2.2, height: 2.7, color: 0x57534e },
+        { id: 'rt_brb_tele', kind: 'telescope', x: 163.8, z: 164.2, width: 0.7, depth: 0.7, height: 1.35, rotY: 0 },
+        { id: 'rt_brb_bench', kind: 'bench', x: 165.5, z: 156.2, width: 2.0, depth: 0.75, height: 0.85, rotY: 0, vaultable: true },
+      ],
+    },
   ];
+  // Pulau Landmark Nusantara Iconic Towers & Heritage Temple (plateauY = 0.28)
+  const ISLAND_BASE_Y = 0.28;
+  const addLandmarkBuilding = (
+    spec: BuildingSpec,
+    ent: {
+      name: string;
+      doorSide: 'south' | 'north';
+      doorStyle: BuildingEntranceSpec['doorStyle'];
+    },
+  ) => {
+    buildings.push(spec);
+    pushCollider(
+      colliders,
+      spec.id,
+      spec.x,
+      spec.z,
+      spec.width,
+      spec.depth,
+      ISLAND_BASE_Y,
+      ISLAND_BASE_Y + spec.height,
+      'building',
+      true,
+    );
+    const isNorth = ent.doorSide === 'north';
+    entrances.push({
+      id: `ent_${spec.id}`,
+      buildingId: spec.id,
+      name: ent.name,
+      category: 'business',
+      subtype: 'corporate',
+      doorX: spec.x,
+      doorY: ISLAND_BASE_Y,
+      doorZ: isNorth ? spec.z - spec.depth * 0.5 : spec.z + spec.depth * 0.5,
+      yaw: isNorth ? Math.PI : 0,
+      width: 2.4,
+      height: 2.9,
+      doorStyle: ent.doorStyle,
+      accentColor: spec.accentColor,
+    });
+  };
+
+  addLandmarkBuilding(
+    {
+      id: 'taipei_101',
+      x: 153,
+      z: 123,
+      width: 13.5,
+      depth: 13.5,
+      height: 136,
+      style: 'megatall_taipei101',
+      primaryColor: 0x99f6e4,
+      accentColor: 0x0ea5e9,
+      hasSetback: true,
+      hasSpire: true,
+    },
+    { name: 'Gedung Taipei 101 (34F)', doorSide: 'south', doorStyle: 'glass_double' },
+  );
+
+  addLandmarkBuilding(
+    {
+      id: 'petronas_twin_towers',
+      x: 185,
+      z: 123,
+      width: 19.0,
+      depth: 10.0,
+      height: 128,
+      style: 'megatall_petronas',
+      primaryColor: 0xe2e8f0,
+      accentColor: 0x38bdf8,
+      hasSetback: true,
+      hasSpire: true,
+    },
+    { name: 'Menara Kembar Petronas (32F)', doorSide: 'south', doorStyle: 'glass_double' },
+  );
+
+  addLandmarkBuilding(
+    {
+      id: 'candi_borobudur',
+      x: 168,
+      z: 160,
+      width: 18.0,
+      depth: 18.0,
+      height: 14,
+      style: 'temple_borobudur',
+      primaryColor: 0x78716c,
+      accentColor: 0xf59e0b,
+      hasSetback: true,
+    },
+    { name: 'Candi Borobudur Nusantara (5F)', doorSide: 'north', doorStyle: 'wood' },
+  );
+
   for (const roof of extraRooftops) {
     rooftops.push(roof);
     addPerimeterRailings(roof.id, roof.minX, roof.maxX, roof.minZ, roof.maxZ, roof.y);
@@ -4960,6 +5212,82 @@ function createCityLayout(): CityLayout {
         { x: 34.8, z: 487.2 },
         { x: 34.8, z: 514.8 },
         { x: 7.2, z: 514.8 },
+      ],
+    },
+    // Liberty Burj Nusantara Grand Plaza promenade loop (clear of tower & reflection pools)
+    {
+      id: 'loop_burj_plaza',
+      points: [
+        { x: 7.4, z: -47.2 },
+        { x: 34.6, z: -47.2 },
+        { x: 34.6, z: -76.8 },
+        { x: 7.4, z: -76.8 },
+      ],
+    },
+    // Expanded City Zoo Park main promenade loop (-254..-124 along clear z=137.2..140.8)
+    {
+      id: 'loop_zoo_walkway',
+      points: [
+        { x: -254.0, z: 137.2 },
+        { x: -124.0, z: 137.2 },
+        { x: -124.0, z: 140.8 },
+        { x: -254.0, z: 140.8 },
+      ],
+    },
+    // Reclaimed Coastal Expansion Terraces (Liberty SE & Emerald NW)
+    {
+      id: 'loop_terrace_liberty',
+      points: [
+        { x: 98.0, z: 62.5 },
+        { x: 123.5, z: 62.5 },
+        { x: 123.5, z: 79.5 },
+        { x: 98.0, z: 79.5 },
+      ],
+    },
+    {
+      id: 'loop_terrace_emerald',
+      points: [
+        { x: 215.5, z: -72.0 },
+        { x: 230.5, z: -72.0 },
+        { x: 230.5, z: -54.0 },
+        { x: 215.5, z: -54.0 },
+      ],
+    },
+    // 4 Uninhabited Islands autonomous expansion colonies
+    {
+      id: 'loop_island_karang',
+      points: [
+        { x: 161.5, z: 131.5 },
+        { x: 174.5, z: 131.5 },
+        { x: 174.5, z: 144.5 },
+        { x: 161.5, z: 144.5 },
+      ],
+    },
+    {
+      id: 'loop_island_hijau',
+      points: [
+        { x: 159.5, z: -148.5 },
+        { x: 172.5, z: -148.5 },
+        { x: 172.5, z: -135.5 },
+        { x: 159.5, z: -135.5 },
+      ],
+    },
+    {
+      id: 'loop_island_cendana',
+      points: [
+        { x: 161.5, z: 329.5 },
+        { x: 174.5, z: 329.5 },
+        { x: 174.5, z: 342.5 },
+        { x: 161.5, z: 342.5 },
+      ],
+    },
+    {
+      id: 'loop_island_samudra',
+      points: [
+        { x: -302.5, z: -224.5 },
+        { x: -289.5, z: -224.5 },
+        { x: -289.5, z: -211.5 },
+        { x: -302.5, z: -211.5 },
       ],
     },
   );
@@ -5383,6 +5711,88 @@ export function getDistrictAt(
   return { id: 'avenue', name: DISTRICT_LABELS.avenue };
 }
 
+// Cached 2D Uniform Spatial Grid (32m cells) for O(1) zero-allocation collision & camera raycast queries
+const COLLIDER_GRID_CELL = 32;
+interface ColliderSpatialGrid {
+  count: number;
+  cells: Map<number, number[]>;
+  stampBuf: Uint32Array;
+  stampTick: number;
+}
+const colliderGridCache = new WeakMap<ColliderBox[], ColliderSpatialGrid>();
+
+function cellKey2D(cx: number, cz: number): number {
+  return (cx + 2048) * 4096 + (cz + 2048);
+}
+
+function getColliderSpatialGrid(colliders: ColliderBox[]): ColliderSpatialGrid {
+  const cached = colliderGridCache.get(colliders);
+  if (cached && cached.count === colliders.length) {
+    return cached;
+  }
+  const cells = new Map<number, number[]>();
+  const inv = 1 / COLLIDER_GRID_CELL;
+  for (let i = 0; i < colliders.length; i++) {
+    const b = colliders[i];
+    const minCx = Math.floor(b.minX * inv);
+    const maxCx = Math.floor(b.maxX * inv);
+    const minCz = Math.floor(b.minZ * inv);
+    const maxCz = Math.floor(b.maxZ * inv);
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cz = minCz; cz <= maxCz; cz++) {
+        const key = cellKey2D(cx, cz);
+        let bucket = cells.get(key);
+        if (!bucket) {
+          bucket = [];
+          cells.set(key, bucket);
+        }
+        bucket.push(i);
+      }
+    }
+  }
+  const grid: ColliderSpatialGrid = {
+    count: colliders.length,
+    cells,
+    stampBuf: new Uint32Array(Math.max(1, colliders.length)),
+    stampTick: 1,
+  };
+  colliderGridCache.set(colliders, grid);
+  return grid;
+}
+
+export function forEachSpatialCollider(
+  colliders: ColliderBox[],
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+  visitor: (box: ColliderBox) => boolean | void,
+): void {
+  const grid = getColliderSpatialGrid(colliders);
+  const tick = ++grid.stampTick;
+  if (tick >= 0xfffffff0) {
+    grid.stampBuf.fill(0);
+    grid.stampTick = 1;
+  }
+  const inv = 1 / COLLIDER_GRID_CELL;
+  const minCx = Math.floor(minX * inv);
+  const maxCx = Math.floor(maxX * inv);
+  const minCz = Math.floor(minZ * inv);
+  const maxCz = Math.floor(maxZ * inv);
+  for (let cx = minCx; cx <= maxCx; cx++) {
+    for (let cz = minCz; cz <= maxCz; cz++) {
+      const bucket = grid.cells.get(cellKey2D(cx, cz));
+      if (!bucket) continue;
+      for (let k = 0; k < bucket.length; k++) {
+        const idx = bucket[k];
+        if (grid.stampBuf[idx] === grid.stampTick) continue;
+        grid.stampBuf[idx] = grid.stampTick;
+        if (visitor(colliders[idx]) === false) return;
+      }
+    }
+  }
+}
+
 export function resolveCircleAABBCollision(
   x: number,
   z: number,
@@ -5396,37 +5806,63 @@ export function resolveCircleAABBCollision(
   let nz = Math.max(layout.bounds.minZ + radius, Math.min(layout.bounds.maxZ - radius, z));
   let collided = nx !== x || nz !== z;
 
+  const colliders = layout.colliders;
+  const grid = getColliderSpatialGrid(colliders);
+  const inv = 1 / COLLIDER_GRID_CELL;
+
   for (let pass = 0; pass < 2; pass++) {
-    for (let i = 0; i < layout.colliders.length; i++) {
-      const box = layout.colliders[i];
-      if (skipColliderId && box.id === skipColliderId) {
-        continue;
-      }
-      if (box.maxY <= playerY + 0.12 || box.minY >= playerY + playerHeight) {
-        continue;
-      }
-      const closestX = Math.max(box.minX, Math.min(nx, box.maxX));
-      const closestZ = Math.max(box.minZ, Math.min(nz, box.maxZ));
-      const dx = nx - closestX;
-      const dz = nz - closestZ;
-      const distSq = dx * dx + dz * dz;
-      if (distSq < radius * radius) {
-        collided = true;
-        if (distSq > 1e-8) {
-          const dist = Math.sqrt(distSq);
-          const push = radius - dist;
-          nx += (dx / dist) * push;
-          nz += (dz / dist) * push;
-        } else {
-          const penLeft = Math.abs(nx - box.minX);
-          const penRight = Math.abs(box.maxX - nx);
-          const penTop = Math.abs(nz - box.minZ);
-          const penBottom = Math.abs(box.maxZ - nz);
-          const minPen = Math.min(penLeft, penRight, penTop, penBottom);
-          if (minPen === penLeft) nx = box.minX - radius;
-          else if (minPen === penRight) nx = box.maxX + radius;
-          else if (minPen === penTop) nz = box.minZ - radius;
-          else nz = box.maxZ + radius;
+    let tick = ++grid.stampTick;
+    if (tick >= 0xfffffff0) {
+      grid.stampBuf.fill(0);
+      grid.stampTick = 1;
+      tick = 1;
+    }
+    const pad = radius + 0.25;
+    const minCx = Math.floor((nx - pad) * inv);
+    const maxCx = Math.floor((nx + pad) * inv);
+    const minCz = Math.floor((nz - pad) * inv);
+    const maxCz = Math.floor((nz + pad) * inv);
+
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cz = minCz; cz <= maxCz; cz++) {
+        const bucket = grid.cells.get(cellKey2D(cx, cz));
+        if (!bucket) continue;
+        for (let k = 0; k < bucket.length; k++) {
+          const idx = bucket[k];
+          if (grid.stampBuf[idx] === tick) continue;
+          grid.stampBuf[idx] = tick;
+
+          const box = colliders[idx];
+          if (skipColliderId && box.id === skipColliderId) {
+            continue;
+          }
+          if (box.maxY <= playerY + 0.12 || box.minY >= playerY + playerHeight) {
+            continue;
+          }
+          const closestX = Math.max(box.minX, Math.min(nx, box.maxX));
+          const closestZ = Math.max(box.minZ, Math.min(nz, box.maxZ));
+          const dx = nx - closestX;
+          const dz = nz - closestZ;
+          const distSq = dx * dx + dz * dz;
+          if (distSq < radius * radius) {
+            collided = true;
+            if (distSq > 1e-8) {
+              const dist = Math.sqrt(distSq);
+              const push = radius - dist;
+              nx += (dx / dist) * push;
+              nz += (dz / dist) * push;
+            } else {
+              const penLeft = Math.abs(nx - box.minX);
+              const penRight = Math.abs(box.maxX - nx);
+              const penTop = Math.abs(nz - box.minZ);
+              const penBottom = Math.abs(box.maxZ - nz);
+              const minPen = Math.min(penLeft, penRight, penTop, penBottom);
+              if (minPen === penLeft) nx = box.minX - radius;
+              else if (minPen === penRight) nx = box.maxX + radius;
+              else if (minPen === penTop) nz = box.minZ - radius;
+              else nz = box.maxZ + radius;
+            }
+          }
         }
       }
     }
@@ -5461,71 +5897,93 @@ export function raycastCameraCollision(
   }
 
   let bestT = 1.0;
+  const grid = getColliderSpatialGrid(colliders);
+  let tick = ++grid.stampTick;
+  if (tick >= 0xfffffff0) {
+    grid.stampBuf.fill(0);
+    grid.stampTick = 1;
+    tick = 1;
+  }
+  const inv = 1 / COLLIDER_GRID_CELL;
+  const minCx = Math.floor((Math.min(ox, tx) - 0.35) * inv);
+  const maxCx = Math.floor((Math.max(ox, tx) + 0.35) * inv);
+  const minCz = Math.floor((Math.min(oz, tz) - 0.35) * inv);
+  const maxCz = Math.floor((Math.max(oz, tz) + 0.35) * inv);
 
-  for (let i = 0; i < colliders.length; i++) {
-    const b = colliders[i];
-    if (!b.blocksCamera) continue;
+  for (let cx = minCx; cx <= maxCx; cx++) {
+    for (let cz = minCz; cz <= maxCz; cz++) {
+      const bucket = grid.cells.get(cellKey2D(cx, cz));
+      if (!bucket) continue;
+      for (let k = 0; k < bucket.length; k++) {
+        const idx = bucket[k];
+        if (grid.stampBuf[idx] === tick) continue;
+        grid.stampBuf[idx] = tick;
 
-    const minX = b.minX - 0.25;
-    const maxX = b.maxX + 0.25;
-    const minY = b.minY - 0.2;
-    const maxY = b.maxY + 0.2;
-    const minZ = b.minZ - 0.25;
-    const maxZ = b.maxZ + 0.25;
+        const b = colliders[idx];
+        if (!b.blocksCamera) continue;
 
-    let tmin = 0;
-    let tmax = 1;
+        const minX = b.minX - 0.25;
+        const maxX = b.maxX + 0.25;
+        const minY = b.minY - 0.2;
+        const maxY = b.maxY + 0.2;
+        const minZ = b.minZ - 0.25;
+        const maxZ = b.maxZ + 0.25;
 
-    if (Math.abs(dx) < 1e-8) {
-      if (ox < minX || ox > maxX) continue;
-    } else {
-      const inv = 1 / dx;
-      let t1 = (minX - ox) * inv;
-      let t2 = (maxX - ox) * inv;
-      if (t1 > t2) {
-        const tmp = t1;
-        t1 = t2;
-        t2 = tmp;
+        let tmin = 0;
+        let tmax = 1;
+
+        if (Math.abs(dx) < 1e-8) {
+          if (ox < minX || ox > maxX) continue;
+        } else {
+          const invDx = 1 / dx;
+          let t1 = (minX - ox) * invDx;
+          let t2 = (maxX - ox) * invDx;
+          if (t1 > t2) {
+            const tmp = t1;
+            t1 = t2;
+            t2 = tmp;
+          }
+          tmin = Math.max(tmin, t1);
+          tmax = Math.min(tmax, t2);
+          if (tmin > tmax) continue;
+        }
+
+        if (Math.abs(dy) < 1e-8) {
+          if (oy < minY || oy > maxY) continue;
+        } else {
+          const invDy = 1 / dy;
+          let t1 = (minY - oy) * invDy;
+          let t2 = (maxY - oy) * invDy;
+          if (t1 > t2) {
+            const tmp = t1;
+            t1 = t2;
+            t2 = tmp;
+          }
+          tmin = Math.max(tmin, t1);
+          tmax = Math.min(tmax, t2);
+          if (tmin > tmax) continue;
+        }
+
+        if (Math.abs(dz) < 1e-8) {
+          if (oz < minZ || oz > maxZ) continue;
+        } else {
+          const invDz = 1 / dz;
+          let t1 = (minZ - oz) * invDz;
+          let t2 = (maxZ - oz) * invDz;
+          if (t1 > t2) {
+            const tmp = t1;
+            t1 = t2;
+            t2 = tmp;
+          }
+          tmin = Math.max(tmin, t1);
+          tmax = Math.min(tmax, t2);
+          if (tmin > tmax) continue;
+        }
+
+        if (tmin > 0 && tmin < bestT) {
+          bestT = tmin;
+        }
       }
-      tmin = Math.max(tmin, t1);
-      tmax = Math.min(tmax, t2);
-      if (tmin > tmax) continue;
-    }
-
-    if (Math.abs(dy) < 1e-8) {
-      if (oy < minY || oy > maxY) continue;
-    } else {
-      const inv = 1 / dy;
-      let t1 = (minY - oy) * inv;
-      let t2 = (maxY - oy) * inv;
-      if (t1 > t2) {
-        const tmp = t1;
-        t1 = t2;
-        t2 = tmp;
-      }
-      tmin = Math.max(tmin, t1);
-      tmax = Math.min(tmax, t2);
-      if (tmin > tmax) continue;
-    }
-
-    if (Math.abs(dz) < 1e-8) {
-      if (oz < minZ || oz > maxZ) continue;
-    } else {
-      const inv = 1 / dz;
-      let t1 = (minZ - oz) * inv;
-      let t2 = (maxZ - oz) * inv;
-      if (t1 > t2) {
-        const tmp = t1;
-        t1 = t2;
-        t2 = tmp;
-      }
-      tmin = Math.max(tmin, t1);
-      tmax = Math.min(tmax, t2);
-      if (tmin > tmax) continue;
-    }
-
-    if (tmin > 0 && tmin < bestT) {
-      bestT = tmin;
     }
   }
 

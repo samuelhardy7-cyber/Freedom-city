@@ -12,7 +12,7 @@ import { RAIL_STATIONS } from './transitNetwork';
 import { CITY_LAYOUT, getGroundHeightAt, isOverDryLand } from './worldData';
 
 test('city billboards sit on clear dry sidewalks without overlapping buildings, vehicles, or rail stations', () => {
-  assert.equal(CITY_BILLBOARDS.length, 5);
+  assert.equal(CITY_BILLBOARDS.length, 6);
   assert.ok(BILLBOARD_PRESETS.length >= 4);
 
   for (const bb of CITY_BILLBOARDS) {
@@ -57,7 +57,7 @@ test('billboard persistence store saves custom image URLs and finds nearest bill
   assert.equal(reloaded.bb_avenue_plaza.title, 'PROMO KOTA BARU');
   assert.equal(reloaded.bb_avenue_plaza.imageDataUrl, 'data:image/png;base64,iVBORw0KGgo=');
 
-  const near = findNearestBillboard(7.5, 0.14, -6.5);
+  const near = findNearestBillboard(14.5, 0.14, -7.8);
   assert.ok(near);
   assert.equal(near.spec.id, 'bb_avenue_plaza');
 });

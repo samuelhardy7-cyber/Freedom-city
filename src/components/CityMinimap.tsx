@@ -436,6 +436,10 @@ export const CityMinimap: FC<CityMinimapProps> = ({
             const w = toSvgLen(bld.width);
             const d = toSvgLen(bld.depth);
             const isMajorTower =
+              bld.id === 'burj_nusantara' ||
+              bld.id === 'taipei_101' ||
+              bld.id === 'petronas_twin_towers' ||
+              bld.id === 'candi_borobudur' ||
               bld.id === 'freedom_tower' ||
               bld.id === 'c2_emerald_tower' ||
               bld.id === 'c3_aero_observatory' ||

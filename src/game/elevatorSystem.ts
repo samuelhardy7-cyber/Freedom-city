@@ -244,9 +244,21 @@ export function stepElevatorRuntime(
     return events;
   }
 
-  // Smooth ease near destination (within 2.4m) while keeping brisk cruise speed across 22 floors
-  const speedScale = absDiff < 2.4 ? Math.max(0.28, absDiff / 2.4) : 1.0;
-  const maxStep = ELEVATOR_CRUISE_SPEED * speedScale * dt;
+  // Dynamic express speed for megatall shafts (>80m vertical span) while keeping standard 22F speed exact
+  let minY = floors[0].y;
+  let maxY = floors[0].y;
+  for (let i = 1; i < floors.length; i++) {
+    if (floors[i].y < minY) minY = floors[i].y;
+    if (floors[i].y > maxY) maxY = floors[i].y;
+  }
+  const span = maxY - minY;
+  const cruiseSpeed =
+    span > 80 ? Math.min(20, Math.max(ELEVATOR_CRUISE_SPEED, span * 0.16)) : ELEVATOR_CRUISE_SPEED;
+  const easeDist = Math.max(2.4, cruiseSpeed * 0.38);
+
+  // Smooth ease near destination while keeping brisk express cruise speed across megatall shafts
+  const speedScale = absDiff < easeDist ? Math.max(0.28, absDiff / easeDist) : 1.0;
+  const maxStep = cruiseSpeed * speedScale * dt;
   const step = Math.sign(diff) * Math.min(absDiff, maxStep);
   state.currentY += step;
   events.deltaY = step;

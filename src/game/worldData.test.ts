@@ -84,7 +84,7 @@ test('connected open-world includes 8 cities, 8 international airports, and driv
     CITY_LAYOUT.airports.map((a) => a.code),
     ['LBY', 'EMB', 'HLD', 'GZH', 'JKT', 'MTR', 'DWT', 'MNG'],
   );
-  assert.equal(CITY_LAYOUT.bridges.length, 9);
+  assert.equal(CITY_LAYOUT.bridges.length, 10);
 
   assert.equal(getCityAt(0, 0).id, 'liberty_metro');
   assert.equal(getCityAt(300, 0).id, 'emerald_bay');
@@ -178,3 +178,48 @@ test('multi-story towers span all 8 cities and parked vehicles include bus, offr
     assert.ok(bld.height >= 28, `Tower "${tallTowerId}" should have height >= 28m, got ${bld.height}`);
   }
 });
+
+test('Menara Burj Nusantara is the tallest megatall tower and Pulau Landmark Nusantara hosts Taipei 101, Petronas & Borobudur', () => {
+  const burj = CITY_LAYOUT.buildings.find((b) => b.id === 'burj_nusantara');
+  assert.ok(burj, 'Expected burj_nusantara in CITY_LAYOUT.buildings');
+  assert.equal(burj.style, 'megatall_burj');
+  assert.equal(burj.height, 152);
+  for (const b of CITY_LAYOUT.buildings) {
+    assert.ok(burj.height >= b.height, `burj_nusantara (${burj.height}m) must be >= ${b.id} (${b.height}m)`);
+  }
+
+  const roof = CITY_LAYOUT.rooftops.find((r) => r.buildingId === 'burj_nusantara');
+  assert.ok(roof, 'Expected roof_burj_nusantara');
+  assert.equal(roof.hasHelipad, true);
+  assert.equal(roof.interiorAccessDoor?.targetFloor, 38);
+  assert.equal(roof.y, CITY_LAYOUT.sidewalkHeight + 152);
+
+  const ent = CITY_LAYOUT.entrances.find((e) => e.buildingId === 'burj_nusantara');
+  assert.ok(ent, 'Expected ent_burj_nusantara');
+  const outsideSpot = resolveCircleAABBCollision(ent.doorX, ent.doorZ + 2.2, 0.42, CITY_LAYOUT.sidewalkHeight, 1.78);
+  assert.equal(outsideSpot.collided, false, 'South plaza outside Burj Nusantara entrance must be unobstructed');
+
+  // Island Bridge + Taipei 101, Menara Petronas, and Candi Borobudur on Pulau Landmark Nusantara
+  const islandBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_island_landmarks');
+  assert.ok(islandBridge, 'Expected bridge_island_landmarks');
+
+  for (const islandBid of [
+    { id: 'taipei_101', style: 'megatall_taipei101', height: 136, floor: 34 },
+    { id: 'petronas_twin_towers', style: 'megatall_petronas', height: 128, floor: 32 },
+    { id: 'candi_borobudur', style: 'temple_borobudur', height: 14, floor: 5 },
+  ] as const) {
+    const bld = CITY_LAYOUT.buildings.find((b) => b.id === islandBid.id);
+    assert.ok(bld, `Expected ${islandBid.id}`);
+    assert.equal(bld.style, islandBid.style);
+    assert.equal(bld.height, islandBid.height);
+
+    const bRoof = CITY_LAYOUT.rooftops.find((r) => r.buildingId === islandBid.id);
+    assert.ok(bRoof, `Expected rooftop for ${islandBid.id}`);
+    assert.equal(bRoof.interiorAccessDoor?.targetFloor, islandBid.floor);
+    assert.ok(Math.abs(bRoof.y - (0.28 + islandBid.height)) < 1e-4);
+
+    const bEnt = CITY_LAYOUT.entrances.find((e) => e.buildingId === islandBid.id);
+    assert.ok(bEnt, `Expected entrance for ${islandBid.id}`);
+  }
+});
+

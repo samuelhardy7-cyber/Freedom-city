@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ArticulatedPose, FaceMood } from './characterAnimator';
 import { getSharedHumanFaceTextures } from './humanFaceTextures';
+import { NPC_VARIANT_COUNT } from './npcMind';
 import { normalizeCharacterCustomization } from './rewardShopCatalog';
 import type { CharacterCustomization, FaceStyleId, NpcState, PlayerState } from './types';
 
@@ -99,20 +100,37 @@ interface NpcPaletteEntry {
   hairKind: 'short' | 'fade' | 'parted' | 'curly' | 'bob' | 'long_wave' | 'ponytail';
   hat: 'none' | 'cap' | 'hardhat';
   skirt?: 'none' | 'pleated' | 'pencil';
+  shoeColor?: number;
+  footwearStyle?: 'sneakers' | 'heels' | 'boots' | 'flats';
+  handbagColor?: number;
 }
 
 const NPC_PALETTES: NpcPaletteEntry[] = [
-  { gender: 'male', jacket: 0x355f8c, pants: 0x242c38, skin: 0xdca784, hair: 0x261d18, iris: 0x2c4b6e, hairKind: 'short', hat: 'none' },
-  { gender: 'female', jacket: 0xc24962, pants: 0x1e293b, skin: 0xf1c7ab, hair: 0x231a16, iris: 0x3a261c, hairKind: 'long_wave', hat: 'none', skirt: 'pleated' },
-  { gender: 'male', jacket: 0x397a5e, pants: 0x3b3530, skin: 0xc88d68, hair: 0x1c1816, iris: 0x3d2a1d, hairKind: 'fade', hat: 'cap' },
-  { gender: 'female', jacket: 0x0f766e, pants: 0x263244, skin: 0xd8a17e, hair: 0x3d261a, iris: 0x2a4e6c, hairKind: 'ponytail', hat: 'none', skirt: 'none' },
-  { gender: 'male', jacket: 0xd98a24, pants: 0x2a3442, skin: 0xe3b695, hair: 0x3d2a1e, iris: 0x4b5d3b, hairKind: 'short', hat: 'hardhat' },
-  { gender: 'female', jacket: 0x7e4276, pants: 0x212936, skin: 0x9c6548, hair: 0x171413, iris: 0x2b1d16, hairKind: 'bob', hat: 'none', skirt: 'pencil' },
-  { gender: 'male', jacket: 0x4ca3b0, pants: 0xc9bfa8, skin: 0xdeb08c, hair: 0x4f3524, iris: 0x295674, hairKind: 'parted', hat: 'cap' },
-  { gender: 'female', jacket: 0xe07a5f, pants: 0x3d405b, skin: 0xe7bc98, hair: 0x6b3a24, iris: 0x3b6e5c, hairKind: 'long_wave', hat: 'none', skirt: 'none' },
-  { gender: 'male', jacket: 0x9c3e33, pants: 0x2d323b, skin: 0xb87e5b, hair: 0x211b18, iris: 0x433022, hairKind: 'curly', hat: 'none' },
-  { gender: 'female', jacket: 0x4f6d9a, pants: 0x28303f, skin: 0xc58a66, hair: 0x1e1918, iris: 0x3d2b1f, hairKind: 'ponytail', hat: 'none', skirt: 'pleated' },
+  // 0..5 preserve core urban archetypes (3 = female engineer, 4 = male construction hardhat)
+  { gender: 'male', jacket: 0x355f8c, pants: 0x242c38, skin: 0xdca784, hair: 0x261d18, iris: 0x2c4b6e, hairKind: 'short', hat: 'none', shoeColor: 0x26292e, footwearStyle: 'sneakers' },
+  { gender: 'female', jacket: 0xc24962, pants: 0x1e293b, skin: 0xf1c7ab, hair: 0x231a16, iris: 0x3a261c, hairKind: 'long_wave', hat: 'none', skirt: 'pleated', shoeColor: 0xf8fafc, footwearStyle: 'heels', handbagColor: 0x7c2d12 },
+  { gender: 'male', jacket: 0x397a5e, pants: 0x3b3530, skin: 0xc88d68, hair: 0x1c1816, iris: 0x3d2a1d, hairKind: 'fade', hat: 'cap', shoeColor: 0x1f2937, footwearStyle: 'sneakers' },
+  { gender: 'female', jacket: 0x0f766e, pants: 0x263244, skin: 0xd8a17e, hair: 0x3d261a, iris: 0x2a4e6c, hairKind: 'ponytail', hat: 'none', skirt: 'none', shoeColor: 0x334155, footwearStyle: 'boots' },
+  { gender: 'male', jacket: 0xd98a24, pants: 0x2a3442, skin: 0xe3b695, hair: 0x3d2a1e, iris: 0x4b5d3b, hairKind: 'short', hat: 'hardhat', shoeColor: 0x3f2e21, footwearStyle: 'boots' },
+  { gender: 'female', jacket: 0x7e4276, pants: 0x212936, skin: 0x9c6548, hair: 0x171413, iris: 0x2b1d16, hairKind: 'bob', hat: 'none', skirt: 'pencil', shoeColor: 0x1e1b18, footwearStyle: 'heels', handbagColor: 0xd97706 },
+  // 6..17 expanded diverse cast with rich female styles & urban fashion
+  { gender: 'female', jacket: 0xe07a5f, pants: 0x3d405b, skin: 0xe7bc98, hair: 0x6b3a24, iris: 0x3b6e5c, hairKind: 'long_wave', hat: 'none', skirt: 'none', shoeColor: 0xf1f5f9, footwearStyle: 'sneakers', handbagColor: 0x92400e },
+  { gender: 'female', jacket: 0x4f6d9a, pants: 0x28303f, skin: 0xc58a66, hair: 0x1e1918, iris: 0x3d2b1f, hairKind: 'ponytail', hat: 'none', skirt: 'pleated', shoeColor: 0xe2e8f0, footwearStyle: 'flats', handbagColor: 0x1e293b },
+  { gender: 'male', jacket: 0x4ca3b0, pants: 0xc9bfa8, skin: 0xdeb08c, hair: 0x4f3524, iris: 0x295674, hairKind: 'parted', hat: 'cap', shoeColor: 0xf8fafc, footwearStyle: 'sneakers' },
+  { gender: 'female', jacket: 0x0ea5e9, pants: 0x1e293b, skin: 0xf3cbb0, hair: 0x4a291a, iris: 0x2563eb, hairKind: 'bob', hat: 'none', skirt: 'pleated', shoeColor: 0xf8fafc, footwearStyle: 'heels', handbagColor: 0x0f172a },
+  { gender: 'female', jacket: 0xb45309, pants: 0x27272a, skin: 0xd49b78, hair: 0x1c1512, iris: 0x422a1b, hairKind: 'curly', hat: 'none', skirt: 'pencil', shoeColor: 0x451a03, footwearStyle: 'boots', handbagColor: 0xb91c1c },
+  { gender: 'male', jacket: 0x9c3e33, pants: 0x2d323b, skin: 0xb87e5b, hair: 0x211b18, iris: 0x433022, hairKind: 'curly', hat: 'none', shoeColor: 0x1f242c, footwearStyle: 'sneakers' },
+  { gender: 'female', jacket: 0xbe185d, pants: 0x1f2937, skin: 0xe9bfa0, hair: 0x2e1f19, iris: 0x3b2a22, hairKind: 'long_wave', hat: 'none', skirt: 'pencil', shoeColor: 0x111827, footwearStyle: 'heels', handbagColor: 0xfde68a },
+  { gender: 'female', jacket: 0x10b981, pants: 0x334155, skin: 0xc98f6b, hair: 0x141212, iris: 0x264b3f, hairKind: 'ponytail', hat: 'none', skirt: 'none', shoeColor: 0xf8fafc, footwearStyle: 'sneakers' },
+  { gender: 'female', jacket: 0xf59e0b, pants: 0x1e293b, skin: 0xdfb18d, hair: 0x5c3420, iris: 0x4a3420, hairKind: 'parted', hat: 'none', skirt: 'pleated', shoeColor: 0x78350f, footwearStyle: 'boots', handbagColor: 0x334155 },
+  { gender: 'male', jacket: 0x334155, pants: 0x1f2937, skin: 0xd29c78, hair: 0x1a1715, iris: 0x2d4059, hairKind: 'parted', hat: 'none', shoeColor: 0x18181b, footwearStyle: 'boots' },
+  { gender: 'female', jacket: 0x8b5cf6, pants: 0x312e81, skin: 0xf2ccb4, hair: 0x3b2219, iris: 0x4338ca, hairKind: 'bob', hat: 'none', skirt: 'pleated', shoeColor: 0xfafaf9, footwearStyle: 'flats', handbagColor: 0xec4899 },
+  { gender: 'female', jacket: 0xec4899, pants: 0x263244, skin: 0xb67b58, hair: 0x191413, iris: 0x322219, hairKind: 'curly', hat: 'none', skirt: 'none', shoeColor: 0xf1f5f9, footwearStyle: 'sneakers', handbagColor: 0x78350f },
 ];
+
+if (NPC_PALETTES.length !== NPC_VARIANT_COUNT) {
+  throw new Error(`NPC_PALETTES length (${NPC_PALETTES.length}) must match NPC_VARIANT_COUNT (${NPC_VARIANT_COUNT})`);
+}
 
 function createLatheProfile(
   samples: Array<[number, number]>,
@@ -140,6 +158,74 @@ function createShoeSoleGeometry(): THREE.ExtrudeGeometry {
     bevelSegments: 2,
   });
   geo.rotateX(Math.PI * 0.5);
+  return geo;
+}
+
+/**
+ * Sculpts an anatomically contoured human cranium (flatter temples, brow ridge,
+ * orbital recesses, defined cheekbones, cheek taper, and tapered/square jawline)
+ * while preserving SphereGeometry frontal UV orientation (-Z at u = 0.5).
+ */
+function createSculptedHeadGeometry(radius: number, isFemale: boolean): THREE.SphereGeometry {
+  const geo = new THREE.SphereGeometry(radius, 32, 24, Math.PI * 0.5, Math.PI * 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+
+    const nx = x / radius;
+    const ny = y / radius;
+    const nz = z / radius;
+
+    // 1. Flatter lateral temple planes (avoid round-ball side profile)
+    if (ny > -0.14 && ny < 0.5 && Math.abs(nx) > 0.55) {
+      const templeW = Math.min(1, (Math.abs(nx) - 0.55) / 0.45) * (1 - Math.abs(ny - 0.18) / 0.36);
+      if (templeW > 0) {
+        x *= 1 - 0.085 * templeW;
+      }
+    }
+
+    // 2. Subtle supraorbital brow ridge & orbital eye sockets (frontal -Z)
+    if (nz < -0.45 && Math.abs(nx) < 0.68) {
+      if (ny >= 0.14 && ny <= 0.36) {
+        const browW = Math.cos(((ny - 0.24) / 0.12) * (Math.PI * 0.5)) * (1 - Math.abs(nx) / 0.72);
+        if (browW > 0) z -= radius * (isFemale ? 0.032 : 0.056) * browW;
+      }
+      const eyeDx = (Math.abs(nx) - 0.33) / 0.22;
+      const eyeDy = (ny - 0.04) / 0.17;
+      const eyeDistSq = eyeDx * eyeDx + eyeDy * eyeDy;
+      if (eyeDistSq < 1) {
+        const socketW = 1 - eyeDistSq;
+        z += radius * 0.046 * socketW;
+      }
+    }
+
+    // 3. Defined malar cheekbones & gentle hollow beneath zygomatic arch
+    if (nz < -0.24 && ny >= -0.34 && ny <= 0.0 && Math.abs(nx) >= 0.28 && Math.abs(nx) <= 0.8) {
+      const cheekW = Math.sin(((ny + 0.34) / 0.34) * Math.PI) * Math.sin(((Math.abs(nx) - 0.28) / 0.52) * Math.PI);
+      if (cheekW > 0) {
+        z -= radius * (isFemale ? 0.052 : 0.042) * cheekW;
+        x += Math.sign(nx) * radius * (isFemale ? 0.038 : 0.028) * cheekW;
+      }
+    }
+
+    // 4. Lower-face cheek taper & chin projection
+    if (ny < -0.26) {
+      const lowerT = Math.min(1, (-0.26 - ny) / 0.72);
+      const sideTaper = isFemale ? 1 - 0.22 * lowerT : 1 - 0.12 * lowerT;
+      x *= sideTaper;
+      if (nz < -0.35 && Math.abs(nx) < 0.38) {
+        const chinW = (1 - Math.abs(nx) / 0.38) * Math.sin(lowerT * Math.PI * 0.85);
+        z -= radius * 0.068 * chinW;
+        y -= radius * 0.035 * lowerT * (1 - Math.abs(nx));
+      }
+    }
+
+    pos.setXYZ(i, x, y, z);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
   return geo;
 }
 
@@ -422,16 +508,16 @@ export function createCharacterRig(
   femaleBustGroup.visible = false;
   chestPivot.add(femaleBustGroup);
 
-  // Optional sculpted 3D Skirts mounted around pelvis (pleated A-line & tailored pencil)
+  // Optional sculpted above-knee 3D Skirts mounted around pelvis (keeps knees & shins clearly visible in motion)
   const skirtPleatedGroup = new THREE.Group();
   const pleatedBody = setShadow(
     new THREE.Mesh(
       trackGeo(
         createLatheProfile(
           [
-            [0.215, -0.305],
-            [0.195, -0.19],
-            [0.165, -0.075],
+            [0.205, -0.235],
+            [0.188, -0.14],
+            [0.162, -0.05],
             [0.136, 0.055],
             [0.128, 0.092],
           ],
@@ -443,11 +529,11 @@ export function createCharacterRig(
   );
   pleatedBody.scale.set(1.12, 1.0, 0.78);
   skirtPleatedGroup.add(pleatedBody);
-  const pleatFinGeo = trackGeo(new THREE.BoxGeometry(0.012, 0.36, 0.018));
+  const pleatFinGeo = trackGeo(new THREE.BoxGeometry(0.012, 0.28, 0.018));
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     const pleat = new THREE.Mesh(pleatFinGeo, jeansMat);
-    pleat.position.set(Math.sin(a) * 0.175 * 1.12, -0.125, Math.cos(a) * 0.175 * 0.78);
+    pleat.position.set(Math.sin(a) * 0.172 * 1.12, -0.095, Math.cos(a) * 0.172 * 0.78);
     pleat.rotation.y = a;
     pleat.rotation.x = -0.16;
     skirtPleatedGroup.add(pleat);
@@ -461,9 +547,9 @@ export function createCharacterRig(
       trackGeo(
         createLatheProfile(
           [
-            [0.146, -0.355],
-            [0.156, -0.22],
-            [0.162, -0.06],
+            [0.146, -0.265],
+            [0.156, -0.16],
+            [0.162, -0.04],
             [0.142, 0.055],
             [0.128, 0.092],
           ],
@@ -670,7 +756,7 @@ export function createCharacterRig(
   // Sculpted Anatomical Skull + Jawline + Chin (frontal UV centered at -Z, receiveShadow=false prevents shadow acne)
   const cranium = setFaceShadow(
     new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.098, 28, 22, Math.PI * 0.5, Math.PI * 2)),
+      trackGeo(createSculptedHeadGeometry(0.098, false)),
       faceSkinMat,
     ),
   );
@@ -679,15 +765,15 @@ export function createCharacterRig(
   headGroup.add(cranium);
 
   const jaw = setFaceShadow(
-    new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.074, 22, 16)), skinMat),
+    new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.071, 22, 16)), skinMat),
   );
-  jaw.scale.set(0.85, 0.92, 0.86);
-  jaw.position.set(0, 0.121, -0.01);
+  jaw.scale.set(0.84, 0.88, 0.84);
+  jaw.position.set(0, 0.119, -0.011);
   headGroup.add(jaw);
 
-  const chin = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.031, 12, 12)), skinMat);
-  chin.scale.set(1.04, 0.76, 0.92);
-  chin.position.set(0, 0.085, -0.052);
+  const chin = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.029, 12, 12)), skinMat);
+  chin.scale.set(1.0, 0.74, 0.9);
+  chin.position.set(0, 0.085, -0.054);
   headGroup.add(chin);
 
   // Natural Multi-Part Sculpted Ears (Helix + Inner Concha)
@@ -1587,7 +1673,9 @@ export function applyCharacterCustomization(
   rig.isFemaleFace = isFemale;
   rig.updateFaceStyle(c.faceStyle || 'friendly', c.skinTone || 0xe2b28b, undefined, isFemale);
 
-  // Female anatomical upper-body vs lower-body proportions (slimmer shoulders/waist, fuller hips, bust contour)
+  // Female anatomical upper-body vs lower-body proportions (slimmer shoulders/waist, oval jawline, bust contour)
+  rig.jawMesh.scale.set(isFemale ? 0.74 : 0.84, isFemale ? 0.82 : 0.88, isFemale ? 0.78 : 0.84);
+  rig.chinMesh.scale.set(isFemale ? 0.86 : 1.0, 0.74, 0.88);
   rig.femaleBustGroup.visible = isFemale;
   rig.shoulderBridge.scale.set(isFemale ? 0.78 : 0.86, isFemale ? 0.84 : 1.0, isFemale ? 0.88 : 0.94);
   rig.chestMesh.scale.set(isFemale ? 0.94 : 1.12, 1.0, isFemale ? 0.63 : 0.65);
@@ -1994,12 +2082,20 @@ export function createNpcRig(
     }),
   );
   const hairMat = tm(new THREE.MeshStandardMaterial({ color: pal.hair, roughness: 0.72, metalness: 0.06 }));
-  const shoeMat = tm(new THREE.MeshStandardMaterial({ color: isFemaleNpc ? 0xf1f5f9 : 0x26292e, roughness: 0.42 }));
+  const shoeMat = tm(
+    new THREE.MeshStandardMaterial({
+      color: pal.shoeColor ?? (isFemaleNpc ? 0xf1f5f9 : 0x26292e),
+      roughness: pal.footwearStyle === 'heels' ? 0.28 : 0.42,
+      metalness: pal.footwearStyle === 'heels' ? 0.12 : 0.04,
+    }),
+  );
   const soleMat = tm(new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.75 }));
   const eyeMat = tm(new THREE.MeshStandardMaterial({ color: 0x090c12, roughness: 0.12 }));
 
   const hips = new THREE.Group();
-  hips.position.set(0, isFemaleNpc ? 0.88 : 0.89, 0);
+  const baseHipY = isFemaleNpc ? 0.88 : 0.89;
+  hips.position.set(0, baseHipY, 0);
+  hips.userData.baseHipY = baseHipY;
   root.add(hips);
 
   const pelvis = new THREE.Mesh(
@@ -2019,14 +2115,15 @@ export function createNpcRig(
   pelvis.scale.set(isFemaleNpc ? 1.13 : 1.06, 1, isFemaleNpc ? 0.73 : 0.68);
   hips.add(pelvis);
 
+  // Skirts end strictly above knees (-0.395) so thighs, knees, shins, and shoes remain visibly articulated
   if (npcSkirt === 'pleated') {
     const skirtMesh = new THREE.Mesh(
       tg(
         createLatheProfile(
           [
-            [0.2, -0.29],
-            [0.18, -0.17],
-            [0.15, -0.06],
+            [0.2, -0.235],
+            [0.18, -0.14],
+            [0.15, -0.05],
             [0.128, 0.075],
           ],
           16,
@@ -2037,13 +2134,22 @@ export function createNpcRig(
     skirtMesh.scale.set(1.12, 1, 0.76);
     skirtMesh.castShadow = castShadows;
     hips.add(skirtMesh);
+    const pleatGeo = tg(new THREE.BoxGeometry(0.011, 0.25, 0.016));
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const pf = new THREE.Mesh(pleatGeo, pantsMat);
+      pf.position.set(Math.sin(a) * 0.168 * 1.12, -0.095, Math.cos(a) * 0.168 * 0.76);
+      pf.rotation.y = a;
+      pf.rotation.x = -0.15;
+      hips.add(pf);
+    }
   } else if (npcSkirt === 'pencil') {
     const skirtMesh = new THREE.Mesh(
       tg(
         createLatheProfile(
           [
-            [0.138, -0.34],
-            [0.152, -0.18],
+            [0.142, -0.265],
+            [0.154, -0.15],
             [0.154, -0.04],
             [0.126, 0.078],
           ],
@@ -2055,6 +2161,25 @@ export function createNpcRig(
     skirtMesh.scale.set(1.12, 1, 0.75);
     skirtMesh.castShadow = castShadows;
     hips.add(skirtMesh);
+  }
+
+  // Optional sculpted handbag/tote on female NPCs resting cleanly beside hip
+  if (pal.handbagColor !== undefined) {
+    const bagMat = tm(new THREE.MeshStandardMaterial({ color: pal.handbagColor, roughness: 0.42, metalness: 0.12 }));
+    const goldHardwareMat = tm(new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.25, metalness: 0.85 }));
+    const bagGroup = new THREE.Group();
+    bagGroup.position.set(-0.155, 0.01, 0.055);
+    const bagBody = new THREE.Mesh(tg(new THREE.BoxGeometry(0.072, 0.155, 0.13)), bagMat);
+    bagBody.castShadow = castShadows;
+    const bagFlap = new THREE.Mesh(tg(new THREE.BoxGeometry(0.078, 0.055, 0.134)), bagMat);
+    bagFlap.position.set(0, 0.046, 0);
+    const bagClasp = new THREE.Mesh(tg(new THREE.BoxGeometry(0.014, 0.024, 0.024)), goldHardwareMat);
+    bagClasp.position.set(-0.04, 0.02, 0);
+    const bagStrap = new THREE.Mesh(tg(new THREE.TorusGeometry(0.052, 0.008, 6, 12, Math.PI)), bagMat);
+    bagStrap.position.set(0, 0.08, 0);
+    bagStrap.rotation.y = Math.PI * 0.5;
+    bagGroup.add(bagBody, bagFlap, bagClasp, bagStrap);
+    hips.add(bagGroup);
   }
 
   const npcBeltMat = tm(new THREE.MeshStandardMaterial({ color: 0x2a231d, roughness: 0.5 }));
@@ -2109,25 +2234,25 @@ export function createNpcRig(
   npcCollar.position.set(0, 0.515, 0.002);
   torso.add(npcCollar);
 
-  // Proportional anatomical sculpted Real-Human NPC Head
+  // Proportional anatomical sculpted Real-Human NPC Head (temples, brow, eye sockets, cheekbones, tapered jaw)
   const head = new THREE.Group();
   head.position.set(0, 0.535, 0);
   const neckMesh = new THREE.Mesh(tg(new THREE.CylinderGeometry(isFemaleNpc ? 0.039 : 0.044, isFemaleNpc ? 0.047 : 0.052, 0.095, 12)), skinMat);
   neckMesh.position.y = 0.045;
   const headSphere = new THREE.Mesh(
-    tg(new THREE.SphereGeometry(0.094, 24, 18, Math.PI * 0.5, Math.PI * 2)),
+    tg(createSculptedHeadGeometry(0.094, isFemaleNpc)),
     faceSkinMat,
   );
-  headSphere.scale.set(isFemaleNpc ? 0.85 : 0.88, 1.06, 0.98);
+  headSphere.scale.set(isFemaleNpc ? 0.84 : 0.88, 1.06, 0.98);
   headSphere.position.set(0, 0.168, 0.006);
   headSphere.castShadow = castShadows;
   headSphere.receiveShadow = false;
-  const jawMesh = new THREE.Mesh(tg(new THREE.SphereGeometry(0.071, 16, 12)), skinMat);
-  jawMesh.scale.set(isFemaleNpc ? 0.76 : 0.85, isFemaleNpc ? 0.86 : 0.9, isFemaleNpc ? 0.8 : 0.85);
-  jawMesh.position.set(0, 0.12, -0.01);
-  const chinNpc = new THREE.Mesh(tg(new THREE.SphereGeometry(0.029, 10, 10)), skinMat);
-  chinNpc.scale.set(isFemaleNpc ? 0.88 : 1.04, 0.74, 0.88);
-  chinNpc.position.set(0, 0.084, -0.05);
+  const jawMesh = new THREE.Mesh(tg(new THREE.SphereGeometry(0.067, 16, 12)), skinMat);
+  jawMesh.scale.set(isFemaleNpc ? 0.72 : 0.83, isFemaleNpc ? 0.82 : 0.88, isFemaleNpc ? 0.77 : 0.83);
+  jawMesh.position.set(0, 0.119, -0.011);
+  const chinNpc = new THREE.Mesh(tg(new THREE.SphereGeometry(0.027, 10, 10)), skinMat);
+  chinNpc.scale.set(isFemaleNpc ? 0.84 : 1.0, 0.74, 0.88);
+  chinNpc.position.set(0, 0.084, -0.052);
 
   const skinTintBase = new THREE.Color(pal.skin);
   const npcEarInnerMat = tm(
@@ -2480,18 +2605,29 @@ export function createNpcRig(
     const sh = new THREE.Mesh(shinGeo, npcLegMat);
     if (isFemaleNpc) sh.scale.set(0.88, 1, 0.94);
     sh.castShadow = castShadows;
+    const fStyle = pal.footwearStyle ?? 'sneakers';
     const shoeUpper = new THREE.Mesh(shoeGeo, shoeMat);
     shoeUpper.rotation.x = Math.PI * 0.5;
-    shoeUpper.scale.set(1.04, 1, 0.78);
-    shoeUpper.position.set(0, -0.422, -0.038);
+    shoeUpper.scale.set(
+      fStyle === 'heels' ? 0.94 : 1.04,
+      1,
+      fStyle === 'heels' || fStyle === 'flats' ? 0.62 : 0.78,
+    );
+    shoeUpper.position.set(0, fStyle === 'boots' ? -0.415 : -0.422, -0.038);
+    const collarH = fStyle === 'boots' ? 0.11 : fStyle === 'flats' ? 0.024 : 0.034;
     const shoeCollar = new THREE.Mesh(
-      tg(new THREE.CylinderGeometry(0.04, 0.044, 0.034, 10)),
+      tg(new THREE.CylinderGeometry(0.038, 0.043, collarH, 10)),
       shoeMat,
     );
-    shoeCollar.position.set(0, -0.402, 0);
+    shoeCollar.position.set(0, fStyle === 'boots' ? -0.365 : -0.402, 0);
     const shoeSole = new THREE.Mesh(npcSoleGeo, soleMat);
     shoeSole.position.set(0, -0.445, 0);
     knee.add(sh, shoeUpper, shoeCollar, shoeSole);
+    if (fStyle === 'heels') {
+      const heelBlock = new THREE.Mesh(tg(new THREE.BoxGeometry(0.034, 0.052, 0.034)), shoeMat);
+      heelBlock.position.set(0, -0.425, 0.038);
+      knee.add(heelBlock);
+    }
     legPivot.add(th, knee);
     hips.add(legPivot);
     return { legPivot, knee };
@@ -2645,6 +2781,7 @@ export function animateNpcRig(
     }
   }
 
+  const baseHipY = (rig.hips.userData.baseHipY as number | undefined) ?? 0.89;
   const activity = npc.activity ?? (npc.isPaused ? 'idle_look' : 'walk');
   const seed = npc.loopIndex * 1.3 + npc.variant * 0.7;
 
@@ -2654,7 +2791,7 @@ export function animateNpcRig(
     const fallBlend = 1 - recover * recover;
     const sign = npc.fallPitchSign ?? -1;
 
-    rig.hips.position.y = 0.89 - 0.72 * fallBlend;
+    rig.hips.position.y = baseHipY - 0.72 * fallBlend;
     rig.hips.rotation.x = sign * 1.48 * fallBlend;
     rig.hips.rotation.z = sign * 0.2 * fallBlend;
     rig.torso.rotation.set(0.16 * fallBlend, 0, 0);
@@ -2700,7 +2837,7 @@ export function animateNpcRig(
     rig.rightLeg.rotation.x *= 0.82;
     rig.leftKnee.rotation.x = -0.06;
     rig.rightKnee.rotation.x = -0.06;
-    rig.hips.position.y = 0.89 + Math.sin(elapsed * 2.2 + seed) * 0.008;
+    rig.hips.position.y = baseHipY + Math.sin(elapsed * 2.2 + seed) * 0.008;
     rig.hips.rotation.z = Math.sin(elapsed * 1.2 + seed) * 0.018;
     rig.torso.rotation.set(-0.06, Math.sin(elapsed * 1.0 + seed) * 0.07, 0);
     rig.head.rotation.y = Math.sin(elapsed * 1.3 + seed) * 0.22;
@@ -2717,7 +2854,7 @@ export function animateNpcRig(
     rig.rightLeg.rotation.x *= 0.82;
     rig.leftKnee.rotation.x = -0.05;
     rig.rightKnee.rotation.x = -0.05;
-    rig.hips.position.y = 0.89 + Math.sin(elapsed * 2.4 + seed) * 0.01;
+    rig.hips.position.y = baseHipY + Math.sin(elapsed * 2.4 + seed) * 0.01;
     rig.hips.rotation.z = Math.sin(elapsed * 1.6 + seed) * 0.025;
     rig.torso.rotation.set(0.0, Math.sin(elapsed * 1.8 + seed) * 0.1, 0);
     rig.head.rotation.y = Math.sin(elapsed * 1.7 + seed) * 0.26;
@@ -2741,23 +2878,23 @@ export function animateNpcRig(
     rig.rightElbow.rotation.x = isBrowsing ? 0.62 + Math.sin(elapsed * 2.1 + seed) * 0.12 : 0.22;
     rig.torso.rotation.y *= 0.85;
     rig.hips.rotation.z = Math.sin(elapsed * 1.1 + seed) * 0.016;
-    rig.hips.position.y = 0.89 + Math.sin(elapsed * 2.0 + seed) * 0.008;
+    rig.hips.position.y = baseHipY + Math.sin(elapsed * 2.0 + seed) * 0.008;
     rig.head.rotation.y = Math.sin(elapsed * 1.15 + seed) * 0.28;
     rig.head.rotation.x = isBrowsing ? -0.06 : Math.sin(elapsed * 0.8 + seed) * 0.03;
   } else {
     const s = Math.sin(npc.gaitPhase);
     const c = Math.cos(npc.gaitPhase);
-    const amp = activity === 'stroll' ? 0.38 : 0.48;
+    const amp = activity === 'stroll' ? 0.42 : 0.52;
     const swing = s * amp;
-    rig.hips.position.y = 0.89 + Math.abs(c) * 0.025 - 0.01;
-    rig.hips.rotation.z = s * 0.042;
+    rig.hips.position.y = baseHipY + Math.abs(c) * 0.026 - 0.01;
+    rig.hips.rotation.z = s * 0.045;
     rig.torso.rotation.set(-0.03, -s * 0.14, -s * 0.035);
     rig.head.rotation.y = s * 0.1;
     rig.head.rotation.x = 0;
     rig.leftLeg.rotation.x = swing;
     rig.rightLeg.rotation.x = -swing;
-    rig.leftKnee.rotation.x = -(0.05 + Math.max(0, Math.sin(npc.gaitPhase + 1.5)) * 0.56);
-    rig.rightKnee.rotation.x = -(0.05 + Math.max(0, Math.sin(npc.gaitPhase + Math.PI + 1.5)) * 0.56);
+    rig.leftKnee.rotation.x = -(0.06 + Math.max(0, Math.sin(npc.gaitPhase + 1.5)) * 0.62);
+    rig.rightKnee.rotation.x = -(0.06 + Math.max(0, Math.sin(npc.gaitPhase + Math.PI + 1.5)) * 0.62);
     rig.leftArm.rotation.x = -swing * 0.78;
     rig.rightArm.rotation.x = swing * 0.78;
     rig.leftElbow.rotation.x = 0.24 + Math.max(0, -s) * 0.34;

@@ -16,6 +16,8 @@ export interface NpcPersonaSpec {
   openingThought: string;
 }
 
+export const NPC_VARIANT_COUNT = 18;
+
 const OUTDOOR_PERSONAS: NpcPersonaSpec[] = [
   {
     name: 'Raka Pratama',
@@ -120,6 +122,62 @@ const OUTDOOR_PERSONAS: NpcPersonaSpec[] = [
     defaultMood: 'friendly',
     defaultGoal: 'greet_passerby',
     openingThought: 'Lengkungan atap gonjong selalu menjadi penanda hangat bagi para perantau.',
+  },
+  {
+    name: 'Ayu Permatasari',
+    role: 'Arsitek Pencakar Langit',
+    personality: 'Inspired by Burj Nusantara megatall engineering, glass observatories, and sleek marble lobbies.',
+    defaultMood: 'happy',
+    defaultGoal: 'patrol_observe',
+    openingThought: 'Pemandangan dari observatorium kaca Menara Burj Nusantara sungguh memukau.',
+  },
+  {
+    name: 'Citra Maharani',
+    role: 'Desainer Busana Kota',
+    personality: 'Stylish, energetic, curates modern urban fashion and seasonal boutique displays.',
+    defaultMood: 'friendly',
+    defaultGoal: 'explore_shop',
+    openingThought: 'Palet warna bangunan modern hari ini serasi sekali dengan busana jalanan.',
+  },
+  {
+    name: 'Dewi Lestari',
+    role: 'Ahli Biologi Laut & Satwa',
+    personality: 'Gentle, enthusiastic about coral reefs, sea turtles, and the city zoo lagoons.',
+    defaultMood: 'happy',
+    defaultGoal: 'ponder_weather',
+    openingThought: 'Air laguna dan perairan teluk hari ini jernih—satwa laut terlihat aktif berenang.',
+  },
+  {
+    name: 'Anisa Wijaya',
+    role: 'Analis Penerbangan Sipil',
+    personality: 'Sharp, organized, loves watching twin-aisle airliners and regional turboprops at the airport.',
+    defaultMood: 'focused',
+    defaultGoal: 'patrol_observe',
+    openingThought: 'Jadwal lepas landas pesawat di tiga bandara internasional berjalan tertib.',
+  },
+  {
+    name: 'Rina Gunawan',
+    role: 'Koki Pastri At.mosphere',
+    personality: 'Warm, hospitable, prepares fine-dining desserts high above downtown clouds.',
+    defaultMood: 'happy',
+    defaultGoal: 'greet_passerby',
+    openingThought: 'Aroma kopi dan hidangan penutup di lantai atas siap menyambut pengunjung.',
+  },
+  {
+    name: 'Maya Putri',
+    role: 'Insinyur Struktur Menara',
+    personality: 'Confident, methodical, checks tower wind-damper tolerances and express elevator safety.',
+    defaultMood: 'focused',
+    defaultGoal: 'focus_work',
+    openingThought: 'Lift ekspres menara tertinggi meluncur halus dan stabil sampai dek puncak.',
+  },
+  {
+    name: 'Keiko Tan',
+    role: 'Kurator Galeri Digital',
+    personality: 'Thoughtful, aesthetic-minded, curates glowing downtown billboards and public art.',
+    defaultMood: 'curious',
+    defaultGoal: 'patrol_observe',
+    openingThought: 'Billboard kota tampil tajam dengan ilustrasi karya seniman lokal.',
   },
 ];
 

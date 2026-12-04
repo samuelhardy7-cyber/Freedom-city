@@ -27,8 +27,30 @@ export interface ConstructionSiteRig {
 export interface CityConstructionWorldRig {
   group: THREE.Group;
   sites: ConstructionSiteRig[];
-  update: (state: CityConstructionState, elapsed: number) => void;
+  update: (state: CityConstructionState, elapsed: number, playerX?: number, playerZ?: number) => void;
   dispose: () => void;
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const rad = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
 }
 
 function buildIslandMesh(
@@ -120,17 +142,46 @@ function buildIslandMesh(
   lanternR.position.set(isl.pier.minX + 0.6, isl.pier.y + 0.82, isl.pier.maxZ - 0.25);
   islandGroup.add(lanternL, lanternR);
 
-  // Tropical Island Palm Tree Clusters (4-part palms placed clear of center site pad)
+  // Paved stone plaza paths on expanded Landmark Island linking pier & 3 monuments
+  if (isl.plateauRadius > 24) {
+    const plazaMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.84, metalness: 0.04 }),
+    );
+    const mainProm = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(58, 0.06, 6.2)), plazaMat);
+    mainProm.position.set(isl.cx + 1, isl.plateauY + 0.03, isl.cz);
+    mainProm.receiveShadow = true;
+    const branchT = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.0, 0.06, 16.5)), plazaMat);
+    branchT.position.set(153, isl.plateauY + 0.03, 134);
+    const branchP = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.0, 0.06, 16.5)), plazaMat);
+    branchP.position.set(185, isl.plateauY + 0.03, 134);
+    const branchB = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.4, 0.06, 15.0)), plazaMat);
+    branchB.position.set(168, isl.plateauY + 0.03, 147);
+    islandGroup.add(mainProm, branchT, branchP, branchB);
+  }
+
+  // Tropical Island Palm Tree Clusters (placed clear of center site pad & landmarks)
   const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.12, 0.2, 3.6, 8));
   const frondGeo = trackGeo(new THREE.CapsuleGeometry(0.14, 1.5, 4, 8));
-  const palmOffsets: Array<[number, number, number]> = [
-    [-11.5, -10.5, 0.12],
-    [11.5, -10.2, -0.14],
-    [-10.8, 11.2, 0.16],
-    [11.2, 10.6, -0.11],
-    [0.5, -13.2, 0.08],
-    [13.4, 0.8, -0.12],
-  ];
+  const palmOffsets: Array<[number, number, number]> =
+    isl.plateauRadius > 24
+      ? [
+          [-27.5, -18.5, 0.12],
+          [0.0, -29.5, -0.1],
+          [29.5, -16.5, -0.14],
+          [-26.5, 19.5, 0.15],
+          [25.5, 19.5, -0.12],
+          [-16.0, 27.5, 0.09],
+          [16.0, 27.5, -0.09],
+          [31.0, 2.0, -0.11],
+        ]
+      : [
+          [-11.5, -10.5, 0.12],
+          [11.5, -10.2, -0.14],
+          [-10.8, 11.2, 0.16],
+          [11.2, 10.6, -0.11],
+          [0.5, -13.2, 0.08],
+          [13.4, 0.8, -0.12],
+        ];
   for (let i = 0; i < palmOffsets.length; i++) {
     const [dx, dz, lean] = palmOffsets[i];
     const palm = new THREE.Group();
@@ -239,53 +290,89 @@ function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
 
   // Facade stage: sleek modern glass curtain wall + aluminum architectural mullions + cantilevered canopy
   const facadeGroup = new THREE.Group();
-  const wallBox = new THREE.Mesh(tg(new THREE.BoxGeometry(coreW, 3.25, coreW)), facadeMat);
-  wallBox.position.y = 1.76;
-  const glassCurtain = new THREE.Mesh(
-    tg(new THREE.BoxGeometry(coreW + 0.08, 2.25, coreW + 0.08)),
-    glassMat,
-  );
-  glassCurtain.position.y = 1.9;
-  const finGeo = tg(new THREE.BoxGeometry(0.1, 3.25, 0.14));
-  for (let f = -1; f <= 1; f++) {
-    const fx = f * (coreW * 0.28);
-    const finFront = new THREE.Mesh(finGeo, trimMat);
-    finFront.position.set(fx, 1.76, coreW * 0.5 + 0.08);
-    const finBack = new THREE.Mesh(finGeo, trimMat);
-    finBack.position.set(fx, 1.76, -coreW * 0.5 - 0.08);
-    facadeGroup.add(finFront, finBack);
+  if (spec.isMegatall) {
+    // Burj-inspired Y-wing bundled-tube setback tiers during construction
+    const tierHeights = [2.6, 2.4, 2.1];
+    const tierRadii = [1.55, 1.15, 0.78];
+    let curY = 0.14;
+    for (let t = 0; t < tierHeights.length; t++) {
+      const h = tierHeights[t];
+      const r = tierRadii[t];
+      const core = new THREE.Mesh(tg(new THREE.CylinderGeometry(r * 0.58, r * 0.64, h, 6)), glassMat);
+      core.position.y = curY + h * 0.5;
+      facadeGroup.add(core);
+      for (let w = 0; w < 3; w++) {
+        const ang = (w * Math.PI * 2) / 3 + Math.PI * 0.5;
+        const wing = new THREE.Mesh(tg(new THREE.BoxGeometry(r * 0.56, h * 0.96, r * 1.1)), facadeMat);
+        wing.position.set(Math.cos(ang) * r * 0.48, curY + h * 0.48, Math.sin(ang) * r * 0.48);
+        wing.rotation.y = -ang + Math.PI * 0.5;
+        facadeGroup.add(wing);
+      }
+      const band = new THREE.Mesh(tg(new THREE.CylinderGeometry(r * 0.72, r * 0.72, 0.14, 6)), trimMat);
+      band.position.y = curY + h;
+      facadeGroup.add(band);
+      curY += h;
+    }
+  } else {
+    const wallBox = new THREE.Mesh(tg(new THREE.BoxGeometry(coreW, 3.25, coreW)), facadeMat);
+    wallBox.position.y = 1.76;
+    const glassCurtain = new THREE.Mesh(
+      tg(new THREE.BoxGeometry(coreW + 0.08, 2.25, coreW + 0.08)),
+      glassMat,
+    );
+    glassCurtain.position.y = 1.9;
+    const finGeo = tg(new THREE.BoxGeometry(0.1, 3.25, 0.14));
+    for (let f = -1; f <= 1; f++) {
+      const fx = f * (coreW * 0.28);
+      const finFront = new THREE.Mesh(finGeo, trimMat);
+      finFront.position.set(fx, 1.76, coreW * 0.5 + 0.08);
+      const finBack = new THREE.Mesh(finGeo, trimMat);
+      finBack.position.set(fx, 1.76, -coreW * 0.5 - 0.08);
+      facadeGroup.add(finFront, finBack);
+    }
+    const canopy = new THREE.Mesh(
+      tg(new THREE.BoxGeometry(coreW * 0.65, 0.16, 0.95)),
+      accentMat,
+    );
+    canopy.position.set(0, 1.38, coreW * 0.5 + 0.45);
+    const roofCap = new THREE.Mesh(
+      tg(new THREE.BoxGeometry(coreW + 0.35, 0.24, coreW + 0.35)),
+      trimMat,
+    );
+    roofCap.position.y = 3.5;
+    facadeGroup.add(wallBox, glassCurtain, canopy, roofCap);
   }
-  const canopy = new THREE.Mesh(
-    tg(new THREE.BoxGeometry(coreW * 0.65, 0.16, 0.95)),
-    accentMat,
-  );
-  canopy.position.set(0, 1.38, coreW * 0.5 + 0.45);
-  const roofCap = new THREE.Mesh(
-    tg(new THREE.BoxGeometry(coreW + 0.35, 0.24, coreW + 0.35)),
-    trimMat,
-  );
-  roofCap.position.y = 3.5;
-  facadeGroup.add(wallBox, glassCurtain, canopy, roofCap);
   group.add(facadeGroup);
 
-  // Completed stage: modern upper floor penthouse & glowing skyline crown
+  // Completed stage: modern upper floor penthouse & glowing skyline crown (or Burj spire crown)
   const crownGroup = new THREE.Group();
-  const upperW = coreW * 0.72;
-  const upperRoom = new THREE.Mesh(tg(new THREE.BoxGeometry(upperW, 1.7, upperW)), facadeMat);
-  upperRoom.position.y = 4.45;
-  const upperBand = new THREE.Mesh(
-    tg(new THREE.BoxGeometry(upperW + 0.08, 0.85, upperW + 0.08)),
-    glassMat,
-  );
-  upperBand.position.y = 4.55;
-  const skyCrown = new THREE.Mesh(
-    tg(new THREE.BoxGeometry(upperW + 0.22, 0.2, upperW + 0.22)),
-    accentMat,
-  );
-  skyCrown.position.y = 5.38;
-  const spire = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.08, 0.16, 0.9, 8)), accentMat);
-  spire.position.y = 5.9;
-  crownGroup.add(upperRoom, upperBand, skyCrown, spire);
+  if (spec.isMegatall) {
+    const upperCore = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.32, 0.52, 2.1, 6)), glassMat);
+    upperCore.position.y = 8.2;
+    const skyHalo = new THREE.Mesh(tg(new THREE.TorusGeometry(0.62, 0.07, 8, 18)), accentMat);
+    skyHalo.rotation.x = Math.PI * 0.5;
+    skyHalo.position.y = 9.25;
+    const spire = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.05, 0.18, 2.6, 8)), accentMat);
+    spire.position.y = 10.55;
+    crownGroup.add(upperCore, skyHalo, spire);
+  } else {
+    const upperW = coreW * 0.72;
+    const upperRoom = new THREE.Mesh(tg(new THREE.BoxGeometry(upperW, 1.7, upperW)), facadeMat);
+    upperRoom.position.y = 4.45;
+    const upperBand = new THREE.Mesh(
+      tg(new THREE.BoxGeometry(upperW + 0.08, 0.85, upperW + 0.08)),
+      glassMat,
+    );
+    upperBand.position.y = 4.55;
+    const skyCrown = new THREE.Mesh(
+      tg(new THREE.BoxGeometry(upperW + 0.22, 0.2, upperW + 0.22)),
+      accentMat,
+    );
+    skyCrown.position.y = 5.38;
+    const spire = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.08, 0.16, 0.9, 8)), accentMat);
+    spire.position.y = 5.9;
+    crownGroup.add(upperRoom, upperBand, skyCrown, spire);
+  }
   group.add(crownGroup);
 
   // Auto-Expansion Tier 2 Wing: Modern Annex Wing + Urban Greenery Planters (unlocked automatically at tier >= 2)
@@ -323,12 +410,13 @@ function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
   // Compact tower crane beside corner (animated rotating boom)
   const craneX = -spec.width * 0.5 + 0.25;
   const craneZ = -spec.depth * 0.5 + 0.25;
-  const craneMast = new THREE.Mesh(tg(new THREE.BoxGeometry(0.22, 5.8, 0.22)), stripeMat);
-  craneMast.position.set(craneX, 2.95, craneZ);
+  const craneH = spec.isMegatall ? 9.4 : 5.8;
+  const craneMast = new THREE.Mesh(tg(new THREE.BoxGeometry(0.22, craneH, 0.22)), stripeMat);
+  craneMast.position.set(craneX, craneH * 0.5 + 0.05, craneZ);
   group.add(craneMast);
 
   const craneBoomPivot = new THREE.Group();
-  craneBoomPivot.position.set(craneX, 5.85, craneZ);
+  craneBoomPivot.position.set(craneX, craneH + 0.05, craneZ);
   const boomArm = new THREE.Mesh(tg(new THREE.BoxGeometry(3.8, 0.16, 0.18)), stripeMat);
   boomArm.position.set(1.25, 0, 0);
   const cable = new THREE.Mesh(tg(new THREE.BoxGeometry(0.05, 1.45, 0.05)), steelMat);
@@ -357,7 +445,7 @@ function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
       });
       statusSprite = new THREE.Sprite(sMat);
       statusSprite.scale.set(3.6, 0.85, 1);
-      statusSprite.position.set(0, 6.75, 0);
+      statusSprite.position.set(0, spec.isMegatall ? 11.4 : 6.75, 0);
       group.add(statusSprite);
 
       let lastKey = '';
@@ -373,8 +461,7 @@ function createSiteRig(spec: CityConstructionSiteSpec): ConstructionSiteRig {
           ? 'rgba(16, 185, 129, 0.9)'
           : 'rgba(245, 158, 11, 0.88)';
         ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.roundRect(6, 6, 448, 96, 14);
+        drawRoundedRectPath(ctx, 6, 6, 448, 96, 14);
         ctx.fill();
         ctx.stroke();
 
@@ -487,8 +574,18 @@ export function createCityConstructionWorldRig(): CityConstructionWorldRig {
   return {
     group,
     sites,
-    update: (state, elapsed) => {
+    update: (state, elapsed, playerX, playerZ) => {
+      const hasPlayer = playerX !== undefined && playerZ !== undefined;
       for (const rig of sites) {
+        if (hasPlayer && elapsed > 0.05) {
+          const dx = rig.spec.x - (playerX as number);
+          const dz = rig.spec.z - (playerZ as number);
+          if (dx * dx + dz * dz > 260 * 260) {
+            rig.group.visible = false;
+            continue;
+          }
+        }
+        rig.group.visible = true;
         const siteState = state.sites[rig.spec.id];
         if (siteState) {
           rig.update(siteState, elapsed);

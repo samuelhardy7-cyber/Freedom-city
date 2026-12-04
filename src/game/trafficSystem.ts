@@ -2,7 +2,7 @@ import { dampValue, shortestAngleDelta } from './playerPhysics';
 import type { CityLayout, VehicleState } from './types';
 import { TRAFFIC_LANE_LOOPS, VEHICLE_SPECS } from './vehicleData';
 import { resolveVehicleWorldCollision } from './vehiclePhysics';
-import { CITY_LAYOUT, getGroundHeightAt } from './worldData';
+import { CITY_LAYOUT, forEachSpatialCollider, getGroundHeightAt } from './worldData';
 
 export interface IntersectionSignalState {
   /** 'ns' = North-South green, 'ew' = East-West green, 'all_red' = brief clearance */
@@ -121,14 +121,15 @@ function hasForwardBuildingCollider(
 ): boolean {
   const px = x + fwdX * probeDist;
   const pz = z + fwdZ * probeDist;
-  for (let i = 0; i < layout.colliders.length; i++) {
-    const b = layout.colliders[i];
-    if (b.kind !== 'building' && b.kind !== 'house' && b.kind !== 'container') continue;
+  let hit = false;
+  forEachSpatialCollider(layout.colliders, px - 1.2, px + 1.2, pz - 1.2, pz + 1.2, (b) => {
+    if (b.kind !== 'building' && b.kind !== 'house' && b.kind !== 'container') return;
     if (px >= b.minX - 1.1 && px <= b.maxX + 1.1 && pz >= b.minZ - 1.1 && pz <= b.maxZ + 1.1) {
-      return true;
+      hit = true;
+      return false;
     }
-  }
-  return false;
+  });
+  return hit;
 }
 
 export function stepTrafficAndPolice(

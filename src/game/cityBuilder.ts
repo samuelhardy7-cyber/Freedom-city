@@ -30,7 +30,7 @@ export interface BuiltCity {
   buildingWindowMats: THREE.MeshStandardMaterial[];
   roadMat: THREE.MeshStandardMaterial;
   exteriorDoors: Map<string, ExteriorDoorRig>;
-  updateEnvironment: (elapsedTime: number) => void;
+  updateEnvironment: (elapsedTime: number, playerX?: number, playerZ?: number) => void;
   dispose: () => void;
 }
 
@@ -1778,8 +1778,12 @@ export function buildCityScene(
 
   // 6. Composite 3D Modern Buildings (Skyscrapers, Offices, Mall, Store, Apartments, Clean-Tech Warehouses, Restaurants)
   const buildUrbanBuilding = (b: BuildingSpec) => {
+    const isIslandLandmark =
+      b.style === 'megatall_petronas' ||
+      b.style === 'megatall_taipei101' ||
+      b.style === 'temple_borobudur';
     const bGroup = new THREE.Group();
-    bGroup.position.set(b.x, layout.sidewalkHeight, b.z);
+    bGroup.position.set(b.x, isIslandLandmark ? 0.28 : layout.sidewalkHeight, b.z);
 
     if (b.style === 'store') {
       const wallMat = trackMat(
@@ -2435,6 +2439,737 @@ export function buildCityScene(
       solar.position.set(b.width * 0.22, b.height + 0.65, b.depth * 0.14);
       solar.rotation.x = 0.2;
       bGroup.add(pent, solar);
+
+      group.add(bGroup);
+      return;
+    }
+
+    if (b.style === 'megatall_burj') {
+      // Sculpted Y-Wing Bundled-Tube Megatall Tower (Menara Burj Nusantara: 138m Skydeck + 172m Telescoping Spire)
+      const skyGlassMat = trackMat(
+        new THREE.MeshPhysicalMaterial({
+          color: 0xdbeafe,
+          map: textures.buildingWindowMap,
+          emissive: 0x38bdf8,
+          emissiveMap: textures.buildingWindowMap,
+          emissiveIntensity: 0.24,
+          roughness: 0.14,
+          metalness: 0.68,
+          clearcoat: 0.92,
+          clearcoatRoughness: 0.08,
+        }),
+      );
+      buildingWindowMats.push(skyGlassMat as unknown as THREE.MeshStandardMaterial);
+
+      const titaniumMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.22, metalness: 0.86 }),
+      );
+      const champagneGoldMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0xfcd34d,
+          emissive: 0xd97706,
+          emissiveIntensity: 0.35,
+          roughness: 0.22,
+          metalness: 0.78,
+        }),
+      );
+      const spineGlowMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0x7dd3fc,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 0.85,
+          roughness: 0.2,
+          metalness: 0.4,
+        }),
+      );
+
+      // 1. Grand Hexagonal Marble & Glass Arrival Podium (0 .. 8.5m)
+      const podiumBase = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(9.4, 9.8, 2.2, 6)),
+        titaniumMat,
+      );
+      podiumBase.position.y = 1.1;
+      podiumBase.receiveShadow = enableShadows;
+      bGroup.add(podiumBase);
+
+      const lobbyRing = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(8.9, 9.2, 6.2, 6)),
+        modernCurtainGlassMat,
+      );
+      lobbyRing.position.y = 4.6;
+      lobbyRing.castShadow = enableShadows;
+      bGroup.add(lobbyRing);
+
+      // Grand Cantilevered South Entrance Porte-Cochere (z = +9.8m)
+      const canopyDeck = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(8.6, 0.32, 3.2)),
+        titaniumMat,
+      );
+      canopyDeck.position.set(0, 4.15, b.depth * 0.5 + 0.95);
+      const canopyGlow = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(8.2, 0.14, 0.26)),
+        champagneGoldMat,
+      );
+      canopyGlow.position.set(0, 4.15, b.depth * 0.5 + 2.52);
+      const portColGeo = trackGeo(new THREE.CylinderGeometry(0.22, 0.28, 4.15, 10));
+      for (const px of [-3.6, 3.6]) {
+        const col = new THREE.Mesh(portColGeo, champagneGoldMat);
+        col.position.set(px, 2.08, b.depth * 0.5 + 1.9);
+        bGroup.add(col);
+      }
+      bGroup.add(canopyDeck, canopyGlow);
+
+      // 2. Central Hexagonal Core + 5 Graceful Setback Y-Wing Tiers (0 .. 138m)
+      const coreHex = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(6.5, 7.6, b.height, 6)),
+        skyGlassMat,
+      );
+      coreHex.position.y = b.height * 0.5;
+      coreHex.castShadow = enableShadows;
+      coreHex.receiveShadow = enableShadows;
+      bGroup.add(coreHex);
+
+      // 3 Radiating Y-Wings at 90deg (South plaza), 210deg (NW), 330deg (NE)
+      const wingAngles = [Math.PI * 0.5, Math.PI * 0.5 + (Math.PI * 2) / 3, Math.PI * 0.5 + (Math.PI * 4) / 3];
+      const tierDefs: Array<{ h: number; reach: number; width: number }> = [
+        { h: 32, reach: 9.5, width: 5.4 },
+        { h: 60, reach: 8.4, width: 4.6 },
+        { h: 88, reach: 7.4, width: 3.9 },
+        { h: 114, reach: 6.5, width: 3.3 },
+        { h: 134, reach: 5.7, width: 2.7 },
+      ];
+
+      for (let wi = 0; wi < wingAngles.length; wi++) {
+        const ang = wingAngles[wi];
+        const dirX = Math.cos(ang);
+        const dirZ = Math.sin(ang);
+        for (let ti = 0; ti < tierDefs.length; ti++) {
+          const td = tierDefs[ti];
+          const wingLen = td.reach * 0.72;
+          const wingMid = td.reach * 0.44;
+          const wingMesh = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(td.width, td.h, wingLen)),
+            skyGlassMat,
+          );
+          wingMesh.position.set(dirX * wingMid, td.h * 0.5, dirZ * wingMid);
+          wingMesh.rotation.y = -ang + Math.PI * 0.5;
+          if (ti === 0) wingMesh.castShadow = enableShadows;
+          bGroup.add(wingMesh);
+
+          // Metallic titanium bullnose rib along wing outer edge
+          const ribMesh = new THREE.Mesh(
+            trackGeo(new THREE.CylinderGeometry(0.44, 0.56, td.h + 0.4, 8)),
+            titaniumMat,
+          );
+          ribMesh.position.set(dirX * td.reach * 0.82, td.h * 0.5, dirZ * td.reach * 0.82);
+          bGroup.add(ribMesh);
+
+          // Illuminated setback terrace ring collar
+          const terraceCap = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(td.width + 0.36, 0.42, wingLen + 0.36)),
+            ti % 2 === 0 ? champagneGoldMat : spineGlowMat,
+          );
+          terraceCap.position.set(dirX * wingMid, td.h + 0.21, dirZ * wingMid);
+          terraceCap.rotation.y = -ang + Math.PI * 0.5;
+          bGroup.add(terraceCap);
+        }
+
+        // Full-height illuminated vertical skyline spine fin on each Y-wing
+        const spineFin = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.24, b.height - 6, 0.32)),
+          spineGlowMat,
+        );
+        spineFin.position.set(dirX * 5.8, (b.height - 6) * 0.5 + 3, dirZ * 5.8);
+        spineFin.rotation.y = -ang + Math.PI * 0.5;
+        bGroup.add(spineFin);
+      }
+
+      // Horizontal brushed aluminum sky-belt ribs every 14m
+      for (let by = 14; by < b.height - 4; by += 14) {
+        const belt = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(7.05, 7.05, 0.38, 6)),
+          titaniumMat,
+        );
+        belt.position.y = by;
+        bGroup.add(belt);
+      }
+
+      // 3. Summit Skydeck Crown (13.0 x 13.0 flat pad at y = 138m supporting roof_burj_nusantara)
+      const crownSlab = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(13.2, 1.8, 13.2)),
+        titaniumMat,
+      );
+      crownSlab.position.y = b.height - 0.9;
+      crownSlab.receiveShadow = enableShadows;
+      const crownHalo = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(13.6, 0.52, 13.6)),
+        spineGlowMat,
+      );
+      crownHalo.position.y = b.height - 1.95;
+      bGroup.add(crownSlab, crownHalo);
+
+      // 4. Telescoping Spire Pinnacle reaching 188m (World's Tallest!) at NW crown shoulder (-4.8, -4.8) clear of helipad & stairhouse
+      const spX = -4.8;
+      const spZ = -4.8;
+      const spirePodium = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(1.15, 1.65, 5.5, 8)),
+        titaniumMat,
+      );
+      spirePodium.position.set(spX, b.height + 2.75, spZ);
+      const spireLower = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.62, 1.05, 11.5, 8)),
+        titaniumMat,
+      );
+      spireLower.position.set(spX, b.height + 10.5, spZ);
+      const spireMid = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.28, 0.58, 10.5, 8)),
+        champagneGoldMat,
+      );
+      spireMid.position.set(spX, b.height + 20.5, spZ);
+      const spireNeedle = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.06, 0.24, 11.5, 8)),
+        titaniumMat,
+      );
+      spireNeedle.position.set(spX, b.height + 30.25, spZ);
+      const spireRing = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(1.35, 0.16, 8, 20)),
+        spineGlowMat,
+      );
+      spireRing.rotation.x = Math.PI * 0.5;
+      spireRing.position.set(spX, b.height + 5.6, spZ);
+      const summitBeacon = new THREE.Mesh(
+        trackGeo(new THREE.SphereGeometry(0.45, 10, 8)),
+        trackMat(
+          new THREE.MeshStandardMaterial({
+            color: 0xffedd5,
+            emissive: 0xff6b2b,
+            emissiveIntensity: 1.85,
+          }),
+        ),
+      );
+      summitBeacon.position.set(spX, b.height + 36.0, spZ); // 152 + 36 = 188m!
+      bGroup.add(spirePodium, spireLower, spireMid, spireNeedle, spireRing, summitBeacon);
+
+      // 5. Illuminated "BURJ NUSANTARA" Signage over South entrance & crown
+      const bnCanvas = document.createElement('canvas');
+      bnCanvas.width = 512;
+      bnCanvas.height = 128;
+      const bnCtx = bnCanvas.getContext('2d');
+      if (bnCtx) {
+        bnCtx.fillStyle = '#090f1d';
+        bnCtx.fillRect(0, 0, 512, 128);
+        bnCtx.strokeStyle = '#fbbf24';
+        bnCtx.lineWidth = 6;
+        bnCtx.strokeRect(6, 6, 500, 116);
+        bnCtx.fillStyle = '#f8fafc';
+        bnCtx.font = 'bold 42px Inter, system-ui, sans-serif';
+        bnCtx.textAlign = 'center';
+        bnCtx.textBaseline = 'middle';
+        bnCtx.fillText('BURJ NUSANTARA', 256, 48);
+        bnCtx.fillStyle = '#38bdf8';
+        bnCtx.font = 'bold 22px Inter, system-ui, sans-serif';
+        bnCtx.fillText('188M · WORLD TALLEST TOWER', 256, 92);
+      }
+      const bnTex = trackTex(new THREE.CanvasTexture(bnCanvas));
+      const bnSignMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          map: bnTex,
+          emissive: 0xe0f2fe,
+          emissiveMap: bnTex,
+          emissiveIntensity: 0.85,
+          roughness: 0.25,
+        }),
+      );
+      const canopySign = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(6.4, 1.32, 0.24)),
+        bnSignMat,
+      );
+      canopySign.position.set(0, 5.15, b.depth * 0.5 + 1.15);
+      const crownSign = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(9.6, 2.1, 0.28)),
+        bnSignMat,
+      );
+      crownSign.position.set(0, b.height - 4.2, 6.95);
+      bGroup.add(canopySign, crownSign);
+
+      group.add(bGroup);
+      return;
+    }
+
+    if (b.style === 'megatall_taipei101') {
+      // Sculpted 8-Tier Bamboo Pagoda Megatall Tower (Taipei 101: 136m Skydeck + 168m Pinnacle Spire)
+      const jadeGlassMat = trackMat(
+        new THREE.MeshPhysicalMaterial({
+          color: 0x6ee7b7,
+          map: textures.buildingWindowMap,
+          emissive: 0x0d9488,
+          emissiveMap: textures.buildingWindowMap,
+          emissiveIntensity: 0.28,
+          roughness: 0.14,
+          metalness: 0.65,
+          clearcoat: 0.9,
+          clearcoatRoughness: 0.08,
+        }),
+      );
+      buildingWindowMats.push(jadeGlassMat as unknown as THREE.MeshStandardMaterial);
+
+      const bronzeGoldMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          emissive: 0xb45309,
+          emissiveIntensity: 0.35,
+          roughness: 0.28,
+          metalness: 0.78,
+        }),
+      );
+      const jadeSteelMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.28, metalness: 0.82 }),
+      );
+      const pagodaTrimMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0x5eead4,
+          emissive: 0x14b8a6,
+          emissiveIntensity: 0.72,
+          roughness: 0.22,
+          metalness: 0.45,
+        }),
+      );
+
+      // 1. Tapering Podium Base (0 .. 22m)
+      const baseFrustum = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(5.6, 8.6, 22, 4)),
+        jadeGlassMat,
+      );
+      baseFrustum.rotation.y = Math.PI * 0.25;
+      baseFrustum.position.y = 11;
+      baseFrustum.castShadow = enableShadows;
+      baseFrustum.receiveShadow = enableShadows;
+      bGroup.add(baseFrustum);
+
+      const podiumCollar = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(13.6, 0.7, 13.6)),
+        jadeSteelMat,
+      );
+      podiumCollar.position.y = 0.35;
+      const canopy = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(6.8, 0.3, 2.8)),
+        bronzeGoldMat,
+      );
+      canopy.position.set(0, 3.85, b.depth * 0.5 + 0.6);
+      bGroup.add(podiumCollar, canopy);
+
+      // 2. 8 Stacked Outward-Flaring Bamboo Pagoda Modules (22m .. 122m)
+      const moduleStartY = 22;
+      const moduleH = 12.4;
+      for (let m = 0; m < 8; m++) {
+        const yMid = moduleStartY + (m + 0.5) * moduleH;
+        const scaleShrink = 1 - m * 0.032;
+        const rBot = 5.4 * scaleShrink;
+        const rTop = 6.95 * scaleShrink;
+
+        const seg = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(rTop, rBot, moduleH - 0.5, 4)),
+          jadeGlassMat,
+        );
+        seg.rotation.y = Math.PI * 0.25;
+        seg.position.y = yMid;
+        if (m < 2) seg.castShadow = enableShadows;
+        bGroup.add(seg);
+
+        // Glowing pagoda cornice collar + corner ruyi scrolls at top of every tier
+        const topRim = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(rTop + 0.25, rTop + 0.15, 0.65, 4)),
+          m % 2 === 0 ? pagodaTrimMat : bronzeGoldMat,
+        );
+        topRim.rotation.y = Math.PI * 0.25;
+        topRim.position.y = yMid + moduleH * 0.5 - 0.1;
+        bGroup.add(topRim);
+
+        // Signature Giant Golden Ruyi Coin Medallion on lower waist
+        if (m === 0) {
+          for (const [mx, mz, ry] of [
+            [0, 5.1, 0],
+            [0, -5.1, Math.PI],
+            [5.1, 0, Math.PI * 0.5],
+            [-5.1, 0, -Math.PI * 0.5],
+          ]) {
+            const coin = new THREE.Mesh(
+              trackGeo(new THREE.TorusGeometry(1.45, 0.22, 8, 20)),
+              bronzeGoldMat,
+            );
+            coin.position.set(mx, moduleStartY + 1.8, mz);
+            coin.rotation.y = ry;
+            bGroup.add(coin);
+          }
+        }
+      }
+
+      // 3. Upper Observatory Crown & Walkable 136m Skydeck Pad
+      const crownBody = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(5.6, 5.1, 14.5, 8)),
+        jadeGlassMat,
+      );
+      crownBody.position.y = 128.5;
+      const crownPad = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(12.2, 1.4, 12.2)),
+        jadeSteelMat,
+      );
+      crownPad.position.y = b.height - 0.7;
+      crownPad.receiveShadow = enableShadows;
+      bGroup.add(crownBody, crownPad);
+
+      // 4. Stepped Observatory Spire to 168m on NW shoulder (-4.2, -4.2) clear of helipad & stairhouse
+      const spX = -4.2;
+      const spZ = -4.2;
+      const spireBase = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.6, 8.0, 2.6)),
+        jadeSteelMat,
+      );
+      spireBase.position.set(spX, b.height + 4.0, spZ);
+      const spireMid = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.55, 1.15, 11.5, 8)),
+        bronzeGoldMat,
+      );
+      spireMid.position.set(spX, b.height + 13.5, spZ);
+      const spireNeedle = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.08, 0.35, 12.5, 8)),
+        pagodaTrimMat,
+      );
+      spireNeedle.position.set(spX, b.height + 25.5, spZ);
+      const beacon = new THREE.Mesh(
+        trackGeo(new THREE.SphereGeometry(0.4, 10, 8)),
+        trackMat(
+          new THREE.MeshStandardMaterial({ color: 0x99f6e4, emissive: 0x10b981, emissiveIntensity: 1.85 }),
+        ),
+      );
+      beacon.position.set(spX, b.height + 32.0, spZ); // 136 + 32 = 168m!
+      bGroup.add(spireBase, spireMid, spireNeedle, beacon);
+
+      // 5. Entrance Marquee Signage
+      const tCanvas = document.createElement('canvas');
+      tCanvas.width = 512;
+      tCanvas.height = 128;
+      const tCtx = tCanvas.getContext('2d');
+      if (tCtx) {
+        tCtx.fillStyle = '#042f2e';
+        tCtx.fillRect(0, 0, 512, 128);
+        tCtx.strokeStyle = '#fbbf24';
+        tCtx.lineWidth = 6;
+        tCtx.strokeRect(6, 6, 500, 116);
+        tCtx.fillStyle = '#f8fafc';
+        tCtx.font = 'bold 42px Inter, system-ui, sans-serif';
+        tCtx.textAlign = 'center';
+        tCtx.textBaseline = 'middle';
+        tCtx.fillText('TAIPEI 101 TOWER', 256, 48);
+        tCtx.fillStyle = '#5eead4';
+        tCtx.font = 'bold 22px Inter, system-ui, sans-serif';
+        tCtx.fillText('168M · BAMBOO SKYLINE & TMD', 256, 92);
+      }
+      const tTex = trackTex(new THREE.CanvasTexture(tCanvas));
+      const tSignMat = trackMat(
+        new THREE.MeshStandardMaterial({ map: tTex, emissive: 0x99f6e4, emissiveMap: tTex, emissiveIntensity: 0.78 }),
+      );
+      const tSign = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.6, 1.15, 0.22)), tSignMat);
+      tSign.position.set(0, 4.7, b.depth * 0.5 + 0.9);
+      bGroup.add(tSign);
+
+      group.add(bGroup);
+      return;
+    }
+
+    if (b.style === 'megatall_petronas') {
+      // Sculpted Twin Octagonal-Star Petronas Towers + Double-Deck Skybridge + Twin 154m Spires
+      const chromeSteelMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.22, metalness: 0.88 }),
+      );
+      const petronasGlassMat = trackMat(
+        new THREE.MeshPhysicalMaterial({
+          color: 0xbae6fd,
+          map: textures.buildingWindowMap,
+          emissive: 0x0284c7,
+          emissiveMap: textures.buildingWindowMap,
+          emissiveIntensity: 0.26,
+          roughness: 0.14,
+          metalness: 0.72,
+          clearcoat: 0.9,
+        }),
+      );
+      buildingWindowMats.push(petronasGlassMat as unknown as THREE.MeshStandardMaterial);
+
+      const bridgeAccentMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0ea5e9,
+          emissiveIntensity: 0.72,
+          roughness: 0.24,
+          metalness: 0.55,
+        }),
+      );
+
+      // 1. Suria Concourse Grand Podium uniting Twin Towers at Street Plaza (0 .. 11m)
+      const suriaPodium = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(19.0, 9.5, 10.0)),
+        petronasGlassMat,
+      );
+      suriaPodium.position.y = 4.75;
+      suriaPodium.castShadow = enableShadows;
+      suriaPodium.receiveShadow = enableShadows;
+      const podiumCanopy = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(9.2, 0.34, 3.0)),
+        chromeSteelMat,
+      );
+      podiumCanopy.position.set(0, 3.9, b.depth * 0.5 + 0.8);
+      bGroup.add(suriaPodium, podiumCanopy);
+
+      // 2. Twin Octagonal-Star Towers centered at x = -6.0 and x = +6.0
+      const buildPetronasShaft = (tx: number) => {
+        const tierHeights: Array<[number, number, number]> = [
+          [0, 44, 4.15],
+          [44, 78, 3.65],
+          [78, 106, 3.1],
+          [106, b.height, 2.55],
+        ];
+        for (const [y0, y1, rad] of tierHeights) {
+          const th = y1 - y0;
+          const midY = (y0 + y1) * 0.5;
+          // Rotated dual square cores forming iconic 8-point Malaysian Islamic Rub el Hizb star
+          const coreA = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(rad * 1.65, th, rad * 1.65)),
+            petronasGlassMat,
+          );
+          coreA.position.set(tx, midY, 0);
+          const coreB = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(rad * 1.65, th, rad * 1.65)),
+            chromeSteelMat,
+          );
+          coreB.position.set(tx, midY, 0);
+          coreB.rotation.y = Math.PI * 0.25;
+          bGroup.add(coreA, coreB);
+
+          // Metallic setback collar
+          const collar = new THREE.Mesh(
+            trackGeo(new THREE.CylinderGeometry(rad * 1.18, rad * 1.2, 0.65, 8)),
+            chromeSteelMat,
+          );
+          collar.position.set(tx, y1 - 0.3, 0);
+          bGroup.add(collar);
+        }
+
+        // Pinnacle Dome & Spire on NE/NW outer corners (leaving East tower center clear for Helipad)
+        const spOffZ = -2.8;
+        const spireBase = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(0.95, 1.75, 8.0, 8)),
+          chromeSteelMat,
+        );
+        spireBase.position.set(tx, b.height + 4.0, spOffZ);
+        const spireTip = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(0.08, 0.65, 18.0, 8)),
+          bridgeAccentMat,
+        );
+        spireTip.position.set(tx, b.height + 17.0, spOffZ);
+        const spireLight = new THREE.Mesh(
+          trackGeo(new THREE.SphereGeometry(0.36, 8, 8)),
+          trackMat(new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 1.8 })),
+        );
+        spireLight.position.set(tx, b.height + 26.0, spOffZ); // 128 + 26 = 154m!
+        bGroup.add(spireBase, spireTip, spireLight);
+      };
+
+      buildPetronasShaft(-6.0);
+      buildPetronasShaft(6.0);
+
+      // 3. Signature Double-Deck Skybridge at y = 52 .. 60m + Diagonal Arch Struts
+      const skybridgeDeck1 = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(11.4, 2.2, 3.6)),
+        petronasGlassMat,
+      );
+      skybridgeDeck1.position.set(0, 54.0, 0);
+      const skybridgeDeck2 = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(11.4, 2.2, 3.6)),
+        chromeSteelMat,
+      );
+      skybridgeDeck2.position.set(0, 56.6, 0);
+      const skybridgeTrim = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(11.6, 0.45, 3.8)),
+        bridgeAccentMat,
+      );
+      skybridgeTrim.position.set(0, 58.0, 0);
+      bGroup.add(skybridgeDeck1, skybridgeDeck2, skybridgeTrim);
+
+      // Angled twin V-struts anchoring Skybridge down onto both towers at y = 38m -> 53m
+      const strutLen = Math.hypot(6.0, 15.0);
+      const strutSlope = Math.atan2(6.0, 15.0);
+      const strutGeo = trackGeo(new THREE.CylinderGeometry(0.34, 0.42, strutLen, 8));
+      const strutL = new THREE.Mesh(strutGeo, chromeSteelMat);
+      strutL.position.set(-3.0, 45.5, 0);
+      strutL.rotation.z = -strutSlope;
+      const strutR = new THREE.Mesh(strutGeo, chromeSteelMat);
+      strutR.position.set(3.0, 45.5, 0);
+      strutR.rotation.z = strutSlope;
+      bGroup.add(strutL, strutR);
+
+      // 4. Walkable Upper Crown Linking Deck at y = 128m (supporting roof_petronas_twin_towers)
+      const crownLink = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(18.8, 1.5, 9.2)),
+        chromeSteelMat,
+      );
+      crownLink.position.y = b.height - 0.75;
+      crownLink.receiveShadow = enableShadows;
+      bGroup.add(crownLink);
+
+      // 5. Entrance Marquee Signage
+      const pCanvas = document.createElement('canvas');
+      pCanvas.width = 512;
+      pCanvas.height = 128;
+      const pCtx = pCanvas.getContext('2d');
+      if (pCtx) {
+        pCtx.fillStyle = '#0f172a';
+        pCtx.fillRect(0, 0, 512, 128);
+        pCtx.strokeStyle = '#38bdf8';
+        pCtx.lineWidth = 6;
+        pCtx.strokeRect(6, 6, 500, 116);
+        pCtx.fillStyle = '#f8fafc';
+        pCtx.font = 'bold 40px Inter, system-ui, sans-serif';
+        pCtx.textAlign = 'center';
+        pCtx.textBaseline = 'middle';
+        pCtx.fillText('MENARA PETRONAS', 256, 48);
+        pCtx.fillStyle = '#38bdf8';
+        pCtx.font = 'bold 22px Inter, system-ui, sans-serif';
+        pCtx.fillText('154M · TWIN TOWERS & SKYBRIDGE', 256, 92);
+      }
+      const pTex = trackTex(new THREE.CanvasTexture(pCanvas));
+      const pSignMat = trackMat(
+        new THREE.MeshStandardMaterial({ map: pTex, emissive: 0xbae6fd, emissiveMap: pTex, emissiveIntensity: 0.78 }),
+      );
+      const pSign = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.4, 1.2, 0.22)), pSignMat);
+      pSign.position.set(0, 4.9, b.depth * 0.5 + 1.0);
+      bGroup.add(pSign);
+
+      group.add(bGroup);
+      return;
+    }
+
+    if (b.style === 'temple_borobudur') {
+      // Monumental Volcanic Andesite Candi Borobudur (Stepped Terraces + Bell Stupas + Central Summit Dome)
+      const andesiteDarkMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.94, metalness: 0.04 }),
+      );
+      const andesiteMidMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9, metalness: 0.05 }),
+      );
+      const warmStoneMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.86 }),
+      );
+      const templeLanternMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 1.05 }),
+      );
+
+      // 1. 5 Receding Square Kamadhatu & Rupadhatu Terraces (0 .. 11.2m)
+      const tiers: Array<[number, number, number]> = [
+        [18.0, 2.2, 1.1],
+        [16.0, 2.1, 3.25],
+        [14.2, 2.1, 5.35],
+        [12.4, 2.1, 7.45],
+        [10.8, 2.1, 9.55],
+      ];
+      const miniStupaGeo = trackGeo(new THREE.ConeGeometry(0.28, 0.72, 8));
+      for (let ti = 0; ti < tiers.length; ti++) {
+        const [tw, th, ty] = tiers[ti];
+        const slab = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(tw, th, tw)),
+          ti % 2 === 0 ? andesiteDarkMat : andesiteMidMat,
+        );
+        slab.position.y = ty;
+        slab.castShadow = enableShadows;
+        slab.receiveShadow = enableShadows;
+        bGroup.add(slab);
+
+        // Decorative corner mini stupas on every terrace edge
+        const half = tw * 0.5 - 0.38;
+        for (const [sx, sz] of [
+          [-half, -half],
+          [half, -half],
+          [-half, half],
+          [half, half],
+        ]) {
+          const ms = new THREE.Mesh(miniStupaGeo, warmStoneMat);
+          ms.position.set(sx, ty + th * 0.5 + 0.34, sz);
+          bGroup.add(ms);
+        }
+      }
+
+      // 2. North Entrance Sanctuary Portal (facing Central Plaza at -Z) + Cardinal Relief Stair Projections
+      for (const [px, pz, rot] of [
+        [0, -9.05, 0],
+        [0, 9.05, Math.PI],
+        [9.05, 0, -Math.PI * 0.5],
+        [-9.05, 0, Math.PI * 0.5],
+      ]) {
+        const gateArch = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(3.1, 3.6, 0.9)),
+          andesiteMidMat,
+        );
+        gateArch.position.set(px, 1.8, pz);
+        gateArch.rotation.y = rot;
+        bGroup.add(gateArch);
+      }
+      const lanternGeo = trackGeo(new THREE.SphereGeometry(0.24, 8, 8));
+      for (const lx of [-2.2, 2.2]) {
+        const lt = new THREE.Mesh(lanternGeo, templeLanternMat);
+        lt.position.set(lx, 2.9, -9.4);
+        bGroup.add(lt);
+      }
+
+      // 3. 3 Circular Arupadhatu Upper Terraces (11.2 .. 14.0m) + Walkable Summit Deck
+      for (const [rad, ch, cy] of [
+        [5.6, 1.1, 11.15],
+        [4.5, 1.1, 12.25],
+        [3.4, 1.1, 13.35],
+      ]) {
+        const circ = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(rad, rad + 0.25, ch, 24)),
+          warmStoneMat,
+        );
+        circ.position.y = cy;
+        circ.receiveShadow = enableShadows;
+        bGroup.add(circ);
+      }
+
+      // Ring of 16 Perforated Bell-Shaped Stupas ("Stupa Berterawang") around upper terraces
+      const stupaDrumGeo = trackGeo(new THREE.CylinderGeometry(0.42, 0.52, 0.78, 10));
+      const stupaDomeGeo = trackGeo(new THREE.SphereGeometry(0.42, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55));
+      const stupaSpireGeo = trackGeo(new THREE.ConeGeometry(0.14, 0.52, 8));
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        const r = 4.95;
+        const sx = Math.cos(ang) * r;
+        const sz = Math.sin(ang) * r;
+        const drum = new THREE.Mesh(stupaDrumGeo, andesiteMidMat);
+        drum.position.set(sx, 12.05, sz);
+        const dome = new THREE.Mesh(stupaDomeGeo, warmStoneMat);
+        dome.position.set(sx, 12.42, sz);
+        const harmika = new THREE.Mesh(stupaSpireGeo, andesiteDarkMat);
+        harmika.position.set(sx, 12.92, sz);
+        bGroup.add(drum, dome, harmika);
+      }
+
+      // Central Grand Summit Stupa rising cleanly above Walkable Summit Pad (14.0 .. 18.4m)
+      const mainBase = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(1.7, 2.15, 1.8, 16)),
+        andesiteMidMat,
+      );
+      mainBase.position.y = b.height + 0.9;
+      const mainDome = new THREE.Mesh(
+        trackGeo(new THREE.SphereGeometry(1.65, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)),
+        warmStoneMat,
+      );
+      mainDome.position.y = b.height + 1.75;
+      const mainFinial = new THREE.Mesh(
+        trackGeo(new THREE.ConeGeometry(0.42, 1.8, 10)),
+        andesiteDarkMat,
+      );
+      mainFinial.position.y = b.height + 3.9; // ~18.2m apex!
+      bGroup.add(mainBase, mainDome, mainFinial);
 
       group.add(bGroup);
       return;
@@ -3945,6 +4680,9 @@ export function buildCityScene(
 
     if (roof.hasHelipad) {
       const helipadCoords: Record<string, [number, number, number]> = {
+        burj_nusantara: [21.0, -63.0, 3.6],
+        taipei_101: [151.6, 124.2, 3.3],
+        petronas_twin_towers: [191.0, 123.0, 3.2],
         freedom_tower: [-26.2, -25.4, 3.5],
         ind_warehouse: [69.8, -17.5, 3.0],
         c2_emerald_tower: [299.2, -24.5, 3.2],
@@ -4940,13 +5678,22 @@ export function buildCityScene(
     buildingWindowMats,
     roadMat,
     exteriorDoors,
-    updateEnvironment: (elapsedTime: number) => {
+    updateEnvironment: (elapsedTime: number, playerX?: number, playerZ?: number) => {
       bayShaderUniforms.uTime.value = elapsedTime;
       textures.waterBumpMap.offset.x = (elapsedTime * 0.045) % 1;
       textures.waterBumpMap.offset.y = -(elapsedTime * 0.075) % 1;
       channelFoamTex.offset.y = -(elapsedTime * 0.32) % 1;
       channelFoamTex.offset.x = Math.sin(elapsedTime * 0.4) * 0.08;
       shoreFoamTex.offset.y = (elapsedTime * 0.12) % 1;
+
+      const hasPlayer = playerX !== undefined && playerZ !== undefined;
+      const marineCullSq = 250 * 250;
+      const inRange = (wx: number, wz: number, maxSq = marineCullSq) => {
+        if (!hasPlayer) return true;
+        const dx = wx - (playerX as number);
+        const dz = wz - (playerZ as number);
+        return dx * dx + dz * dz <= maxSq;
+      };
 
       for (let i = 0; i < shoreWaveBands.length; i++) {
         const sw = shoreWaveBands[i];
@@ -4970,6 +5717,7 @@ export function buildCityScene(
       }
       for (let i = 0; i < sailboats.length; i++) {
         const s = sailboats[i];
+        if (!inRange(s.group.position.x, s.group.position.z, 340 * 340)) continue;
         s.group.position.y = s.baseY + Math.sin(elapsedTime * 1.35 + s.phase) * 0.14;
         s.group.rotation.z = Math.sin(elapsedTime * 1.1 + s.phase) * 0.045;
       }
@@ -4982,6 +5730,9 @@ export function buildCityScene(
       }
       for (let i = 0; i < underwaterFishSchools.length; i++) {
         const school = underwaterFishSchools[i];
+        const active = inRange(school.pivot.position.x, school.pivot.position.z);
+        school.pivot.visible = active;
+        if (!active) continue;
         school.pivot.rotation.y = elapsedTime * school.speed + school.phase;
         school.pivot.position.y += Math.sin(elapsedTime * 1.2 + i) * 0.002;
         for (let f = 0; f < school.fishFins.length; f++) {
@@ -4990,6 +5741,9 @@ export function buildCityScene(
       }
       for (let i = 0; i < underwaterMantas.length; i++) {
         const m = underwaterMantas[i];
+        const active = inRange(m.centerX, m.centerZ);
+        m.group.visible = active;
+        if (!active) continue;
         const a = elapsedTime * m.speed + m.phase;
         const nx = m.centerX + Math.cos(a) * m.radiusX;
         const nz = m.centerZ + Math.sin(a) * m.radiusZ;
@@ -5003,11 +5757,13 @@ export function buildCityScene(
       }
       for (let i = 0; i < underwaterKelp.length; i++) {
         const k = underwaterKelp[i];
+        if (!inRange(k.mesh.position.x, k.mesh.position.z, 210 * 210)) continue;
         k.mesh.rotation.z = Math.sin(elapsedTime * k.speed + k.phase) * 0.16;
         k.mesh.rotation.x = Math.cos(elapsedTime * k.speed * 0.8 + k.phase) * 0.1;
       }
       for (let i = 0; i < underwaterBubbles.length; i++) {
         const b = underwaterBubbles[i];
+        if (!inRange(b.mesh.position.x, b.mesh.position.z, 190 * 190)) continue;
         const cycle = (elapsedTime * b.speed + b.phase) % 12.2;
         b.mesh.position.y = b.baseY + cycle;
         b.mesh.position.x += Math.sin(elapsedTime * 3.0 + b.phase) * 0.004;

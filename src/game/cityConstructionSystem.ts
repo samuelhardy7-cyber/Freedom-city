@@ -18,6 +18,7 @@ export interface CityConstructionSiteSpec {
   crewRoles: [string, string];
   isIslandSite?: boolean;
   isAutoExpansion?: boolean;
+  isMegatall?: boolean;
 }
 
 export interface CityConstructionSiteState {
@@ -79,18 +80,19 @@ export const CITY_CONSTRUCTION_SITES: CityConstructionSiteSpec[] = [
   },
   {
     id: 'site_downtown_hub',
-    name: 'Menara Transit Metro',
+    name: 'Menara Burj Metro',
     districtName: 'Downtown',
     cityName: 'Liberty Metro',
     x: -24,
     y: SIDEWALK_BASE_Y,
     z: -14,
-    width: 4.6,
-    depth: 4.6,
+    width: 5.0,
+    depth: 5.0,
     accentColor: 0x38bdf8,
-    ratePerSecond: 0.33,
+    ratePerSecond: 0.36,
     crewNames: ['Insinyur Tegar', 'Operator Nia'],
-    crewRoles: ['Kepala Proyek Gedung', 'Operator Derek & Baja'],
+    crewRoles: ['Kepala Proyek Megatall', 'Operator Derek & Baja'],
+    isMegatall: true,
   },
   {
     id: 'site_coastal_observatory',
@@ -110,12 +112,12 @@ export const CITY_CONSTRUCTION_SITES: CityConstructionSiteSpec[] = [
   // 4 Uninhabited Island Autonomous Colonies (Pulau Tidak Berpenghuni)
   {
     id: 'site_island_karang',
-    name: 'Koloni Eko Pulau Karang',
-    districtName: 'Pulau Karang Timur',
+    name: 'Paviliun Plaza Landmark Nusantara',
+    districtName: 'Pulau Landmark Nusantara',
     cityName: 'Kepulauan Ekspansi',
     x: 168,
     y: 0.28,
-    z: 138,
+    z: 140,
     width: 7.4,
     depth: 7.4,
     accentColor: 0x10b981,
@@ -154,7 +156,7 @@ export const CITY_CONSTRUCTION_SITES: CityConstructionSiteSpec[] = [
     depth: 7.4,
     accentColor: 0xf59e0b,
     ratePerSecond: 0.46,
-    crewNames: ['Tukang Budi', 'ArsitekMaya'],
+    crewNames: ['Tukang Budi', 'Arsitek Maya'],
     crewRoles: ['Konstruktor Dermaga', 'Perancang Menara Pulau'],
     isIslandSite: true,
     isAutoExpansion: true,

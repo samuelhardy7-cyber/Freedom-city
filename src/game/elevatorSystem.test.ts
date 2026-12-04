@@ -77,3 +77,45 @@ test('elevator calls to floor, opens doors, closes doors, travels physically to 
   assert.equal(isPointInElevatorCabin(-1.8, 75.6, -6.0, el, state.currentY), true);
   assert.equal(isPointInElevatorCabin(-1.8, 75.6, -3.5, el, state.currentY), false);
 });
+
+test('megatall express elevator climbs 28 stories (108m) smoothly in under 10 seconds', () => {
+  const floors = [];
+  for (let f = 1; f <= 28; f++) {
+    floors.push({
+      floorNumber: f,
+      y: Number(((f - 1) * 4.0).toFixed(2)),
+      label: `Floor ${f}`,
+      exitX: -2.0,
+      exitZ: -4.6,
+      exitYaw: Math.PI,
+    });
+  }
+  const el: InteriorElevator = {
+    id: 'city_tower_elev',
+    x: -2.0,
+    z: -7.2,
+    width: 2.8,
+    depth: 2.4,
+    floors,
+  };
+  const state = createElevatorRuntimeState(el, 1);
+  callElevatorToFloor(state, 1, el.floors);
+  for (let i = 0; i < 16; i++) {
+    stepElevatorRuntime(state, 0.05, el.floors);
+  }
+  selectElevatorFloor(state, 28, el.floors);
+
+  let steps = 0;
+  let arrived = false;
+  for (let i = 0; i < 200; i++) {
+    steps++;
+    const ev = stepElevatorRuntime(state, 0.05, el.floors);
+    if (ev.arrivedFloor === 28) arrived = true;
+    if (arrived && state.doorState === 'open') break;
+  }
+
+  assert.equal(arrived, true, 'Express elevator should arrive at Floor 28');
+  assert.ok(steps * 0.05 <= 10.0, `Express climb took ${steps * 0.05}s, expected <= 10s`);
+  assert.ok(Math.abs(state.currentY - 108) < 0.01);
+});
+

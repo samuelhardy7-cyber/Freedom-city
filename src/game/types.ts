@@ -124,6 +124,10 @@ export interface BuildingSpec {
   height: number;
   style:
     | 'skyscraper'
+    | 'megatall_burj'
+    | 'megatall_petronas'
+    | 'megatall_taipei101'
+    | 'temple_borobudur'
     | 'office'
     | 'mall'
     | 'reward_center'

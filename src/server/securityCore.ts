@@ -377,10 +377,101 @@ const APARTMENT_5F_IDS = new Set([
   'c8_ngarai_residences',
 ]);
 
+const OFFICE_4F_IDS = new Set([
+  'c1_liberty_plaza_office',
+  'c3_tech_hub_office',
+  'c5_balai_kota_office',
+  'c5_graha_nusantara_office',
+]);
+
 function buildServerElevatorSpecs(
   buildingId: string,
   elevatorId: string,
 ): { floors: InteriorElevatorFloor[] } {
+  if (buildingId === 'burj_nusantara') {
+    const floors: InteriorElevatorFloor[] = [];
+    for (let f = 1; f <= 38; f++) {
+      floors.push({
+        floorNumber: f,
+        y: Number(((f - 1) * 4.0).toFixed(2)),
+        label: f === 38 ? 'Floor 38 · Summit Skydeck (152m)' : f === 1 ? 'Floor 1 · Armani Grand Lobby' : `Floor ${f}`,
+        exitX: -2.0,
+        exitZ: -4.6,
+        exitYaw: Math.PI,
+      });
+    }
+    return { floors };
+  }
+  if (buildingId === 'taipei_101') {
+    const floors: InteriorElevatorFloor[] = [];
+    for (let f = 1; f <= 34; f++) {
+      floors.push({
+        floorNumber: f,
+        y: Number(((f - 1) * 4.0).toFixed(2)),
+        label: f === 34 ? 'Floor 34 · 101 Outdoor Skydeck (136m)' : f === 1 ? 'Floor 1 · Taipei Mall Grand Atrium' : `Floor ${f}`,
+        exitX: -2.0,
+        exitZ: -4.2,
+        exitYaw: Math.PI,
+      });
+    }
+    return { floors };
+  }
+  if (buildingId === 'petronas_twin_towers') {
+    const floors: InteriorElevatorFloor[] = [];
+    for (let f = 1; f <= 32; f++) {
+      floors.push({
+        floorNumber: f,
+        y: Number(((f - 1) * 4.0).toFixed(2)),
+        label: f === 32 ? 'Floor 32 · Pinnacle Skybridge Crown (128m)' : f === 1 ? 'Floor 1 · Suria KLCC Grand Concourse' : `Floor ${f}`,
+        exitX: -2.0,
+        exitZ: -4.0,
+        exitYaw: Math.PI,
+      });
+    }
+    return { floors };
+  }
+  if (buildingId === 'candi_borobudur' || elevatorId === 'heritage_elev') {
+    const floors: InteriorElevatorFloor[] = [];
+    for (let f = 1; f <= 5; f++) {
+      floors.push({
+        floorNumber: f,
+        y: Number(((f - 1) * 2.8).toFixed(2)),
+        label: f === 5 ? 'Level 5 · Arupadhatu Summit Terrace' : `Level ${f}`,
+        exitX: -2.0,
+        exitZ: -3.7,
+        exitYaw: Math.PI,
+      });
+    }
+    return { floors };
+  }
+  if (elevatorId === 'office_elev') {
+    const officeFloors = OFFICE_4F_IDS.has(buildingId) ? 4 : 2;
+    const floors: InteriorElevatorFloor[] = [];
+    for (let f = 1; f <= officeFloors; f++) {
+      floors.push({
+        floorNumber: f,
+        y: Number(((f - 1) * 3.6).toFixed(2)),
+        label: f === 1 ? 'Floor 1 · Lobby Reception' : `Floor ${f}`,
+        exitX: 2.2,
+        exitZ: -2.4,
+        exitYaw: Math.PI,
+      });
+    }
+    return { floors };
+  }
+  if (elevatorId === 'cp_elev') {
+    return {
+      floors: [1, 2, 3].map((f) => ({
+        floorNumber: f,
+        y: Number(((f - 1) * 3.8).toFixed(2)),
+        label: f === 1 ? 'Floor 1 · Grand Lobby' : `Floor ${f}`,
+        exitX: 1.8,
+        exitZ: -3.8,
+        exitYaw: Math.PI,
+      })),
+    };
+  }
+
   const towerFloors = TOWER_22F_IDS.has(buildingId)
     ? CITY_TOWER_FLOOR_COUNT
     : TOWER_10F_IDS.has(buildingId)
@@ -430,7 +521,7 @@ export function validatePlayerTransformUpdate(
   nextMovementState?: PlayerMovementState,
 ): { x: number; y: number; z: number; clamped: boolean } {
   const safeX = Number.isFinite(nextPos.x) ? Math.max(-525, Math.min(525, nextPos.x)) : prev.position.x;
-  const safeY = Number.isFinite(nextPos.y) ? Math.max(-20, Math.min(200, nextPos.y)) : prev.position.y;
+  const safeY = Number.isFinite(nextPos.y) ? Math.max(-20, Math.min(270, nextPos.y)) : prev.position.y;
   const safeZ = Number.isFinite(nextPos.z) ? Math.max(-385, Math.min(645, nextPos.z)) : prev.position.z;
 
   // Switching between exterior city and building interior legitimately swaps coordinate space

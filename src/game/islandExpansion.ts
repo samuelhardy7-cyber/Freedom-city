@@ -38,13 +38,13 @@ export interface ExpansionTerraceSpec {
 export const UNINHABITED_ISLANDS: UninhabitedIslandSpec[] = [
   {
     id: 'island_karang_timur',
-    name: 'Pulau Karang Timur',
+    name: 'Pulau Landmark Nusantara',
     cx: 168,
-    cz: 138,
-    radius: 23,
-    plateauRadius: 17.5,
+    cz: 140,
+    radius: 40,
+    plateauRadius: 35.0,
     plateauY: 0.28,
-    pier: { minX: 138, maxX: 149, minZ: 135.5, maxZ: 140.5, y: 0.24 },
+    pier: { minX: 115, maxX: 136, minZ: 137.5, maxZ: 142.5, y: 0.24 },
     sandColor: 0xe3cb8f,
     grassColor: 0x3b7a4a,
   },
@@ -115,19 +115,19 @@ export const AUTO_EXPANSION_TERRACES: ExpansionTerraceSpec[] = [
 ];
 
 /**
- * City Zoo Reserve ("Taman Margasatwa Kota") southwest of Liberty Metro,
+ * Expanded City Zoo Reserve ("Taman Margasatwa Kota") southwest of Liberty Metro,
  * connected via an elevated overpass crossing safely above KA_NS and KA_EW at y = 4.95m,
- * plus an eastern boat landing pier.
+ * plus an eastern boat landing pier. Spans 152m x 64m (12 animated animal zones).
  */
 export const ZOO_RESERVE_BOUNDS = {
   id: 'city_zoo_reserve',
   name: 'Taman Margasatwa Kota (Kebun Binatang)',
-  minX: -186,
+  minX: -268,
   maxX: -116,
-  minZ: 110,
-  maxZ: 168,
-  cx: -151,
-  cz: 139,
+  minZ: 108,
+  maxZ: 172,
+  cx: -192,
+  cz: 140,
   groundY: 0.2,
   pier: { minX: -116, maxX: -106, minZ: 147, maxZ: 153, y: 0.2 },
 };

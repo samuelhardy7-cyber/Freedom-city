@@ -196,3 +196,11 @@ test('vehicles striking outdoor NPCs trigger realistic knockback, airborne launc
   assert.notEqual(npc.activity, 'knocked_down', 'expected NPC to recover back upright after knockdown');
   assert.ok(npc.y >= -0.05 && npc.y <= 0.3, `expected NPC settled back at ground level, got y=${npc.y}`);
 });
+
+test('outdoor NPC cast spans all expanded style variants across the 18-model roster', () => {
+  const npcs = createInitialNpcs(CITY_LAYOUT);
+  const variants = new Set(npcs.map((n) => n.variant));
+  assert.ok(variants.size >= 14, `Expected >= 14 distinct NPC variants, got ${variants.size}`);
+  assert.ok(variants.has(16) || variants.has(17), 'Expected higher female variant indices >= 10 in circulation');
+});
+

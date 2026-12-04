@@ -1,6 +1,6 @@
 import { createConstructionWorkerNpcs } from './cityConstructionSystem';
 import { resolveInteriorCollision } from './interiorSystem';
-import { assignNpcPersona, stepNpcAutonomousMind } from './npcMind';
+import { assignNpcPersona, NPC_VARIANT_COUNT, stepNpcAutonomousMind } from './npcMind';
 import { dampValue, shortestAngleDelta } from './playerPhysics';
 import { OUTDOOR_KIOSK_ANCHORS } from './questionPlacement';
 import type { QuizKioskPlacement } from './questionTypes';
@@ -127,7 +127,7 @@ export function createInitialNpcs(layout: CityLayout = CITY_LAYOUT): NpcState[] 
 
       const npc: NpcState = {
         id,
-        variant: (li * 2 + slot) % 6,
+        variant: (li * 2 + slot) % NPC_VARIANT_COUNT,
         x: clearPos.x,
         y: getGroundHeightAt(clearPos.x, clearPos.z, layout),
         z: clearPos.z,
@@ -648,7 +648,7 @@ export function createInteriorNpcs(
   const npcs: NpcState[] = [];
   const seedBase = hashString(blueprint.buildingId);
   const maxTotalNpcs = 14;
-  let variantCursor = seedBase % 6;
+  let variantCursor = seedBase % NPC_VARIANT_COUNT;
 
   const isFarFromExistingOnFloor = (x: number, y: number, z: number, minDist = 1.65): boolean => {
     for (let i = 0; i < npcs.length; i++) {
@@ -700,7 +700,7 @@ export function createInteriorNpcs(
         const idx = npcs.length;
         npcs.push({
           id: `int_npc_${blueprint.buildingId}_f${floorNum}_${idx}`,
-          variant: variantCursor++ % 6,
+          variant: variantCursor++ % NPC_VARIANT_COUNT,
           x: sx,
           y: slab.y,
           z: sz,
@@ -765,7 +765,7 @@ export function createInteriorNpcs(
           const idx = npcs.length;
           npcs.push({
             id: `int_npc_${blueprint.buildingId}_f${floorNum}_${idx}`,
-            variant: variantCursor++ % 6,
+            variant: variantCursor++ % NPC_VARIANT_COUNT,
             x: px,
             y: slab.y,
             z: pz,
@@ -850,7 +850,7 @@ export function createInteriorNpcs(
 
       npcs.push({
         id: `int_npc_${blueprint.buildingId}_f${floorNum}_${idx}`,
-        variant: variantCursor++ % 6,
+        variant: variantCursor++ % NPC_VARIANT_COUNT,
         x: p0.x,
         y: slab.y,
         z: p0.z,

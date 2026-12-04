@@ -344,14 +344,14 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 81.55, z: 81.55 },
     ],
   },
-  // 4. East Coastal & Industrial Loop
+  // 4. East Coastal & Industrial Loop (clockwise outer right-hand lane, clear of z=-42 tunnel pit)
   {
     id: 'lane_east_ccw',
     points: [
-      { x: 86.45, z: 86.45 },
-      { x: 86.45, z: -86.45 },
-      { x: 44.45, z: -86.45 },
-      { x: 44.45, z: 86.45 },
+      { x: 44.45, z: 81.55 },
+      { x: 44.45, z: 2.45 },
+      { x: 81.55, z: 2.45 },
+      { x: 81.55, z: 81.55 },
     ],
   },
   // 5. Cross-Town Avenue Loop (North-South x=0 + East Loop, clear of tunnel ramps on x=-42)
@@ -374,7 +374,7 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: -81.55, z: 39.55 },
     ],
   },
-  // 7. Grand Harbor Cross-Bridge Intercity Loop (Liberty Metro <-> Emerald Bay)
+  // 7. Grand Harbor Cross-Bridge Intercity Loop (Liberty Metro <-> Emerald Bay right-hand lanes)
   {
     id: 'lane_bridge_eh',
     points: [
@@ -386,14 +386,14 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 44.45, z: -2.45 },
     ],
   },
-  // 8. City 2 (Emerald Bay) Downtown & Marina Loop (clear of tunnel ramps on z=-42)
+  // 8. City 2 (Emerald Bay) Downtown & Marina Loop (clear of tunnel ramps on z=-42 & x=326)
   {
     id: 'lane_c2_loop',
     points: [
-      { x: 244.45, z: 81.55 },
       { x: 244.45, z: 39.55 },
-      { x: 323.55, z: 39.55 },
-      { x: 323.55, z: 81.55 },
+      { x: 244.45, z: 2.45 },
+      { x: 281.55, z: 2.45 },
+      { x: 281.55, z: 39.55 },
     ],
   },
   // 9. City 3 (Aero Highland) Observatory & Tech Loop (clear of tunnel ramps on x=-42)
@@ -406,14 +406,14 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 39.55, z: -222.45 },
     ],
   },
-  // 10. Golden Sunset South Bridge Intercity Loop (Liberty Metro <-> Golden Horizon)
+  // 10. Golden Sunset South Bridge Intercity Loop (Liberty Metro <-> Golden Horizon right-hand lanes)
   {
     id: 'lane_bridge_ls',
     points: [
       { x: -2.45, z: 44.45 },
-      { x: -2.45, z: 264.45 },
-      { x: 39.55, z: 264.45 },
-      { x: 39.55, z: 222.45 },
+      { x: -2.45, z: 259.55 },
+      { x: -39.55, z: 259.55 },
+      { x: -39.55, z: 222.45 },
       { x: 2.45, z: 222.45 },
       { x: 2.45, z: 44.45 },
     ],
@@ -428,16 +428,16 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 39.55, z: 301.55 },
     ],
   },
-  // 12. West Nusantara Bridge Intercity Loop (Liberty Metro <-> Kota Jayakarta)
+  // 12. West Nusantara Bridge Intercity Loop (Liberty Metro <-> Kota Jayakarta right-hand lanes)
   {
     id: 'lane_bridge_wn',
     points: [
-      { x: -81.55, z: 2.45 },
-      { x: -281.55, z: 2.45 },
-      { x: -281.55, z: 44.45 },
-      { x: -244.45, z: 44.45 },
-      { x: -244.45, z: -2.45 },
       { x: -81.55, z: -2.45 },
+      { x: -281.55, z: -2.45 },
+      { x: -281.55, z: 39.55 },
+      { x: -244.45, z: 39.55 },
+      { x: -244.45, z: 2.45 },
+      { x: -81.55, z: 2.45 },
     ],
   },
   // 13. City 5 (Kota Jayakarta) Alun-Alun Boulevard Loop (clear of tunnel ramps on z=-42)
@@ -450,7 +450,7 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: -244.45, z: 39.55 },
     ],
   },
-  // 14. Northeast Highland-Mataram Bridge Intercity Loop
+  // 14. Northeast Highland-Mataram Bridge Intercity Loop (right-hand lanes)
   {
     id: 'lane_bridge_neh',
     points: [
@@ -468,20 +468,20 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
     points: [
       { x: 244.45, z: -222.45 },
       { x: 244.45, z: -301.55 },
-      { x: 286.45, z: -301.55 },
-      { x: 286.45, z: -222.45 },
+      { x: 281.55, z: -301.55 },
+      { x: 281.55, z: -222.45 },
     ],
   },
-  // 16. Southeast Emerald-Dewata Bridge Intercity Loop
+  // 16. Southeast Emerald-Dewata Bridge Intercity Loop (right-hand lanes, clear of x=326 tunnel pit)
   {
     id: 'lane_bridge_see',
     points: [
-      { x: 286.45, z: 44.45 },
-      { x: 286.45, z: 259.55 },
-      { x: 323.55, z: 259.55 },
-      { x: 323.55, z: 222.45 },
-      { x: 281.55, z: 222.45 },
       { x: 281.55, z: 44.45 },
+      { x: 281.55, z: 259.55 },
+      { x: 244.45, z: 259.55 },
+      { x: 244.45, z: 222.45 },
+      { x: 286.45, z: 222.45 },
+      { x: 286.45, z: 44.45 },
     ],
   },
   // 17. City 7 (Kota Dewata) Pura Boulevard Loop (clear of tunnel ramps on x=326)
@@ -490,18 +490,18 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
     points: [
       { x: 244.45, z: 301.55 },
       { x: 244.45, z: 222.45 },
-      { x: 286.45, z: 222.45 },
-      { x: 286.45, z: 301.55 },
+      { x: 281.55, z: 222.45 },
+      { x: 281.55, z: 301.55 },
     ],
   },
-  // 18. South Minang Bridge Intercity Loop (Golden Horizon <-> Kota Minang)
+  // 18. South Minang Bridge Intercity Loop (Golden Horizon <-> Kota Minang right-hand lanes)
   {
     id: 'lane_bridge_sm',
     points: [
       { x: -2.45, z: 306.45 },
       { x: -2.45, z: 519.55 },
-      { x: 39.55, z: 519.55 },
-      { x: 39.55, z: 482.45 },
+      { x: -39.55, z: 519.55 },
+      { x: -39.55, z: 482.45 },
       { x: 2.45, z: 482.45 },
       { x: 2.45, z: 306.45 },
     ],
@@ -516,44 +516,74 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 39.55, z: 561.55 },
     ],
   },
-  // 20. Subsea East Road Tunnel Expressway (Liberty Metro <-> Emerald Bay via z=-42 tunnel)
+  // 20. Subsea East Road Tunnel Expressway (goes East in z=-42 tunnel, returns West over East Harbor Bridge z=0!)
   {
     id: 'lane_tunnel_east_exp',
     points: [
       { x: 44.45, z: -39.55 },
       { x: 281.55, z: -39.55 },
-      { x: 281.55, z: -44.45 },
-      { x: 44.45, z: -44.45 },
+      { x: 281.55, z: -2.45 },
+      { x: 44.45, z: -2.45 },
     ],
   },
-  // 21. Subsea West Road Tunnel Expressway (Liberty Metro <-> Jayakarta via z=-42 tunnel)
+  // 21. Subsea West Road Tunnel Expressway (goes West in z=-42 tunnel, returns East over West Nusantara Bridge z=0!)
   {
     id: 'lane_tunnel_west_exp',
     points: [
       { x: -44.45, z: -44.45 },
       { x: -281.55, z: -44.45 },
-      { x: -281.55, z: -39.55 },
-      { x: -44.45, z: -39.55 },
+      { x: -281.55, z: 2.45 },
+      { x: -44.45, z: 2.45 },
     ],
   },
-  // 22. Subsea North Road Tunnel Expressway (Liberty Metro <-> Aero Highland via x=-42 tunnel)
+  // 22. Subsea North Road Tunnel Expressway (goes North in x=-42 tunnel, returns South over North Highland Bridge x=0!)
   {
     id: 'lane_tunnel_north_exp',
     points: [
       { x: -39.55, z: -44.45 },
       { x: -39.55, z: -259.55 },
-      { x: -44.45, z: -259.55 },
-      { x: -44.45, z: -44.45 },
+      { x: -2.45, z: -259.55 },
+      { x: -2.45, z: -44.45 },
     ],
   },
-  // 23. Subsea South Road Tunnel Expressway (Liberty Metro <-> Golden Horizon via x=-42 tunnel)
+  // 23. Subsea South Road Tunnel Expressway (goes South in x=-42 tunnel, returns North over Golden Sunset Bridge x=0!)
   {
     id: 'lane_tunnel_south_exp',
     points: [
       { x: -44.45, z: 44.45 },
       { x: -44.45, z: 259.55 },
-      { x: -39.55, z: 259.55 },
-      { x: -39.55, z: 44.45 },
+      { x: 2.45, z: 259.55 },
+      { x: 2.45, z: 44.45 },
+    ],
+  },
+  // 24. Subsea South Minang Tunnel Expressway (goes South in x=-42 tunnel, returns North over Sutan Minang Bridge x=0!)
+  {
+    id: 'lane_tunnel_minang_exp',
+    points: [
+      { x: -44.45, z: 306.45 },
+      { x: -44.45, z: 519.55 },
+      { x: 2.45, z: 519.55 },
+      { x: 2.45, z: 306.45 },
+    ],
+  },
+  // 25. Subsea East Mataram Corridor Expressway (goes North in x=326 tunnel, returns South over Selat Mataram Bridge x=284!)
+  {
+    id: 'lane_tunnel_mataram_exp',
+    points: [
+      { x: 328.45, z: -44.45 },
+      { x: 328.45, z: -259.55 },
+      { x: 281.55, z: -259.55 },
+      { x: 281.55, z: -44.45 },
+    ],
+  },
+  // 26. Subsea East Dewata Corridor Expressway (goes South in x=326 tunnel, returns North over Nusa Dewata Bridge x=284!)
+  {
+    id: 'lane_tunnel_dewata_exp',
+    points: [
+      { x: 323.55, z: 44.45 },
+      { x: 323.55, z: 259.55 },
+      { x: 286.45, z: 259.55 },
+      { x: 286.45, z: 44.45 },
     ],
   },
 ];
@@ -672,10 +702,14 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
   addPlayerVehicle('veh_c2_speedboat', 'speedboat', 218.0, -24.0, Math.PI * 0.6, 0x3b82f6);
   addPlayerVehicle('veh_c2_yacht', 'yacht', 222.0, 34.0, Math.PI * 0.55, 0x1e3a8a);
   addPlayerVehicle('veh_c2_submarine', 'submarine', 194.0, 48.0, Math.PI * 0.4, 0xf59e0b);
+  addPlayerVehicle('veh_island_speedboat', 'speedboat', 110.5, 141.0, Math.PI * 0.5, 0x14b8a6);
 
   // Rooftop Helipad Helicopters on multi-story buildings across the cities
   const helipadCenterMap: Record<string, [number, number]> = {
     freedom_tower: [-26.2, -25.4],
+    burj_nusantara: [21.0, -63.0],
+    taipei_101: [151.6, 124.2],
+    petronas_twin_towers: [191.0, 123.0],
     ind_warehouse: [69.8, -17.5],
     c2_emerald_tower: [299.2, -24.5],
     c3_aero_observatory: [-26.5, -286.5],
@@ -688,6 +722,9 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
     color: number;
   }> = [
     { id: 'veh_heli_freedom_tower', buildingId: 'freedom_tower', yaw: Math.PI * 0.25, color: 0xe04828 },
+    { id: 'veh_heli_burj', buildingId: 'burj_nusantara', yaw: -Math.PI * 0.25, color: 0x38bdf8 },
+    { id: 'veh_heli_taipei', buildingId: 'taipei_101', yaw: Math.PI * 0.3, color: 0x14b8a6 },
+    { id: 'veh_heli_petronas', buildingId: 'petronas_twin_towers', yaw: -Math.PI * 0.3, color: 0x0ea5e9 },
     { id: 'veh_heli_warehouse', buildingId: 'ind_warehouse', yaw: -Math.PI * 0.5, color: 0x0ea5e9 },
     { id: 'veh_heli_emerald', buildingId: 'c2_emerald_tower', yaw: Math.PI * 0.5, color: 0x10b981 },
     { id: 'veh_heli_aero', buildingId: 'c3_aero_observatory', yaw: 0, color: 0x3b82f6 },
@@ -705,7 +742,7 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
     }
   }
 
-  // Autonomous NPC Traffic Vehicles across all 8 cities & intercity bridges
+  // Autonomous NPC Traffic Vehicles across all 8 cities, tunnels & intercity bridges
   const trafficSpawns: Array<{
     id: string;
     kind: VehicleKind;
@@ -734,6 +771,8 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
     { id: 'trf_c7', kind: 'vespa', loopIndex: 16, wpIndex: 1, progress: 0.35, color: 0xec4899, speed: 10.5 },
     { id: 'trf_bridge_sm', kind: 'bus', loopIndex: 17, wpIndex: 0, progress: 0.4, color: 0xf97316, speed: 10.2 },
     { id: 'trf_c8', kind: 'offroad', loopIndex: 18, wpIndex: 2, progress: 0.45, color: 0xd97706, speed: 10.5 },
+    { id: 'trf_tun_e', kind: 'sedan', loopIndex: 19, wpIndex: 0, progress: 0.45, color: 0x10b981, speed: 12.2 },
+    { id: 'trf_tun_w', kind: 'sports', loopIndex: 20, wpIndex: 0, progress: 0.5, color: 0xef4444, speed: 12.4 },
   ];
 
   for (const ts of trafficSpawns) {

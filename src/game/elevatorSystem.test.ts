@@ -4,6 +4,8 @@ import {
   callElevatorToFloor,
   canExitElevatorCabin,
   createElevatorRuntimeState,
+  formatFloorCode,
+  formatFloorLabel,
   isPointInElevatorCabin,
   selectElevatorFloor,
   stepElevatorRuntime,
@@ -12,6 +14,16 @@ import type { InteriorElevator } from './types';
 
 function makeTowerElevator(): InteriorElevator {
   const floors = [];
+  for (let b = -3; b <= -1; b++) {
+    floors.push({
+      floorNumber: b,
+      y: Number((b * 3.6).toFixed(2)),
+      label: `B${Math.abs(b)} · Parking`,
+      exitX: -1.8,
+      exitZ: -3.9,
+      exitYaw: Math.PI,
+    });
+  }
   for (let f = 1; f <= 22; f++) {
     floors.push({
       floorNumber: f,
@@ -78,6 +90,41 @@ test('elevator calls to floor, opens doors, closes doors, travels physically to 
   assert.equal(isPointInElevatorCabin(-1.8, 75.6, -3.5, el, state.currentY), false);
 });
 
+test('elevator descends smoothly to B3 (-10.8m) and returns cleanly to Floor 1', () => {
+  assert.equal(formatFloorCode(-3), 'B3');
+  assert.equal(formatFloorCode(38), 'F38');
+  assert.equal(formatFloorLabel(-2), 'Basement 2');
+  assert.equal(formatFloorLabel(14), 'Floor 14');
+
+  const el = makeTowerElevator();
+  const state = createElevatorRuntimeState(el, 1);
+  callElevatorToFloor(state, 1, el.floors);
+  for (let i = 0; i < 20; i++) stepElevatorRuntime(state, 0.05, el.floors);
+
+  selectElevatorFloor(state, -3, el.floors);
+  let arrivedB3 = false;
+  for (let i = 0; i < 200; i++) {
+    const ev = stepElevatorRuntime(state, 0.05, el.floors);
+    if (ev.arrivedFloor === -3) arrivedB3 = true;
+    if (arrivedB3 && state.doorState === 'open') break;
+  }
+  assert.equal(arrivedB3, true);
+  assert.equal(state.currentFloor, -3);
+  assert.ok(Math.abs(state.currentY - -10.8) < 0.01);
+  assert.equal(isPointInElevatorCabin(-1.8, -10.8, -6.0, el, state.currentY), true);
+
+  selectElevatorFloor(state, 1, el.floors);
+  let arrivedF1 = false;
+  for (let i = 0; i < 200; i++) {
+    const ev = stepElevatorRuntime(state, 0.05, el.floors);
+    if (ev.arrivedFloor === 1) arrivedF1 = true;
+    if (arrivedF1 && state.doorState === 'open') break;
+  }
+  assert.equal(arrivedF1, true);
+  assert.equal(state.currentFloor, 1);
+  assert.ok(Math.abs(state.currentY) < 0.01);
+});
+
 test('megatall express elevator climbs 28 stories (108m) smoothly in under 10 seconds', () => {
   const floors = [];
   for (let f = 1; f <= 28; f++) {
@@ -118,4 +165,5 @@ test('megatall express elevator climbs 28 stories (108m) smoothly in under 10 se
   assert.ok(steps * 0.05 <= 10.0, `Express climb took ${steps * 0.05}s, expected <= 10s`);
   assert.ok(Math.abs(state.currentY - 108) < 0.01);
 });
+
 

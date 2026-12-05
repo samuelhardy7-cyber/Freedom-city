@@ -773,7 +773,8 @@ export type InteriorFurnitureKind =
   | 'display_case'
   | 'mannequin_stand'
   | 'reward_kiosk'
-  | 'boarding_desk';
+  | 'boarding_desk'
+  | 'parked_car';
 
 export interface InteriorFurnitureProp {
   id: string;

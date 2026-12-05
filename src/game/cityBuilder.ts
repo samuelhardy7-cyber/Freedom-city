@@ -4610,11 +4610,14 @@ export function buildCityScene(
     const rd = roof.maxZ - roof.minZ;
     const rcx = (roof.minX + roof.maxX) * 0.5;
     const rcz = (roof.minZ + roof.maxZ) * 0.5;
+    const isBorobudurRoof = roof.buildingId === 'candi_borobudur';
 
-    const slab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rw, 0.16, rd)), roofPaverMat);
-    slab.position.set(rcx, roof.y - 0.08, rcz);
-    slab.receiveShadow = enableShadows;
-    group.add(slab);
+    if (!isBorobudurRoof) {
+      const slab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rw, 0.16, rd)), roofPaverMat);
+      slab.position.set(rcx, roof.y - 0.08, rcz);
+      slab.receiveShadow = enableShadows;
+      group.add(slab);
+    }
 
     // Perimeter glass + steel safety railings (leaving gap where exterior ladder enters)
     const gap = ladderGapByBuilding[roof.buildingId];
@@ -4673,10 +4676,12 @@ export function buildCityScene(
         else addRailSegment(fixedCoord, start, fixedCoord, end);
       }
     };
-    drawSideRail('n');
-    drawSideRail('s');
-    drawSideRail('w');
-    drawSideRail('e');
+    if (!isBorobudurRoof) {
+      drawSideRail('n');
+      drawSideRail('s');
+      drawSideRail('w');
+      drawSideRail('e');
+    }
 
     if (roof.hasHelipad) {
       const helipadCoords: Record<string, [number, number, number]> = {

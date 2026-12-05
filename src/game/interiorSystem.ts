@@ -1,4 +1,10 @@
-import { canExitElevatorCabin, isPointInElevatorCabin, type ElevatorRuntimeState } from './elevatorSystem';
+import {
+  canExitElevatorCabin,
+  formatFloorCode,
+  formatFloorLabel,
+  isPointInElevatorCabin,
+  type ElevatorRuntimeState,
+} from './elevatorSystem';
 import {
   COYOTE_TIME,
   GRAVITY,
@@ -124,26 +130,56 @@ export function findInteriorRooftopEntrySpawn(
   blueprint: InteriorBlueprint,
   targetFloor: number,
 ): { x: number; y: number; z: number; yaw: number } {
+  const slab =
+    blueprint.floorSlabs.find((s) => s.floorNumber === targetFloor) ??
+    blueprint.floorSlabs.find((s) => s.floorNumber === 1) ??
+    blueprint.floorSlabs[blueprint.floorSlabs.length - 1];
   const roofDoor = blueprint.doors.find((d) => Boolean(d.rooftopTarget));
-  if (roofDoor) {
+  if (roofDoor && slab && Math.abs(roofDoor.y - slab.y) <= 0.45) {
     const midX = roofDoor.hingeX + Math.cos(roofDoor.closedYaw) * roofDoor.width * 0.5;
     const midZ = roofDoor.hingeZ - Math.sin(roofDoor.closedYaw) * roofDoor.width * 0.5;
     return {
       x: midX,
       y: roofDoor.y,
-      z: midZ + 1.4,
-      yaw: Math.PI,
+      z: midZ + 1.8,
+      yaw: -0.35,
     };
   }
-  const slab =
-    blueprint.floorSlabs.find((s) => s.floorNumber === targetFloor) ??
-    blueprint.floorSlabs[blueprint.floorSlabs.length - 1];
+  for (const el of blueprint.elevators) {
+    const ef = el.floors.find((f) => f.floorNumber === targetFloor);
+    if (ef) {
+      const dirZ = ef.exitZ >= el.z ? 1 : -1;
+      const clampedZ =
+        dirZ > 0
+          ? Math.min(blueprint.bounds.maxZ - 2.2, ef.exitZ + 0.85)
+          : Math.max(blueprint.bounds.minZ + 2.2, ef.exitZ - 0.85);
+      return {
+        x: ef.exitX,
+        y: ef.y,
+        z: Number(clampedZ.toFixed(2)),
+        yaw: dirZ > 0 ? 0.18 : Math.PI - 0.18,
+      };
+    }
+  }
   return {
     x: slab ? (slab.minX + slab.maxX) * 0.5 : blueprint.spawn.x,
     y: slab ? slab.y : 0,
     z: slab ? (slab.minZ + slab.maxZ) * 0.5 : blueprint.spawn.z,
-    yaw: Math.PI,
+    yaw: 0.34,
   };
+}
+
+export function areInteriorFloorsAdjacentOrSame(
+  blueprint: InteriorBlueprint,
+  floorA: number,
+  floorB: number,
+): boolean {
+  if (floorA === floorB) return true;
+  const ordered = [...new Set(blueprint.floorSlabs.map((s) => s.floorNumber))].sort((a, b) => a - b);
+  const ia = ordered.indexOf(floorA);
+  const ib = ordered.indexOf(floorB);
+  if (ia === -1 || ib === -1) return Math.abs(floorA - floorB) <= 1;
+  return Math.abs(ia - ib) <= 1;
 }
 
 export function getInteriorFloorAndCeilingAt(
@@ -231,7 +267,7 @@ export function getInteriorFloorAndCeilingAt(
   }
 
   if (bestY === -Infinity && blueprint.floorSlabs.length > 0) {
-    bestSlab = blueprint.floorSlabs[0];
+    bestSlab = blueprint.floorSlabs.find((s) => s.floorNumber === 1) ?? blueprint.floorSlabs[0];
   }
 
   return {
@@ -681,21 +717,24 @@ export function findNearestInteriorInteractable(
 
     if (inCabin && distToCenter < bestDist) {
       bestDist = distToCenter;
+      const minFl = el.floors.reduce((m, f) => Math.min(m, f.floorNumber), el.floors[0]?.floorNumber ?? 1);
+      const maxFl = el.floors.reduce((m, f) => Math.max(m, f.floorNumber), el.floors[0]?.floorNumber ?? 1);
       best = {
         kind: 'elevator_panel',
         id: el.id,
-        label: `Select Floor (1–${el.floors.length})`,
+        label: `Select Floor (${formatFloorCode(minFl)}–${formatFloorCode(maxFl)})`,
         distance: distToCenter,
       };
     } else if (!inCabin && distToCall <= 2.35 && distToCall < bestDist) {
       bestDist = distToCall;
       const curElevFloor = elevatorState?.currentFloor ?? currentFloor;
+      const tgtFloor = elevatorState?.targetFloor ?? curElevFloor;
       const statusText =
         elevatorState && elevatorState.moving
-          ? `Elevator (Floor ${curElevFloor} → ${elevatorState.targetFloor ?? curElevFloor})`
+          ? `Elevator (${formatFloorCode(curElevFloor)} → ${formatFloorCode(tgtFloor)})`
           : curElevFloor === currentFloor && elevatorState && canExitElevatorCabin(elevatorState)
             ? 'Enter Elevator Cabin'
-            : `Call Elevator (Now F${curElevFloor})`;
+            : `Call Elevator (Now ${formatFloorCode(curElevFloor)})`;
       best = {
         kind: 'elevator',
         id: el.id,
@@ -804,6 +843,26 @@ export function raycastInteriorCamera(
       kind: 'prop',
       blocksCamera: true,
     });
+  }
+
+  for (let i = 0; i < blueprint.elevators.length; i++) {
+    const el = blueprint.elevators[i];
+    const inShaft =
+      Math.abs(ox - el.x) <= el.width * 0.5 + 0.15 &&
+      Math.abs(oz - el.z) <= el.depth * 0.5 + 0.15;
+    if (!inShaft) {
+      colliders.push({
+        id: `cam_elev_${el.id}`,
+        minX: el.x - el.width * 0.5 - 0.12,
+        maxX: el.x + el.width * 0.5 + 0.12,
+        minY: floorInfo.floorY - 0.2,
+        maxY: floorInfo.ceilingY + 0.2,
+        minZ: el.z - el.depth * 0.5 - 0.12,
+        maxZ: el.z + el.depth * 0.5 + 0.12,
+        kind: 'building',
+        blocksCamera: true,
+      });
+    }
   }
 
   const clampedTy = Math.max(

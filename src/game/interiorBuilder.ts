@@ -238,7 +238,8 @@ export function buildInteriorScene(
   const floorGroups = new Map<number, THREE.Group>();
   const floorBaseY: Array<{ floorNumber: number; y: number }> = [];
 
-  for (let f = 1; f <= blueprint.floorsCount; f++) {
+  const sortedFloorNums = [...new Set(blueprint.floorSlabs.map((s) => s.floorNumber))].sort((a, b) => a - b);
+  for (const f of sortedFloorNums) {
     const fg = new THREE.Group();
     floorGroups.set(f, fg);
     group.add(fg);
@@ -251,7 +252,7 @@ export function buildInteriorScene(
   floorBaseY.sort((a, b) => a.y - b.y);
 
   const getFloorGroupForY = (y: number): THREE.Group => {
-    let matchedFloor = 1;
+    let matchedFloor = floorBaseY[0]?.floorNumber ?? 1;
     for (let i = 0; i < floorBaseY.length; i++) {
       if (floorBaseY[i].y <= y + 0.55) {
         matchedFloor = floorBaseY[i].floorNumber;
@@ -380,7 +381,7 @@ export function buildInteriorScene(
   const fixtureGeo = tGeo(new THREE.BoxGeometry(1.4, 0.06, 0.36));
   const lightsByFloor = new Map<number, InteriorLightSpec[]>();
   for (const l of blueprint.lights) {
-    let matchedFloor = 1;
+    let matchedFloor = floorBaseY[0]?.floorNumber ?? 1;
     for (let i = 0; i < floorBaseY.length; i++) {
       if (floorBaseY[i].y <= l.y + 0.2) {
         matchedFloor = floorBaseY[i].floorNumber;
@@ -619,7 +620,8 @@ export function buildInteriorScene(
   for (const el of blueprint.elevators) {
     // 4A. Moving 3D Elevator Cabin inside alwaysVisibleGroup
     const cabinGroup = new THREE.Group();
-    cabinGroup.position.set(el.x, el.floors[0]?.y ?? 0, el.z);
+    const initCabinFloor = el.floors.find((fl) => fl.floorNumber === 1) ?? el.floors[0];
+    cabinGroup.position.set(el.x, initCabinFloor?.y ?? 0, el.z);
 
     const cabW = el.width - 0.24;
     const cabD = el.depth - 0.24;
@@ -1135,6 +1137,78 @@ export function buildInteriorScene(
         fg.add(desk, trim, screen, halo);
         break;
       }
+      case 'parked_car': {
+        // Parking bay white/amber stall border lines painted on garage concrete
+        const stripeMat = getFurMat(p.accentColor ?? 0xfacc15, 0.55, 0.05);
+        const stallW = p.width + 0.55;
+        const stallD = p.depth + 0.55;
+        const sideLineGeo = tGeo(new THREE.BoxGeometry(0.08, 0.018, stallD));
+        const lineL = new THREE.Mesh(sideLineGeo, stripeMat);
+        lineL.position.set(-stallW * 0.5, 0.01, 0);
+        const lineR = new THREE.Mesh(sideLineGeo, stripeMat);
+        lineR.position.set(stallW * 0.5, 0.01, 0);
+        const endLine = new THREE.Mesh(tGeo(new THREE.BoxGeometry(stallW, 0.018, 0.08)), stripeMat);
+        endLine.position.set(0, 0.01, -stallD * 0.5);
+
+        // Lower car body + sculpted cabin greenhouse
+        const bodyColorMat = getFurMat(p.primaryColor, 0.28, 0.58);
+        const glassRoofMat = tMat(
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.14, metalness: 0.45 }),
+        );
+        const tireMat = getFurMat(0x111827, 0.88, 0.05);
+        const rimMat = getFurMat(0xcbd5e1, 0.28, 0.78);
+        const headLightMat = tMat(
+          new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.9 }),
+        );
+        const tailLightMat = tMat(
+          new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.85 }),
+        );
+
+        const chassis = new THREE.Mesh(
+          tGeo(new THREE.BoxGeometry(p.width * 0.92, p.height * 0.44, p.depth * 0.94)),
+          bodyColorMat,
+        );
+        chassis.position.y = p.height * 0.34;
+        chassis.castShadow = enableShadows;
+
+        const cabin = new THREE.Mesh(
+          tGeo(new THREE.BoxGeometry(p.width * 0.8, p.height * 0.36, p.depth * 0.52)),
+          glassRoofMat,
+        );
+        cabin.position.set(0, p.height * 0.72, -p.depth * 0.04);
+
+        const roofCap = new THREE.Mesh(
+          tGeo(new THREE.BoxGeometry(p.width * 0.76, 0.06, p.depth * 0.46)),
+          bodyColorMat,
+        );
+        roofCap.position.set(0, p.height * 0.9, -p.depth * 0.04);
+
+        const wheelGeo = tGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 12));
+        wheelGeo.rotateZ(Math.PI * 0.5);
+        const hubGeo = tGeo(new THREE.CylinderGeometry(0.15, 0.15, 0.22, 10));
+        hubGeo.rotateZ(Math.PI * 0.5);
+        for (const wx of [-p.width * 0.44, p.width * 0.44]) {
+          for (const wz of [-p.depth * 0.3, p.depth * 0.3]) {
+            const wh = new THREE.Mesh(wheelGeo, tireMat);
+            wh.position.set(wx, 0.28, wz);
+            const hub = new THREE.Mesh(hubGeo, rimMat);
+            hub.position.set(wx, 0.28, wz);
+            fg.add(wh, hub);
+          }
+        }
+
+        const lampGeo = tGeo(new THREE.BoxGeometry(0.28, 0.12, 0.06));
+        for (const lx of [-p.width * 0.32, p.width * 0.32]) {
+          const hl = new THREE.Mesh(lampGeo, headLightMat);
+          hl.position.set(lx, p.height * 0.38, p.depth * 0.47);
+          const tl = new THREE.Mesh(lampGeo, tailLightMat);
+          tl.position.set(lx, p.height * 0.38, -p.depth * 0.47);
+          fg.add(hl, tl);
+        }
+
+        fg.add(lineL, lineR, endLine, chassis, cabin, roofCap);
+        break;
+      }
     }
 
     fgHost.add(fg);
@@ -1142,15 +1216,31 @@ export function buildInteriorScene(
 
   blueprint.furniture.forEach(buildFurniture);
 
+  const orderedFloorsForCull = floorBaseY.map((fb) => fb.floorNumber);
   const syncVisibleFloorWindow = (currentFloor: number) => {
-    const showAll = blueprint.floorsCount <= 3;
+    const showAll = orderedFloorsForCull.length <= 4;
+    const curIdx = orderedFloorsForCull.indexOf(currentFloor);
     for (const [f, fg] of floorGroups.entries()) {
-      fg.visible = showAll || Math.abs(f - currentFloor) <= 1;
+      if (showAll) {
+        fg.visible = true;
+      } else if (curIdx >= 0) {
+        const fi = orderedFloorsForCull.indexOf(f);
+        fg.visible = fi >= 0 && Math.abs(fi - curIdx) <= 1;
+      } else {
+        fg.visible = Math.abs(f - currentFloor) <= 1;
+      }
     }
 
     // Reassign pooled PointLights around currentFloor (always <= 4 active shader lights)
     const nearbySpecs: InteriorLightSpec[] = [];
-    const candidateFloors = [currentFloor, currentFloor - 1, currentFloor + 1];
+    const candidateFloors =
+      curIdx >= 0
+        ? [
+            orderedFloorsForCull[curIdx],
+            orderedFloorsForCull[curIdx - 1],
+            orderedFloorsForCull[curIdx + 1],
+          ].filter((v): v is number => v !== undefined)
+        : [currentFloor, currentFloor - 1, currentFloor + 1];
     for (const cf of candidateFloors) {
       const list = lightsByFloor.get(cf);
       if (list) {

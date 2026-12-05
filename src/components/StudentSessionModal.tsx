@@ -23,6 +23,7 @@ import type {
   AuthUserProfile,
   MultiplayerSessionSnapshot,
 } from '../game/multiplayerTypes';
+import { formatFloorCode } from '../game/elevatorSystem';
 import type { HudSnapshot } from '../game/types';
 
 interface StudentSessionModalProps {
@@ -667,7 +668,7 @@ export const StudentSessionModal: FC<StudentSessionModalProps> = ({
                         <MapPin className="w-3 h-3 text-sky-400 shrink-0" />
                         <span>
                           {p.currentBuilding
-                            ? `${p.currentBuilding} (F${p.currentFloor})`
+                            ? `${p.currentBuilding} (${formatFloorCode(p.currentFloor)})`
                             : p.currentActivity}
                         </span>
                       </div>

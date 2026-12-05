@@ -659,7 +659,17 @@ export function createInteriorNpcs(
     return true;
   };
 
-  const floorNumbers = [...new Set(blueprint.floorSlabs.map((s) => s.floorNumber))].sort((a, b) => a - b);
+  const rawFloorNumbers = [...new Set(blueprint.floorSlabs.map((s) => s.floorNumber))].sort((a, b) => a - b);
+  const topAboveFloor = Math.max(1, ...rawFloorNumbers);
+  const floorPriority = (f: number): number => {
+    if (f === 1) return 0;
+    if (f === -1) return 1;
+    if (f === topAboveFloor) return 2;
+    if (f === 14 || f === 15 || f === 35 || f === 32) return 3;
+    if (f === -2 || f === -3) return 4;
+    return 10 + Math.abs(f);
+  };
+  const floorNumbers = [...rawFloorNumbers].sort((a, b) => floorPriority(a) - floorPriority(b) || a - b);
 
   for (const floorNum of floorNumbers) {
     if (npcs.length >= maxTotalNpcs) break;
@@ -668,7 +678,7 @@ export function createInteriorNpcs(
 
     const floorFurniture = blueprint.furniture.filter((f) => Math.abs(f.y - slab.y) < 0.45);
     const isGroundOrRoof = floorNum === 1 || Boolean(slab.hasOpenSky);
-    const floorCap = isGroundOrRoof ? 4 : 2;
+    const floorCap = isGroundOrRoof ? 4 : floorNum < 0 && blueprint.floorsCount >= 8 ? 1 : 2;
     let addedOnFloor = 0;
 
     // 1. Seated NPC on sofa or dining/conference chair (looks natural, completely out of walkways)

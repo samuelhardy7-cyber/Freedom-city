@@ -384,6 +384,57 @@ const OFFICE_4F_IDS = new Set([
   'c5_graha_nusantara_office',
 ]);
 
+const TWO_FLOOR_BLDG_ELEV_IDS = new Set([
+  'freedom_mall',
+  'c2_marina_mall',
+  'c3_skyline_mall',
+  'c4_suncrest_mall',
+  'c5_pasar_batik_mall',
+  'c6_keraton_mall',
+  'c7_ubud_mall',
+  'c8_pasar_ateh_mall',
+  'ind_factory_main',
+  'c2_solar_plant',
+  'c3_aero_factory',
+  'c4_solar_factory',
+  'c5_pabrik_tenun',
+  'c6_kriya_factory',
+  'c7_bali_factory',
+  'c8_minang_factory',
+  'ind_warehouse',
+  'c2_harbor_depot',
+  'c3_highland_logistics',
+  'c3_hangar_depot',
+  'c4_cargo_warehouse',
+  'c4_south_logistics',
+  'c5_gudang_barat',
+  'c6_gudang_mataram',
+  'c7_dewata_warehouse',
+  'c8_minang_warehouse',
+]);
+
+function withBasementStops(
+  aboveFloors: InteriorElevatorFloor[],
+  exitX: number,
+  exitZ: number,
+  exitYaw = Math.PI,
+): { floors: InteriorElevatorFloor[] } {
+  const basementFloors: InteriorElevatorFloor[] = [-3, -2, -1].map((num) => ({
+    floorNumber: num,
+    y: Number((num * 3.6).toFixed(2)),
+    label:
+      num === -1
+        ? 'B1 · Parking Basement 1'
+        : num === -2
+          ? 'B2 · Parking Basement 2'
+          : 'B3 · Deep Vault Parking 3',
+    exitX,
+    exitZ,
+    exitYaw,
+  }));
+  return { floors: [...basementFloors, ...aboveFloors] };
+}
+
 function buildServerElevatorSpecs(
   buildingId: string,
   elevatorId: string,
@@ -400,7 +451,7 @@ function buildServerElevatorSpecs(
         exitYaw: Math.PI,
       });
     }
-    return { floors };
+    return withBasementStops(floors, -2.0, -4.6);
   }
   if (buildingId === 'taipei_101') {
     const floors: InteriorElevatorFloor[] = [];
@@ -414,7 +465,7 @@ function buildServerElevatorSpecs(
         exitYaw: Math.PI,
       });
     }
-    return { floors };
+    return withBasementStops(floors, -2.0, -4.2);
   }
   if (buildingId === 'petronas_twin_towers') {
     const floors: InteriorElevatorFloor[] = [];
@@ -428,7 +479,7 @@ function buildServerElevatorSpecs(
         exitYaw: Math.PI,
       });
     }
-    return { floors };
+    return withBasementStops(floors, -2.0, -4.0);
   }
   if (buildingId === 'candi_borobudur' || elevatorId === 'heritage_elev') {
     const floors: InteriorElevatorFloor[] = [];
@@ -442,7 +493,7 @@ function buildServerElevatorSpecs(
         exitYaw: Math.PI,
       });
     }
-    return { floors };
+    return withBasementStops(floors, -2.0, -3.7);
   }
   if (elevatorId === 'office_elev') {
     const officeFloors = OFFICE_4F_IDS.has(buildingId) ? 4 : 2;
@@ -457,11 +508,11 @@ function buildServerElevatorSpecs(
         exitYaw: Math.PI,
       });
     }
-    return { floors };
+    return withBasementStops(floors, 2.2, -2.4);
   }
   if (elevatorId === 'cp_elev') {
-    return {
-      floors: [1, 2, 3].map((f) => ({
+    return withBasementStops(
+      [1, 2, 3].map((f) => ({
         floorNumber: f,
         y: Number(((f - 1) * 3.8).toFixed(2)),
         label: f === 1 ? 'Floor 1 · Grand Lobby' : `Floor ${f}`,
@@ -469,7 +520,32 @@ function buildServerElevatorSpecs(
         exitZ: -3.8,
         exitYaw: Math.PI,
       })),
-    };
+      1.8,
+      -3.8,
+    );
+  }
+  if (elevatorId === 'bldg_elev') {
+    const isModernHouse = /_h_[13]$/.test(buildingId);
+    const hasTwoFloors = isModernHouse || TWO_FLOOR_BLDG_ELEV_IDS.has(buildingId);
+    const f2Y = isModernHouse
+      ? 3.5
+      : buildingId.includes('warehouse') || buildingId.includes('depot') || buildingId.includes('logistics') || buildingId.includes('gudang')
+        ? 3.6
+        : 3.8;
+    const floors: InteriorElevatorFloor[] = [
+      { floorNumber: 1, y: 0, label: 'Floor 1 · Lobby', exitX: 0, exitZ: -1.8, exitYaw: Math.PI },
+    ];
+    if (hasTwoFloors) {
+      floors.push({
+        floorNumber: 2,
+        y: f2Y,
+        label: 'Floor 2',
+        exitX: 0,
+        exitZ: -1.8,
+        exitYaw: Math.PI,
+      });
+    }
+    return withBasementStops(floors, 0, -1.8);
   }
 
   const towerFloors = TOWER_22F_IDS.has(buildingId)
@@ -494,7 +570,7 @@ function buildServerElevatorSpecs(
         exitYaw: Math.PI,
       });
     }
-    return { floors };
+    return withBasementStops(floors, -1.8, -3.7);
   }
 
   const aptFloors = APARTMENT_5F_IDS.has(buildingId) ? 5 : 3;
@@ -509,7 +585,7 @@ function buildServerElevatorSpecs(
       exitYaw: Math.PI,
     });
   }
-  return { floors };
+  return withBasementStops(floors, 1.5, -3.5);
 }
 
 export function validatePlayerTransformUpdate(
@@ -1978,7 +2054,8 @@ export class GameBackendStore {
     if (typeof patch.onSeat === 'boolean') player.onSeat = patch.onSeat;
     player.vehicleKind = patch.vehicleKind;
     player.currentBuilding = patch.currentBuilding;
-    player.currentFloor = Math.max(1, Math.min(30, Math.round(patch.currentFloor || 1)));
+    const rawFloor = Number.isFinite(patch.currentFloor) ? Math.round(patch.currentFloor) : 1;
+    player.currentFloor = rawFloor === 0 ? 1 : Math.max(-3, Math.min(45, rawFloor));
     player.currentActivity = String(patch.currentActivity || 'Exploring').slice(0, 64);
     if (patch.avatar) {
       const prof = this.profilesByPlayer.get(playerId);

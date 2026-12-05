@@ -45,6 +45,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { formatFloorCode } from '../game/elevatorSystem';
 import type {
   ModerationReportRecord,
   MultiplayerSessionSnapshot,
@@ -3258,7 +3259,7 @@ export const TeacherDashboardModal: FC<TeacherDashboardModalProps> = ({
                                 </div>
                                 <div className="text-[10px] text-slate-400 truncate mt-0.5">
                                   {p.currentBuilding
-                                    ? `${p.currentBuilding} · F${p.currentFloor}`
+                                    ? `${p.currentBuilding} · ${formatFloorCode(p.currentFloor)}`
                                     : p.currentActivity}
                                 </div>
                               </div>
@@ -3347,7 +3348,7 @@ export const TeacherDashboardModal: FC<TeacherDashboardModalProps> = ({
                             <span className="inline-flex items-center gap-1">
                               <MapPin className="w-3 h-3 shrink-0" />
                               {sp.currentBuilding
-                                ? `${sp.currentBuilding} (F${sp.currentFloor})`
+                                ? `${sp.currentBuilding} (${formatFloorCode(sp.currentFloor)})`
                                 : 'Open World'}
                             </span>
                           </td>

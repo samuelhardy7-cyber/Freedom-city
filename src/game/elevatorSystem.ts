@@ -28,6 +28,14 @@ const DOOR_SPEED = 1.9; // ~0.53s open/close
 const DOOR_HOLD_SECONDS = 3.2;
 const ELEVATOR_CRUISE_SPEED = 6.2; // m/s (climbs 75.6m tower in ~12.5s smoothly)
 
+export function formatFloorCode(floorNumber: number): string {
+  return floorNumber < 0 ? `B${Math.abs(floorNumber)}` : `F${floorNumber}`;
+}
+
+export function formatFloorLabel(floorNumber: number): string {
+  return floorNumber < 0 ? `Basement ${Math.abs(floorNumber)}` : `Floor ${floorNumber}`;
+}
+
 export function createElevatorRuntimeState(
   elevator: InteriorElevator,
   initialFloor = 1,

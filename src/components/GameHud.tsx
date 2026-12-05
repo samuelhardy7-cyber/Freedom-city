@@ -44,6 +44,7 @@ import {
 } from 'lucide-react';
 import type { EmoteKind } from '../game/characterAnimator';
 import { formatDailyCountdown } from '../game/dailyMissions';
+import { formatFloorCode } from '../game/elevatorSystem';
 import { computeResponsiveJoystickMetrics } from '../game/joystickUtils';
 import type { MultiplayerSessionSnapshot } from '../game/multiplayerTypes';
 import type { DrivingInputState, HudSnapshot, TimeOfDayPhase, WeatherPhase } from '../game/types';
@@ -443,10 +444,13 @@ export const GameHud: FC<GameHudProps> = ({
                     className="inline-flex items-center gap-1 font-semibold whitespace-nowrap"
                   >
                     <Building2 className="w-3 h-3 shrink-0" />
-                    Floor {interior.currentFloor}/{interior.totalFloors}
-                    {interior.totalFloors >= 10 && interior.currentFloor === interior.totalFloors
-                      ? ' · Rooftop'
-                      : ''}
+                    {interior.currentFloor < 0
+                      ? `Basement ${formatFloorCode(interior.currentFloor)} · Parking`
+                      : `Floor ${interior.currentFloor}/${interior.totalFloors}${
+                          interior.totalFloors >= 10 && interior.currentFloor === interior.totalFloors
+                            ? ' · Rooftop'
+                            : ''
+                        }`}
                   </span>
                   <span className="text-[10px] text-slate-400 truncate">
                     {interior.hasElevator
@@ -470,7 +474,7 @@ export const GameHud: FC<GameHudProps> = ({
                     <ArrowUpDown className="w-3 h-3 text-amber-300 shrink-0" />
                     <span>
                       {interior.elevatorMoving
-                        ? `Cabin Moving (F${interior.elevatorFloor ?? interior.currentFloor})`
+                        ? `Cabin Moving (${formatFloorCode(interior.elevatorFloor ?? interior.currentFloor)})`
                         : 'Select Floor Panel'}
                     </span>
                   </button>

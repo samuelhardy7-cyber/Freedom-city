@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ALL_BUILDING_SUBTYPES, createInteriorBlueprintForEntrance } from './interiorData.ts';
 import {
+  areInteriorFloorsAdjacentOrSame,
   createInteriorDoorStates,
+  findInteriorRooftopEntrySpawn,
   findNearestExteriorEntrance,
   findNearestInteriorInteractable,
   findSafeOutdoorExitPos,
@@ -210,13 +212,15 @@ test('elevators exist on 3-floor apartment and CITY TOWER 22F with call/panel in
     assert.equal(bp.floorsCount, expectedFloors, `${ent.buildingId} floor count`);
     assert.ok(bp.elevators.length >= 1, `${ent.buildingId} must have an elevator`);
     const el = bp.elevators[0];
-    assert.equal(el.floors.length, expectedFloors);
+    assert.equal(el.floors.filter((f) => f.floorNumber > 0).length, expectedFloors);
+    assert.equal(el.floors.filter((f) => f.floorNumber < 0).length, 3);
+    const floor1Elev = el.floors.find((f) => f.floorNumber === 1)!;
 
     const elevState = createElevatorRuntimeState(el, 1);
-    const nearEl = findNearestInteriorInteractable(el.x, el.floors[0].y, el.z + 1.6, bp, doors, 1, elevState);
+    const nearEl = findNearestInteriorInteractable(el.x, floor1Elev.y, el.z + 1.6, bp, doors, 1, elevState);
     assert.equal(nearEl?.kind, 'elevator');
 
-    const inCabin = findNearestInteriorInteractable(el.x, el.floors[0].y, el.z, bp, doors, 1, elevState);
+    const inCabin = findNearestInteriorInteractable(el.x, floor1Elev.y, el.z, bp, doors, 1, elevState);
     assert.equal(inCabin?.kind, 'elevator_panel');
 
     const exitDoor = doors.find((d) => d.isExitDoor)!;
@@ -233,7 +237,8 @@ test('CITY TOWER 22F switchback stairs reach Floor 22 Open-Air Rooftop and eleva
   const bp = createInteriorBlueprintForEntrance(towerEnt);
   const doors = createInteriorDoorStates(bp);
 
-  assert.equal(bp.staircases.length, 42); // 21 floor transitions * 2 switchback flights each
+  assert.equal(bp.staircases.filter((s) => s.fromFloor >= 1).length, 42); // 21 above-ground transitions * 2 flights
+  assert.equal(bp.staircases.filter((s) => s.fromFloor < 0).length, 3); // 1F->B1, B1->B2, B2->B3
   const topSlab = bp.floorSlabs.find((s) => s.floorNumber === 22);
   assert.ok(topSlab);
   assert.equal(topSlab.hasOpenSky, true);
@@ -350,7 +355,8 @@ test('all 8 airport terminals create boarding desk interiors with board_flight i
   assert.ok(spireEnt);
   const spireBp = createInteriorBlueprintForEntrance(spireEnt);
   assert.equal(spireBp.floorsCount, 22);
-  assert.equal(spireBp.elevators[0]?.floors.length, 22);
+  assert.equal(spireBp.elevators[0]?.floors.filter((f) => f.floorNumber > 0).length, 22);
+  assert.equal(spireBp.elevators[0]?.floors.filter((f) => f.floorNumber < 0).length, 3);
 });
 
 test('expanded multi-story towers (10F, 8F), tall apartments (5F), offices (4F), and 3F apt_a_0_1 build valid floors and rooftops', () => {
@@ -369,7 +375,16 @@ test('expanded multi-story towers (10F, 8F), tall apartments (5F), offices (4F),
     assert.equal(bp.floorsCount, exp.floors, `${exp.buildingId} should have ${exp.floors} floors`);
     assert.ok(bp.staircases.length >= exp.floors - 1, `${exp.buildingId} should have stairs for all floors`);
     if (exp.hasElevator) {
-      assert.equal(bp.elevators[0]?.floors.length, exp.floors, `${exp.buildingId} elevator should reach all floors`);
+      assert.equal(
+        bp.elevators[0]?.floors.filter((f) => f.floorNumber > 0).length,
+        exp.floors,
+        `${exp.buildingId} elevator should reach all above-ground floors`,
+      );
+      assert.equal(
+        bp.elevators[0]?.floors.filter((f) => f.floorNumber < 0).length,
+        3,
+        `${exp.buildingId} elevator should reach B1-B3 basements`,
+      );
     }
 
     const topSlab = bp.floorSlabs.find((s) => s.floorNumber === exp.floors);
@@ -386,8 +401,8 @@ test('Menara Burj Nusantara (38F), Taipei 101 (34F), Petronas Twin (32F + Skybri
   assert.ok(burjEnt);
   const burjBp = createInteriorBlueprintForEntrance(burjEnt);
   assert.equal(burjBp.floorsCount, 38);
-  assert.equal(burjBp.elevators[0]?.floors.length, 38);
-  assert.equal(burjBp.staircases.length, 74);
+  assert.equal(burjBp.elevators[0]?.floors.length, 41); // 38F + B1..B3
+  assert.equal(burjBp.staircases.length, 77); // 74 above-ground + 3 basement stairs
 
   const f35Slab = burjBp.floorSlabs.find((s) => s.floorNumber === 35)!;
   const f35GlassWalls = burjBp.walls.filter((w) => w.kind === 'glass' && Math.abs(w.minY - f35Slab.y) < 0.1);
@@ -409,7 +424,7 @@ test('Menara Burj Nusantara (38F), Taipei 101 (34F), Petronas Twin (32F + Skybri
   assert.ok(taipeiEnt);
   const taipeiBp = createInteriorBlueprintForEntrance(taipeiEnt);
   assert.equal(taipeiBp.floorsCount, 34);
-  assert.equal(taipeiBp.elevators[0]?.floors.length, 34);
+  assert.equal(taipeiBp.elevators[0]?.floors.length, 37); // 34F + B1..B3
   const t34Slab = taipeiBp.floorSlabs.find((s) => s.floorNumber === 34)!;
   assert.equal(t34Slab.hasOpenSky, true);
   assert.equal(taipeiBp.doors.find((d) => d.id === 'ct_rooftop_door')?.rooftopTarget?.rooftopId, 'roof_taipei_101');
@@ -419,21 +434,102 @@ test('Menara Burj Nusantara (38F), Taipei 101 (34F), Petronas Twin (32F + Skybri
   assert.ok(petronasEnt);
   const petronasBp = createInteriorBlueprintForEntrance(petronasEnt);
   assert.equal(petronasBp.floorsCount, 32);
-  assert.equal(petronasBp.elevators[0]?.floors.length, 32);
+  assert.equal(petronasBp.elevators[0]?.floors.length, 35); // 32F + B1..B3
   const f14Skybridge = petronasBp.floorSlabs.filter((s) => s.floorNumber === 14 && (s.minX <= -12 || s.maxX >= 12));
   assert.equal(f14Skybridge.length, 2, 'Floor 14 Petronas should include wide East & West Skybridge decks');
   const p32Slab = petronasBp.floorSlabs.find((s) => s.floorNumber === 32)!;
   assert.equal(p32Slab.hasOpenSky, true);
   assert.equal(petronasBp.doors.find((d) => d.id === 'ct_rooftop_door')?.rooftopTarget?.rooftopId, 'roof_petronas_twin_towers');
 
+  // Bug #1 fix check: intermediate floor spawn (Floor 14) & basement spawn (B2) land on exact floor, not top rooftop door
+  const p14Spawn = findInteriorRooftopEntrySpawn(petronasBp, 14);
+  assert.ok(Math.abs(p14Spawn.y - 52) < 0.05, `Expected Petronas F14 spawn y=52, got ${p14Spawn.y}`);
+  const pB2Spawn = findInteriorRooftopEntrySpawn(petronasBp, -2);
+  assert.ok(Math.abs(pB2Spawn.y - -7.2) < 0.05, `Expected Petronas B2 spawn y=-7.2, got ${pB2Spawn.y}`);
+
   // 4. Candi Borobudur Nusantara (5F + Heritage Elevator + Rooftop Stupa Door)
   const borobudurEnt = CITY_LAYOUT.entrances.find((e) => e.buildingId === 'candi_borobudur');
   assert.ok(borobudurEnt);
   const borobudurBp = createInteriorBlueprintForEntrance(borobudurEnt);
   assert.equal(borobudurBp.floorsCount, 5);
-  assert.equal(borobudurBp.elevators[0]?.floors.length, 5);
+  assert.equal(borobudurBp.elevators[0]?.floors.length, 8); // 5F + B1..B3
   const b5Slab = borobudurBp.floorSlabs.find((s) => s.floorNumber === 5)!;
   assert.equal(b5Slab.hasOpenSky, true);
   assert.equal(borobudurBp.doors.find((d) => d.id === 'ct_rooftop_door')?.rooftopTarget?.rooftopId, 'roof_candi_borobudur');
+
+  // Bug #2 fix check: Borobudur rooftop props stay inside stone summit terrace
+  const brbRoof = CITY_LAYOUT.rooftops.find((r) => r.id === 'roof_candi_borobudur');
+  assert.ok(brbRoof);
+  const rtStair = brbRoof.props.find((p) => p.id === 'rt_brb_stair');
+  assert.ok(
+    rtStair &&
+      rtStair.x >= brbRoof.minX &&
+      rtStair.x <= brbRoof.maxX &&
+      rtStair.z >= brbRoof.minZ &&
+      rtStair.z <= brbRoof.maxZ,
+  );
 });
+
+test('ALL 191 buildings feature working universal elevators (B3..Top) and 3 basement parking floors (B1-B3) with parked cars and walkable stairs', () => {
+  for (const ent of CITY_LAYOUT.entrances) {
+    const bp = createInteriorBlueprintForEntrance(ent);
+    const doors = createInteriorDoorStates(bp);
+
+    // Universal elevator covering [-3, -2, -1, 1..floorsCount]
+    assert.ok(bp.elevators.length >= 1, `${ent.buildingId} must have at least 1 elevator`);
+    const el = bp.elevators[0];
+    const floorNums = el.floors.map((f) => f.floorNumber);
+    for (const bf of [-3, -2, -1]) {
+      assert.ok(floorNums.includes(bf), `${ent.buildingId} elevator must serve B${Math.abs(bf)}`);
+    }
+    for (let f = 1; f <= bp.floorsCount; f++) {
+      assert.ok(floorNums.includes(f), `${ent.buildingId} elevator must serve Floor ${f}`);
+    }
+
+    // All 3 basement slabs exist with parked_car props and collision-free elevator exit
+    const es = createElevatorRuntimeState(el, -1);
+    for (const bf of [-1, -2, -3]) {
+      const slab = bp.floorSlabs.find((s) => s.floorNumber === bf);
+      assert.ok(slab, `${ent.buildingId} must have basement floor ${bf} slab`);
+      assert.equal(slab.y, Number((bf * 3.6).toFixed(2)));
+      const carsOnLevel = bp.furniture.filter(
+        (f) => f.kind === 'parked_car' && Math.abs(f.y - slab.y) < 0.05,
+      );
+      assert.ok(
+        carsOnLevel.length >= 2,
+        `${ent.buildingId} basement ${bf} should contain >= 2 parked cars (got ${carsOnLevel.length})`,
+      );
+
+      const elevFloor = el.floors.find((fl) => fl.floorNumber === bf)!;
+      const exitCol = resolveInteriorCollision(
+        elevFloor.exitX,
+        elevFloor.exitZ,
+        PLAYER_RADIUS,
+        elevFloor.y,
+        PLAYER_HEIGHT,
+        bp,
+        doors,
+        es,
+      );
+      assert.equal(
+        exitCol.collided,
+        false,
+        `${ent.buildingId} elevator exit on basement ${bf} (${elevFloor.exitX}, ${elevFloor.exitZ}) must not collide`,
+      );
+    }
+
+    // Basement staircases 1F<->B1, B1<->B2, B2<->B3
+    assert.ok(bp.staircases.some((s) => s.fromFloor === -1 && s.toFloor === 1), `${ent.buildingId} needs 1F<->B1 stairs`);
+    assert.ok(bp.staircases.some((s) => s.fromFloor === -2 && s.toFloor === -1), `${ent.buildingId} needs B1<->B2 stairs`);
+    assert.ok(bp.staircases.some((s) => s.fromFloor === -3 && s.toFloor === -2), `${ent.buildingId} needs B2<->B3 stairs`);
+  }
+
+  // Verify basement floor adjacency bridging -1 <-> +1
+  const mallEnt = CITY_LAYOUT.entrances.find((e) => e.buildingId === 'freedom_mall')!;
+  const mallBp = createInteriorBlueprintForEntrance(mallEnt);
+  assert.equal(areInteriorFloorsAdjacentOrSame(mallBp, -1, 1), true);
+  assert.equal(areInteriorFloorsAdjacentOrSame(mallBp, -2, 1), false);
+  assert.equal(areInteriorFloorsAdjacentOrSame(mallBp, -3, -2), true);
+});
+
 

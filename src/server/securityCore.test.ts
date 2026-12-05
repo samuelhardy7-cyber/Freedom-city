@@ -783,3 +783,86 @@ test('GameBackendStore permits riding_transit intercity train speeds and station
   assert.equal(ridingExpress.movementState, 'riding_transit');
 });
 
+test('GameBackendStore supports B1-B3 basement elevator calls, bldg_elev buildings, and -3..38F remote floor tracking', () => {
+  const store = new GameBackendStore({ persistPath: null });
+  store.joinSession({
+    joinCode: PUBLIC_OPEN_WORLD_CODE,
+    playerId: 'elev_tester',
+    displayName: 'Tari',
+  });
+  const avatar = store.buildSessionSnapshot(PUBLIC_OPEN_WORLD_SESSION_ID)!.players[0].avatar;
+  const t0 = Date.now();
+
+  // Remote player inside B3 basement parking (-10.8m) and Floor 38 Burj Summit retains exact currentFloor
+  const inB3 = store.updateRemotePlayerState(
+    PUBLIC_OPEN_WORLD_SESSION_ID,
+    'elev_tester',
+    {
+      position: { x: -2, y: -10.8, z: -4 },
+      rotation: { yaw: 0 },
+      movementState: 'walking',
+      vehicleKind: null,
+      currentBuilding: 'burj_nusantara',
+      currentFloor: -3,
+      currentActivity: 'Exploring B3 Parking',
+      avatar,
+    },
+    t0 + 1000,
+  );
+  assert.ok(inB3);
+  assert.equal(inB3.currentFloor, -3);
+
+  const onF38 = store.updateRemotePlayerState(
+    PUBLIC_OPEN_WORLD_SESSION_ID,
+    'elev_tester',
+    {
+      position: { x: -2, y: 148, z: -4 },
+      rotation: { yaw: 0 },
+      movementState: 'walking',
+      vehicleKind: null,
+      currentBuilding: 'burj_nusantara',
+      currentFloor: 38,
+      currentActivity: 'Exploring Summit',
+      avatar,
+    },
+    t0 + 4000,
+  );
+  assert.ok(onF38);
+  assert.equal(onF38.currentFloor, 38);
+
+  // Server elevator works to B3 (-3) for Burj Nusantara, Petronas, and bldg_elev (Freedom Mall)
+  const burjB3 = store.triggerSessionElevatorAction(
+    PUBLIC_OPEN_WORLD_SESSION_ID,
+    'burj_nusantara',
+    'city_tower_elev',
+    'select',
+    -3,
+    t0,
+  );
+  assert.ok(burjB3);
+  assert.equal(burjB3.targetFloor, -3);
+
+  const mallB2 = store.triggerSessionElevatorAction(
+    PUBLIC_OPEN_WORLD_SESSION_ID,
+    'freedom_mall',
+    'bldg_elev',
+    'select',
+    -2,
+    t0 + 50,
+  );
+  assert.ok(mallB2);
+  assert.equal(mallB2.targetFloor, -2);
+
+  const mallF2 = store.triggerSessionElevatorAction(
+    PUBLIC_OPEN_WORLD_SESSION_ID,
+    'freedom_mall',
+    'bldg_elev',
+    'select',
+    2,
+    t0 + 100,
+  );
+  assert.ok(mallF2);
+  assert.equal(mallF2.targetFloor, 2);
+});
+
+

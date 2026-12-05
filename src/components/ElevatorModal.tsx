@@ -1,5 +1,6 @@
 import type { FC } from 'react';
-import { ArrowUpDown, Building2, Compass, X } from 'lucide-react';
+import { ArrowUpDown, Building2, Car, Compass, X } from 'lucide-react';
+import { formatFloorCode, formatFloorLabel } from '../game/elevatorSystem';
 import type { InteriorElevatorFloor } from '../game/types';
 
 interface ElevatorModalProps {
@@ -22,7 +23,8 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
   onClose,
 }) => {
   const orderedFloors = [...floors].sort((a, b) => b.floorNumber - a.floorNumber);
-  const topFloorNumber = orderedFloors[0]?.floorNumber ?? floors.length;
+  const topFloorNumber = orderedFloors[0]?.floorNumber ?? 1;
+  const aboveGroundCount = orderedFloors.filter((f) => f.floorNumber > 0).length;
 
   return (
     <div
@@ -76,7 +78,7 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
               data-testid="elevator-current-floor"
               className="font-mono-hud font-bold text-white"
             >
-              Floor {currentFloor}
+              {formatFloorLabel(currentFloor)}
             </span>
           </div>
           <span
@@ -84,11 +86,11 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
               moving ? 'text-amber-300' : 'text-emerald-400'
             }`}
           >
-            {moving && targetFloor ? `Moving → F${targetFloor}` : 'Doors Ready'}
+            {moving && targetFloor !== null ? `Moving → ${formatFloorCode(targetFloor)}` : 'Doors Ready'}
           </span>
         </div>
 
-        {/* Floor Grid (Highest at top, Floor 1 Lobby at bottom) */}
+        {/* Floor Grid (Highest at top, Floor 1 Lobby, then B1–B3 Parking at bottom) */}
         <div
           className={`grid gap-2 ${
             orderedFloors.length > 6 ? 'grid-cols-4 sm:grid-cols-4' : 'grid-cols-3'
@@ -97,7 +99,8 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
           {orderedFloors.map((fl) => {
             const isCurrent = fl.floorNumber === currentFloor;
             const isTarget = fl.floorNumber === targetFloor && moving;
-            const isRooftop = fl.floorNumber === topFloorNumber && orderedFloors.length >= 10;
+            const isBasement = fl.floorNumber < 0;
+            const isRooftop = fl.floorNumber === topFloorNumber && aboveGroundCount >= 10;
 
             return (
               <button
@@ -112,17 +115,28 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
                       ? 'border-amber-400 bg-amber-500/20 text-amber-200'
                       : isRooftop
                         ? 'border-sky-400/50 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25'
-                        : 'border-white/15 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:bg-slate-800'
+                        : isBasement
+                          ? 'border-amber-500/35 bg-slate-900/95 text-amber-100 hover:border-amber-400/70 hover:bg-slate-800'
+                          : 'border-white/15 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:bg-slate-800'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="font-mono-hud text-sm font-bold">
-                    {fl.floorNumber === 1 ? 'L / 1' : fl.floorNumber}
+                    {fl.floorNumber === 1
+                      ? 'L / 1'
+                      : isBasement
+                        ? formatFloorCode(fl.floorNumber)
+                        : fl.floorNumber}
                   </span>
                   {isRooftop && <Compass className="w-3.5 h-3.5 text-sky-300 shrink-0" />}
+                  {isBasement && <Car className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
                 </div>
                 <div className="text-[10px] text-slate-400 truncate mt-0.5">
-                  {isRooftop ? 'Rooftop' : fl.label.replace(/^Floor \d+\s*[·-]?\s*/i, '') || `Floor ${fl.floorNumber}`}
+                  {isRooftop
+                    ? 'Rooftop'
+                    : isBasement
+                      ? 'Parking'
+                      : fl.label.replace(/^Floor \d+\s*[·-]?\s*/i, '') || `Floor ${fl.floorNumber}`}
                 </div>
               </button>
             );

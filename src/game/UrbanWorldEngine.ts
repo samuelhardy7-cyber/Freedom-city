@@ -75,6 +75,8 @@ import {
   callElevatorToFloor,
   canExitElevatorCabin,
   createElevatorRuntimeState,
+  formatFloorCode,
+  formatFloorLabel,
   isPointInElevatorCabin,
   selectElevatorFloor,
   stepElevatorRuntime,
@@ -146,6 +148,7 @@ import {
 } from './interiorBuilder';
 import { createInteriorBlueprintForEntrance } from './interiorData';
 import {
+  areInteriorFloorsAdjacentOrSame,
   createInteriorDoorStates,
   findInteriorRooftopEntrySpawn,
   findNearestExteriorEntrance,
@@ -915,7 +918,10 @@ export class UrbanWorldEngine {
         typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
       const enterId = params?.get('enter');
       const floorParam = Number(params?.get('floor'));
-      const initialFloor = Number.isFinite(floorParam) && floorParam >= 1 ? Math.floor(floorParam) : undefined;
+      const initialFloor =
+        Number.isFinite(floorParam) && floorParam >= -3 && floorParam !== 0
+          ? Math.floor(floorParam)
+          : undefined;
       const spawnPreset = params?.get('spawn');
       const cityParam = params?.get('city');
       const enterTarget = enterId
@@ -2150,7 +2156,7 @@ export class UrbanWorldEngine {
       return 'Quiz';
     }
     if (remote.currentBuilding) {
-      return `F${remote.currentFloor}`;
+      return formatFloorCode(remote.currentFloor);
     }
     return null;
   }
@@ -3434,7 +3440,7 @@ export class UrbanWorldEngine {
           ) {
             this.showActivityToast('Elevator doors open — walk into cabin to pick a floor!');
           } else {
-            this.showActivityToast(`Elevator called to Floor ${this.currentInteriorFloor}...`);
+            this.showActivityToast(`Elevator called to ${formatFloorLabel(this.currentInteriorFloor)}...`);
           }
           this.pushHudSnapshot(true);
         }
@@ -3457,8 +3463,14 @@ export class UrbanWorldEngine {
               floors: el.floors,
             });
           } else {
+            const orderedNums = [...el.floors]
+              .map((f) => f.floorNumber)
+              .sort((a, b) => a - b);
+            const curIdx = orderedNums.indexOf(this.currentInteriorFloor);
             const nextFloor =
-              this.currentInteriorFloor < el.floors.length ? this.currentInteriorFloor + 1 : 1;
+              orderedNums.length > 0
+                ? orderedNums[(curIdx + 1) % orderedNums.length]
+                : 1;
             this.selectElevatorFloorFromUi(nextFloor);
           }
         }
@@ -3978,7 +3990,7 @@ export class UrbanWorldEngine {
     this.renderer.toneMappingExposure = 1.12;
 
     const spawnPos =
-      targetFloor && targetFloor > 1
+      targetFloor !== undefined && targetFloor !== 1
         ? findInteriorRooftopEntrySpawn(blueprint, targetFloor)
         : blueprint.spawn;
 
@@ -5825,12 +5837,17 @@ export class UrbanWorldEngine {
             if (elevEvents.arrivedFloor !== null) {
               this.audio.playElevatorChime();
               if (wasInCabin) {
-                const topFloor = this.activeBlueprint.floorsCount;
-                this.showActivityToast(
-                  elevEvents.arrivedFloor === topFloor
-                    ? `Arrived: Floor ${topFloor} · Open-Air Skydeck`
-                    : `Arrived: Floor ${elevEvents.arrivedFloor}`,
+                const arrived = elevEvents.arrivedFloor;
+                const arrivedSlab = this.activeBlueprint.floorSlabs.find(
+                  (s) => s.floorNumber === arrived,
                 );
+                if (arrived < 0) {
+                  this.showActivityToast(`Arrived: ${formatFloorLabel(arrived)} · Parking`);
+                } else if (arrived === this.activeBlueprint.floorsCount && arrivedSlab?.hasOpenSky) {
+                  this.showActivityToast(`Arrived: Floor ${arrived} · Open-Air Skydeck`);
+                } else {
+                  this.showActivityToast(`Arrived: ${formatFloorLabel(arrived)}`);
+                }
               }
             }
             if (wasInCabin) {
@@ -5911,12 +5928,17 @@ export class UrbanWorldEngine {
               playerYieldWeight: 0.15,
             });
           }
-          const cullIntNpcByFloor = this.activeBlueprint.floorsCount > 3;
+          const distinctFloorCount = new Set(
+            this.activeBlueprint.floorSlabs.map((s) => s.floorNumber),
+          ).size;
+          const cullIntNpcByFloor = distinctFloorCount > 4;
           for (let i = 0; i < this.interiorNpcs.length; i++) {
             const npc = this.interiorNpcs[i];
             const rig = this.interiorNpcRigs[i];
             const fl = npc.floorNumber ?? 1;
-            const visible = !cullIntNpcByFloor || Math.abs(fl - this.currentInteriorFloor) <= 1;
+            const visible =
+              !cullIntNpcByFloor ||
+              areInteriorFloorsAdjacentOrSame(this.activeBlueprint, fl, this.currentInteriorFloor);
             rig.root.visible = visible;
             if (visible) {
               const distSq = (npc.x - this.playerState.x) ** 2 + (npc.z - this.playerState.z) ** 2;
@@ -6781,11 +6803,18 @@ export class UrbanWorldEngine {
 
       // Animate 3D Educational Quiz Kiosks & Hidden Collectibles (respecting floor visibility culling)
       const activeKiosks = this.activeBlueprint ? this.interiorKioskRigs : this.outdoorKioskRigs;
-      const cullByFloor = Boolean(this.activeBlueprint && this.activeBlueprint.floorsCount > 3);
+      const cullByFloor = Boolean(
+        this.activeBlueprint &&
+          new Set(this.activeBlueprint.floorSlabs.map((s) => s.floorNumber)).size > 4,
+      );
       for (let i = 0; i < activeKiosks.length; i++) {
         const kr = activeKiosks[i];
         const floorNum = kr.placement.floorNumber ?? 1;
-        const visible = !cullByFloor || Math.abs(floorNum - this.currentInteriorFloor) <= 1;
+        const visible =
+          !cullByFloor ||
+          (this.activeBlueprint
+            ? areInteriorFloorsAdjacentOrSame(this.activeBlueprint, floorNum, this.currentInteriorFloor)
+            : true);
         kr.group.visible = visible;
         if (!visible) continue;
         if (kr.crystal.userData.baseY === undefined) {

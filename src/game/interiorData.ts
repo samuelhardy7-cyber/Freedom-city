@@ -347,15 +347,15 @@ function buildModernHouse(
 
   const furniture: InteriorFurnitureProp[] = [
     // Floor 1
-    { id: 'mh_sofa', kind: 'sofa', x: -4.8, y: 0, z: 2.2, rotY: Math.PI * 0.5, width: 2.5, height: 0.9, depth: 0.95, primaryColor: 0x3b4d5e },
-    { id: 'mh_ct', kind: 'coffee_table', x: -3.0, y: 0, z: 2.2, rotY: 0, width: 1.2, height: 0.45, depth: 0.75, primaryColor: 0x5c3e2a },
-    { id: 'mh_tv', kind: 'tv_stand', x: -1.3, y: 0, z: 2.2, rotY: -Math.PI * 0.5, width: 1.8, height: 1.35, depth: 0.45, primaryColor: 0x22272e, blocksCamera: false },
+    { id: 'mh_sofa', kind: 'sofa', x: -4.8, y: 0, z: 1.4, rotY: Math.PI * 0.5, width: 2.5, height: 0.9, depth: 0.95, primaryColor: 0x3b4d5e },
+    { id: 'mh_ct', kind: 'coffee_table', x: -3.0, y: 0, z: 1.4, rotY: 0, width: 1.2, height: 0.45, depth: 0.75, primaryColor: 0x5c3e2a },
+    { id: 'mh_tv', kind: 'tv_stand', x: -1.3, y: 0, z: 1.4, rotY: -Math.PI * 0.5, width: 1.8, height: 1.35, depth: 0.45, primaryColor: 0x22272e, blocksCamera: false },
     { id: 'mh_kit', kind: 'kitchen_counter', x: -3.5, y: 0, z: -4.7, rotY: 0, width: 4.5, height: 0.95, depth: 0.85, primaryColor: 0xf0ece4, accentColor: 0x323b45 },
-    { id: 'mh_din', kind: 'dining_table', x: 0.5, y: 0, z: -3.2, rotY: 0, width: 2.0, height: 0.82, depth: 1.25, primaryColor: 0x734e34 },
+    { id: 'mh_din', kind: 'dining_table', x: -0.2, y: 0, z: -3.1, rotY: 0, width: 2.0, height: 0.82, depth: 1.25, primaryColor: 0x734e34 },
     { id: 'mh_pl1', kind: 'plant', x: 2.2, y: 0, z: 4.6, rotY: 0, width: 0.6, height: 1.4, depth: 0.6, primaryColor: 0x3c7d48, blocksCamera: false },
     // Floor 2
     { id: 'mh_bed', kind: 'bed', x: -4.2, y: f2Y, z: -2.4, rotY: 0, width: 2.2, height: 0.8, depth: 2.4, primaryColor: 0x2f5b78, accentColor: 0xf4f1ea },
-    { id: 'mh_desk', kind: 'desk', x: 1.2, y: f2Y, z: -4.4, rotY: 0, width: 1.7, height: 0.82, depth: 0.8, primaryColor: 0x6b472f },
+    { id: 'mh_desk', kind: 'desk', x: 0.1, y: f2Y, z: -4.4, rotY: 0, width: 1.7, height: 0.82, depth: 0.8, primaryColor: 0x6b472f },
     { id: 'mh_sofa2', kind: 'sofa', x: -4.0, y: f2Y, z: 3.4, rotY: Math.PI, width: 2.4, height: 0.88, depth: 0.95, primaryColor: 0x735243 },
   ];
 
@@ -573,8 +573,8 @@ function buildConvenienceStore(
     { id: 'cs_shelf_1', kind: 'shelf_rack', x: -2.2, y: 0, z: -0.6, rotY: 0, width: 1.1, height: 1.85, depth: 3.4, primaryColor: 0x3b4450, accentColor: 0xef4444 },
     { id: 'cs_shelf_2', kind: 'shelf_rack', x: 1.4, y: 0, z: -0.6, rotY: 0, width: 1.1, height: 1.85, depth: 3.4, primaryColor: 0x3b4450, accentColor: 0x38bdf8 },
     // Refrigerated drink coolers along East wall
-    { id: 'cs_cool_1', kind: 'cooler', x: 5.1, y: 0, z: -0.8, rotY: -Math.PI * 0.5, width: 2.6, height: 2.25, depth: 0.95, primaryColor: 0x1e293b, accentColor: 0xbae6fd },
-    { id: 'cs_cool_2', kind: 'cooler', x: 5.1, y: 0, z: 2.2, rotY: -Math.PI * 0.5, width: 2.6, height: 2.25, depth: 0.95, primaryColor: 0x1e293b, accentColor: 0xbae6fd },
+    { id: 'cs_cool_1', kind: 'cooler', x: 5.1, y: 0, z: -1.4, rotY: -Math.PI * 0.5, width: 2.6, height: 2.25, depth: 0.95, primaryColor: 0x1e293b, accentColor: 0xbae6fd },
+    { id: 'cs_cool_2', kind: 'cooler', x: 5.1, y: 0, z: 1.4, rotY: -Math.PI * 0.5, width: 2.4, height: 2.25, depth: 0.95, primaryColor: 0x1e293b, accentColor: 0xbae6fd },
     // Stockroom shelving
     { id: 'cs_back_1', kind: 'shelf_rack', x: -3.2, y: 0, z: -5.3, rotY: Math.PI * 0.5, width: 1.0, height: 2.0, depth: 3.6, primaryColor: 0x475569, accentColor: 0xd97706 },
   ];
@@ -700,7 +700,7 @@ function buildCafe(
     { id: 'cf_sofa', kind: 'sofa', x: 3.9, y: 0, z: -1.5, rotY: -Math.PI * 0.5, width: 2.3, height: 0.9, depth: 0.9, primaryColor: 0x9a4d32 },
     { id: 'cf_t1', kind: 'dining_table', x: -3.5, y: 0, z: 1.2, rotY: 0, width: 1.4, height: 0.8, depth: 1.1, primaryColor: 0x7c5338 },
     { id: 'cf_t2', kind: 'dining_table', x: 3.2, y: 0, z: 1.8, rotY: 0, width: 1.4, height: 0.8, depth: 1.1, primaryColor: 0x7c5338 },
-    { id: 'cf_pl', kind: 'plant', x: -4.4, y: 0, z: 4.1, rotY: 0, width: 0.6, height: 1.45, depth: 0.6, primaryColor: 0x3b804a, blocksCamera: false },
+    { id: 'cf_pl', kind: 'plant', x: -4.7, y: 0, z: -4.1, rotY: 0, width: 0.6, height: 1.45, depth: 0.6, primaryColor: 0x3b804a, blocksCamera: false },
   ];
 
   return {
@@ -2526,7 +2526,7 @@ function buildCorporate(
     { id: 'cp_rec', kind: 'reception_desk', x: -3.0, y: 0, z: -2.8, rotY: 0, width: 4.4, height: 1.12, depth: 1.0, primaryColor: 0x1e293b, accentColor: 0xf59e0b },
     { id: 'cp_sofa1', kind: 'sofa', x: -6.4, y: 0, z: 2.5, rotY: Math.PI * 0.5, width: 2.8, height: 0.9, depth: 0.95, primaryColor: 0x315f80 },
     { id: 'cp_pl1', kind: 'plant', x: -6.8, y: 0, z: 5.6, rotY: 0, width: 0.75, height: 1.75, depth: 0.75, primaryColor: 0x3b804a, blocksCamera: false },
-    { id: 'cp_pl2', kind: 'plant', x: 3.5, y: 0, z: 5.6, rotY: 0, width: 0.75, height: 1.75, depth: 0.75, primaryColor: 0x3b804a, blocksCamera: false },
+    { id: 'cp_pl2', kind: 'plant', x: 2.6, y: 0, z: 5.6, rotY: 0, width: 0.75, height: 1.75, depth: 0.75, primaryColor: 0x3b804a, blocksCamera: false },
     // Floor 2 Operations Workstations
     { id: 'cp_op1', kind: 'desk', x: -5.2, y: f2Y, z: -3.8, rotY: 0, width: 2.0, height: 0.82, depth: 0.9, primaryColor: 0x475569 },
     { id: 'cp_op2', kind: 'desk', x: -1.6, y: f2Y, z: -3.8, rotY: 0, width: 2.0, height: 0.82, depth: 0.9, primaryColor: 0x475569 },
@@ -2604,7 +2604,7 @@ function buildWorkshop(
   const furniture: InteriorFurnitureProp[] = [
     { id: 'ws_lift', kind: 'car_lift', x: -3.4, y: 0, z: -1.6, rotY: 0, width: 3.1, height: 2.8, depth: 4.2, primaryColor: accentColor, accentColor: 0x334155 },
     { id: 'ws_bench1', kind: 'workbench', x: -6.0, y: 0, z: 2.2, rotY: Math.PI * 0.5, width: 3.2, height: 1.05, depth: 0.9, primaryColor: 0xb91c1c, accentColor: 0x64748b },
-    { id: 'ws_rack', kind: 'shelf_rack', x: 5.8, y: 0, z: 2.5, rotY: 0, width: 1.1, height: 2.2, depth: 3.4, primaryColor: 0x475569, accentColor: 0xf59e0b },
+    { id: 'ws_rack', kind: 'shelf_rack', x: 5.8, y: 0, z: 1.4, rotY: 0, width: 1.1, height: 2.2, depth: 3.0, primaryColor: 0x475569, accentColor: 0xf59e0b },
     { id: 'ws_desk', kind: 'desk', x: 4.5, y: 0, z: -4.5, rotY: 0, width: 1.8, height: 0.85, depth: 0.85, primaryColor: 0x475569 },
   ];
 
@@ -2967,9 +2967,9 @@ function buildRewardCenter(
     {
       id: 'rc_plant_1',
       kind: 'plant',
-      x: 6.8,
+      x: 7.7,
       y: 0,
-      z: 5.8,
+      z: 6.5,
       rotY: 0,
       width: 0.7,
       height: 1.5,
@@ -3174,40 +3174,680 @@ function buildAirportTerminal(
   };
 }
 
+function carveFloorSlabsHole(
+  floorSlabs: InteriorFloorSlab[],
+  floorNum: number,
+  hMinX: number,
+  hMaxX: number,
+  hMinZ: number,
+  hMaxZ: number,
+): void {
+  for (let i = floorSlabs.length - 1; i >= 0; i--) {
+    const s = floorSlabs[i];
+    if (s.floorNumber !== floorNum) continue;
+    const ox0 = Math.max(s.minX, hMinX);
+    const ox1 = Math.min(s.maxX, hMaxX);
+    const oz0 = Math.max(s.minZ, hMinZ);
+    const oz1 = Math.min(s.maxZ, hMaxZ);
+    if (ox1 - ox0 <= 0.05 || oz1 - oz0 <= 0.05) continue;
+
+    const pieces: InteriorFloorSlab[] = [];
+    if (ox0 - s.minX > 0.12) {
+      pieces.push({ ...s, id: `${s.id}_w`, maxX: Number(ox0.toFixed(2)) });
+    }
+    if (s.maxX - ox1 > 0.12) {
+      pieces.push({ ...s, id: `${s.id}_e`, minX: Number(ox1.toFixed(2)) });
+    }
+    if (oz0 - s.minZ > 0.12) {
+      pieces.push({
+        ...s,
+        id: `${s.id}_n`,
+        minX: Number(ox0.toFixed(2)),
+        maxX: Number(ox1.toFixed(2)),
+        maxZ: Number(oz0.toFixed(2)),
+      });
+    }
+    if (s.maxZ - oz1 > 0.12) {
+      pieces.push({
+        ...s,
+        id: `${s.id}_s`,
+        minX: Number(ox0.toFixed(2)),
+        maxX: Number(ox1.toFixed(2)),
+        minZ: Number(oz1.toFixed(2)),
+      });
+    }
+    floorSlabs.splice(i, 1, ...pieces);
+  }
+}
+
+interface BasementAndElevLayout {
+  baseMinX: number;
+  baseMaxX: number;
+  baseMinZ: number;
+  baseMaxZ: number;
+  elev?: { x: number; z: number; width: number; depth: number; exitZ: number; exitYaw: number };
+  stairLaneA: { minX: number; maxX: number; minZ: number; maxZ: number };
+  stairLaneB: { minX: number; maxX: number; minZ: number; maxZ: number };
+}
+
+function getBasementAndElevLayout(bp: InteriorBlueprint): BasementAndElevLayout {
+  const { buildingId, subtype, bounds } = bp;
+  if (PETRONAS_BUILDINGS.has(buildingId)) {
+    return {
+      baseMinX: -10.0,
+      baseMaxX: 10.0,
+      baseMinZ: bounds.minZ,
+      baseMaxZ: bounds.maxZ,
+      stairLaneA: { minX: 5.0, maxX: 9.0, minZ: 5.6, maxZ: 7.2 },
+      stairLaneB: { minX: 5.0, maxX: 9.0, minZ: 4.0, maxZ: 5.5 },
+    };
+  }
+  if (BURJ_MEGALL_BUILDINGS.has(buildingId)) {
+    return {
+      baseMinX: bounds.minX,
+      baseMaxX: bounds.maxX,
+      baseMinZ: bounds.minZ,
+      baseMaxZ: bounds.maxZ,
+      stairLaneA: { minX: 5.8, maxX: 10.2, minZ: 6.4, maxZ: 8.0 },
+      stairLaneB: { minX: 5.8, maxX: 10.2, minZ: 4.8, maxZ: 6.3 },
+    };
+  }
+  if (TAIPEI_101_BUILDINGS.has(buildingId)) {
+    return {
+      baseMinX: bounds.minX,
+      baseMaxX: bounds.maxX,
+      baseMinZ: bounds.minZ,
+      baseMaxZ: bounds.maxZ,
+      stairLaneA: { minX: 5.4, maxX: 9.4, minZ: 6.0, maxZ: 7.6 },
+      stairLaneB: { minX: 5.4, maxX: 9.4, minZ: 4.4, maxZ: 5.9 },
+    };
+  }
+  if (BOROBUDUR_BUILDINGS.has(buildingId)) {
+    return {
+      baseMinX: bounds.minX,
+      baseMaxX: bounds.maxX,
+      baseMinZ: bounds.minZ,
+      baseMaxZ: bounds.maxZ,
+      stairLaneA: { minX: 5.0, maxX: 8.8, minZ: 5.6, maxZ: 7.2 },
+      stairLaneB: { minX: 5.0, maxX: 8.8, minZ: 4.0, maxZ: 5.5 },
+    };
+  }
+  if (TOWER_22F_BUILDINGS.has(buildingId) || TOWER_10F_BUILDINGS.has(buildingId) || TOWER_8F_BUILDINGS.has(buildingId)) {
+    return {
+      baseMinX: bounds.minX,
+      baseMaxX: bounds.maxX,
+      baseMinZ: bounds.minZ,
+      baseMaxZ: bounds.maxZ,
+      stairLaneA: { minX: 4.8, maxX: 8.6, minZ: 5.6, maxZ: 7.1 },
+      stairLaneB: { minX: 4.8, maxX: 8.6, minZ: 4.1, maxZ: 5.5 },
+    };
+  }
+
+  switch (subtype) {
+    case 'apartment':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        stairLaneA: { minX: 3.4, maxX: 6.9, minZ: 4.5, maxZ: 5.9 },
+        stairLaneB: { minX: 3.4, maxX: 6.9, minZ: 3.0, maxZ: 4.4 },
+      };
+    case 'office':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        stairLaneA: { minX: 2.8, maxX: 6.3, minZ: 4.1, maxZ: 5.5 },
+        stairLaneB: { minX: 2.8, maxX: 6.3, minZ: 2.6, maxZ: 4.0 },
+      };
+    case 'corporate':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        stairLaneA: { minX: 4.2, maxX: 7.7, minZ: 4.9, maxZ: 6.3 },
+        stairLaneB: { minX: 4.2, maxX: 7.7, minZ: 3.4, maxZ: 4.8 },
+      };
+    case 'small_house':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: -0.2, z: -4.0, width: 1.9, depth: 1.8, exitZ: -2.35, exitYaw: Math.PI },
+        stairLaneA: { minX: -5.0, maxX: -1.6, minZ: 3.35, maxZ: 4.7 },
+        stairLaneB: { minX: -5.0, maxX: -1.6, minZ: 1.8, maxZ: 3.15 },
+      };
+    case 'modern_house':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: 2.25, z: -4.45, width: 1.9, depth: 1.8, exitZ: -2.8, exitYaw: Math.PI },
+        stairLaneA: { minX: -5.8, maxX: -2.4, minZ: 3.6, maxZ: 5.0 },
+        stairLaneB: { minX: -5.8, maxX: -2.4, minZ: 2.0, maxZ: 3.4 },
+      };
+    case 'convenience_store':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: 4.2, z: 3.7, width: 1.9, depth: 1.8, exitZ: 5.4, exitYaw: 0 },
+        stairLaneA: { minX: 0.0, maxX: 3.6, minZ: -6.15, maxZ: -4.8 },
+        stairLaneB: { minX: 0.0, maxX: 3.6, minZ: -4.65, maxZ: -3.5 },
+      };
+    case 'restaurant':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: 0.4, z: -0.95, width: 1.9, depth: 1.8, exitZ: 0.7, exitYaw: Math.PI },
+        stairLaneA: { minX: 0.4, maxX: 4.2, minZ: -5.6, maxZ: -4.2 },
+        stairLaneB: { minX: 0.4, maxX: 4.2, minZ: -4.05, maxZ: -2.65 },
+      };
+    case 'cafe':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: 2.1, z: -3.85, width: 1.9, depth: 1.8, exitZ: -2.2, exitYaw: Math.PI },
+        stairLaneA: { minX: -5.1, maxX: -1.6, minZ: 3.3, maxZ: 4.7 },
+        stairLaneB: { minX: -5.1, maxX: -1.6, minZ: 1.75, maxZ: 3.15 },
+      };
+    case 'mall':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: 9.0, z: -6.1, width: 2.1, depth: 2.0, exitZ: -4.25, exitYaw: Math.PI },
+        stairLaneA: { minX: -9.6, maxX: -5.8, minZ: 5.0, maxZ: 6.6 },
+        stairLaneB: { minX: -9.6, maxX: -5.8, minZ: 3.4, maxZ: 4.85 },
+      };
+    case 'workshop':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: 0.2, z: -5.3, width: 2.0, depth: 1.9, exitZ: -3.5, exitYaw: Math.PI },
+        stairLaneA: { minX: 2.2, maxX: 6.0, minZ: 4.5, maxZ: 6.0 },
+        stairLaneB: { minX: 2.2, maxX: 6.0, minZ: 2.9, maxZ: 4.35 },
+      };
+    case 'warehouse':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: 2.6, z: -5.7, width: 2.0, depth: 1.9, exitZ: -3.9, exitYaw: Math.PI },
+        stairLaneA: { minX: -7.2, maxX: -3.4, minZ: 4.6, maxZ: 6.1 },
+        stairLaneB: { minX: -7.2, maxX: -3.4, minZ: 3.0, maxZ: 4.45 },
+      };
+    case 'factory':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: 3.0, z: -6.1, width: 2.0, depth: 1.9, exitZ: -4.3, exitYaw: Math.PI },
+        stairLaneA: { minX: -7.6, maxX: -3.8, minZ: 4.9, maxZ: 6.45 },
+        stairLaneB: { minX: -7.6, maxX: -3.8, minZ: 3.3, maxZ: 4.75 },
+      };
+    case 'reward_shop':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: 0.0, z: -6.25, width: 2.1, depth: 1.9, exitZ: -4.5, exitYaw: Math.PI },
+        stairLaneA: { minX: 2.8, maxX: 6.6, minZ: 4.9, maxZ: 6.45 },
+        stairLaneB: { minX: 2.8, maxX: 6.6, minZ: 3.3, maxZ: 4.75 },
+      };
+    case 'airport_terminal':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: 3.8, z: -7.0, width: 2.1, depth: 2.0, exitZ: -5.1, exitYaw: Math.PI },
+        stairLaneA: { minX: 6.4, maxX: 10.4, minZ: 5.4, maxZ: 7.1 },
+        stairLaneB: { minX: 6.4, maxX: 10.4, minZ: 3.8, maxZ: 5.25 },
+      };
+  }
+}
+
+function addShaftWallsForLevel(
+  walls: InteriorWallBox[],
+  prefix: string,
+  elX: number,
+  elZ: number,
+  elW: number,
+  elD: number,
+  minY: number,
+  maxY: number,
+): void {
+  const hw = elW * 0.5;
+  const hd = elD * 0.5;
+  walls.push(
+    { id: `${prefix}_w`, minX: elX - hw - 0.16, maxX: elX - hw + 0.02, minY, maxY, minZ: elZ - hd - 0.14, maxZ: elZ + hd, color: 0x334155, kind: 'wall', blocksCamera: true },
+    { id: `${prefix}_e`, minX: elX + hw - 0.02, maxX: elX + hw + 0.16, minY, maxY, minZ: elZ - hd - 0.14, maxZ: elZ + hd, color: 0x334155, kind: 'wall', blocksCamera: true },
+    { id: `${prefix}_b`, minX: elX - hw - 0.16, maxX: elX + hw + 0.16, minY, maxY, minZ: elZ - hd - 0.16, maxZ: elZ - hd + 0.08, color: 0x1e293b, kind: 'wall', blocksCamera: true },
+  );
+}
+
+function attachBasementsAndUniversalElevator(bp: InteriorBlueprint): InteriorBlueprint {
+  const cfg = getBasementAndElevLayout(bp);
+  const BASEMENT_FLOOR_H = 3.6;
+
+  // 1. Ensure EVERY building has a working elevator serving Floor 1..Top AND B1-B3 basements
+  if (bp.elevators.length === 0 && cfg.elev) {
+    const eCfg = cfg.elev;
+    const aboveFloors: InteriorElevatorFloor[] = [];
+    for (let f = 1; f <= bp.floorsCount; f++) {
+      const fSlab = bp.floorSlabs.find((s) => s.floorNumber === f);
+      const fy = fSlab ? fSlab.y : 0;
+      aboveFloors.push({
+        floorNumber: f,
+        y: fy,
+        label: f === 1 ? 'Floor 1 · Lobby' : `Floor ${f}`,
+        exitX: eCfg.x,
+        exitZ: eCfg.exitZ,
+        exitYaw: eCfg.exitYaw,
+      });
+      const ceilY = fSlab ? fSlab.ceilingY : fy + 3.6;
+      addShaftWallsForLevel(bp.walls, `ue_${bp.buildingId}_f${f}`, eCfg.x, eCfg.z, eCfg.width, eCfg.depth, fy, ceilY);
+      if (f >= 2) {
+        carveFloorSlabsHole(
+          bp.floorSlabs,
+          f,
+          eCfg.x - eCfg.width * 0.5 - 0.08,
+          eCfg.x + eCfg.width * 0.5 + 0.08,
+          eCfg.z - eCfg.depth * 0.5 - 0.08,
+          eCfg.z + eCfg.depth * 0.5 + 0.05,
+        );
+      }
+    }
+    bp.elevators.push({
+      id: 'bldg_elev',
+      x: eCfg.x,
+      z: eCfg.z,
+      width: eCfg.width,
+      depth: eCfg.depth,
+      floors: aboveFloors,
+    });
+  } else if (bp.subtype === 'apartment' && bp.elevators.length > 0) {
+    // Apartment lacked enclosure walls & upper slab cutouts for ap_elev
+    const apEl = bp.elevators[0];
+    for (let f = 1; f <= bp.floorsCount; f++) {
+      const fSlab = bp.floorSlabs.find((s) => s.floorNumber === f);
+      const fy = fSlab ? fSlab.y : Number(((f - 1) * 3.6).toFixed(2));
+      const ceilY = fSlab ? fSlab.ceilingY : fy + 3.6;
+      addShaftWallsForLevel(bp.walls, `ap_shaft_f${f}`, apEl.x, apEl.z, apEl.width, apEl.depth, fy, ceilY);
+      if (f >= 2) {
+        carveFloorSlabsHole(
+          bp.floorSlabs,
+          f,
+          apEl.x - apEl.width * 0.5 - 0.08,
+          apEl.x + apEl.width * 0.5 + 0.08,
+          apEl.z - apEl.depth * 0.5 - 0.08,
+          apEl.z + apEl.depth * 0.5 + 0.05,
+        );
+      }
+    }
+  }
+
+  const elev = bp.elevators[0];
+  const refExitX = elev.floors[0]?.exitX ?? elev.x;
+  const refExitZ = elev.floors[0]?.exitZ ?? elev.z + elev.depth * 0.5 + 0.9;
+  const refExitYaw = elev.floors[0]?.exitYaw ?? Math.PI;
+
+  // 2. Build 3 Underground Basement Parking Levels (B1 = -1, B2 = -2, B3 = -3)
+  const basementFloorsMeta: Array<{ num: -1 | -2 | -3; label: string; floorColor: number }> = [
+    { num: -1, label: 'B1 · Parking Basement 1', floorColor: 0x64748b },
+    { num: -2, label: 'B2 · Parking Basement 2', floorColor: 0x525d6d },
+    { num: -3, label: 'B3 · Deep Vault Parking 3', floorColor: 0x475569 },
+  ];
+
+  const basementElevFloors: InteriorElevatorFloor[] = [];
+  for (let i = basementFloorsMeta.length - 1; i >= 0; i--) {
+    const bm = basementFloorsMeta[i];
+    const by = Number((bm.num * BASEMENT_FLOOR_H).toFixed(2));
+    basementElevFloors.push({
+      floorNumber: bm.num,
+      y: by,
+      label: bm.label,
+      exitX: refExitX,
+      exitZ: refExitZ,
+      exitYaw: refExitYaw,
+    });
+  }
+  elev.floors = [...basementElevFloors, ...elev.floors].sort((a, b) => a.floorNumber - b.floorNumber);
+
+  // Carve Floor 1 stairwell opening for 1F <-> B1 (Lane A) and add safety guardrails on Floor 1
+  const laneA = cfg.stairLaneA;
+  const laneB = cfg.stairLaneB;
+  carveFloorSlabsHole(bp.floorSlabs, 1, laneA.minX, laneA.maxX, laneA.minZ, laneA.maxZ);
+  // Railings around Floor 1 stairwell hole (leaving East side maxX open as stair entry)
+  bp.walls.push(
+    { id: 'f1_bst_rail_n', minX: laneA.minX - 0.1, maxX: laneA.maxX, minY: 0, maxY: 1.02, minZ: laneA.minZ - 0.12, maxZ: laneA.minZ + 0.04, color: 0xf59e0b, kind: 'railing', blocksCamera: false },
+    { id: 'f1_bst_rail_s', minX: laneA.minX - 0.1, maxX: laneA.maxX, minY: 0, maxY: 1.02, minZ: laneA.maxZ - 0.04, maxZ: laneA.maxZ + 0.12, color: 0xf59e0b, kind: 'railing', blocksCamera: false },
+    { id: 'f1_bst_rail_w', minX: laneA.minX - 0.12, maxX: laneA.minX + 0.04, minY: 0, maxY: 1.02, minZ: laneA.minZ, maxZ: laneA.maxZ, color: 0xf59e0b, kind: 'railing', blocksCamera: false },
+  );
+
+  // Underground Staircases connecting 1F <-> B1 <-> B2 <-> B3 cleanly without Y overlap
+  bp.staircases.push(
+    {
+      id: `bst_${bp.buildingId}_1_b1`,
+      fromFloor: -1,
+      toFloor: 1,
+      minX: laneA.minX,
+      maxX: laneA.maxX,
+      minZ: laneA.minZ,
+      maxZ: laneA.maxZ,
+      yStart: -BASEMENT_FLOOR_H,
+      yEnd: 0,
+      axis: 'x',
+      direction: 1,
+    },
+    {
+      id: `bst_${bp.buildingId}_b1_b2`,
+      fromFloor: -2,
+      toFloor: -1,
+      minX: laneB.minX,
+      maxX: laneB.maxX,
+      minZ: laneB.minZ,
+      maxZ: laneB.maxZ,
+      yStart: -BASEMENT_FLOOR_H * 2,
+      yEnd: -BASEMENT_FLOOR_H,
+      axis: 'x',
+      direction: -1,
+    },
+    {
+      id: `bst_${bp.buildingId}_b2_b3`,
+      fromFloor: -3,
+      toFloor: -2,
+      minX: laneA.minX,
+      maxX: laneA.maxX,
+      minZ: laneA.minZ,
+      maxZ: laneA.maxZ,
+      yStart: -BASEMENT_FLOOR_H * 3,
+      yEnd: -BASEMENT_FLOOR_H * 2,
+      axis: 'x',
+      direction: 1,
+    },
+  );
+
+  const carPalettes: number[][] = [
+    [0x2563eb, 0xe2e8f0, 0x0f766e, 0x475569, 0xd97706, 0x1e293b],
+    [0xdc2626, 0x0284c7, 0xf8fafc, 0x334155, 0x059669, 0x7c3aed],
+    [0xf59e0b, 0x1e3a8a, 0x94a3b8, 0x111827, 0x0ea5e9, 0xb91c1c],
+  ];
+
+  const isSpotClearOnBasement = (cx: number, cz: number, hw: number, hd: number): boolean => {
+    const wallMargin = 0.32;
+    if (
+      cx + hw + wallMargin > cfg.baseMaxX ||
+      cx - hw - wallMargin < cfg.baseMinX ||
+      cz + hd + wallMargin > cfg.baseMaxZ ||
+      cz - hd - wallMargin < cfg.baseMinZ
+    ) {
+      return false;
+    }
+    const clearPad = 0.48;
+    const overlaps = (ax0: number, ax1: number, az0: number, az1: number) =>
+      cx - hw - clearPad < ax1 &&
+      cx + hw + clearPad > ax0 &&
+      cz - hd - clearPad < az1 &&
+      cz + hd + clearPad > az0;
+
+    // Keep elevator shaft + generous front call apron clear
+    if (
+      overlaps(
+        elev.x - elev.width * 0.5 - 0.55,
+        elev.x + elev.width * 0.5 + 0.55,
+        elev.z - elev.depth * 0.5 - 0.4,
+        elev.z + elev.depth * 0.5 + 2.1,
+      )
+    ) {
+      return false;
+    }
+    // Keep both stairwell lanes + entry aprons clear
+    if (overlaps(laneA.minX - 0.75, laneA.maxX + 0.75, laneA.minZ - 0.45, laneA.maxZ + 0.45)) {
+      return false;
+    }
+    if (overlaps(laneB.minX - 0.75, laneB.maxX + 0.75, laneB.minZ - 0.45, laneB.maxZ + 0.45)) {
+      return false;
+    }
+    return true;
+  };
+
+  for (let bIdx = 0; bIdx < basementFloorsMeta.length; bIdx++) {
+    const bm = basementFloorsMeta[bIdx];
+    const by = Number((bm.num * BASEMENT_FLOOR_H).toFixed(2));
+    const ceilY = Number((by + BASEMENT_FLOOR_H).toFixed(2));
+    const tag = `b${Math.abs(bm.num)}`;
+
+    // Slab (carve elevator shaft on B1 & B2, and respective stair hole leading down)
+    bp.floorSlabs.push({
+      id: `${bp.buildingId}_${tag}_slab`,
+      floorNumber: bm.num,
+      minX: cfg.baseMinX,
+      maxX: cfg.baseMaxX,
+      minZ: cfg.baseMinZ,
+      maxZ: cfg.baseMaxZ,
+      y: by,
+      ceilingY: ceilY,
+      surface: 'concrete',
+    });
+
+    if (bm.num === -1 || bm.num === -2) {
+      carveFloorSlabsHole(
+        bp.floorSlabs,
+        bm.num,
+        elev.x - elev.width * 0.5 - 0.08,
+        elev.x + elev.width * 0.5 + 0.08,
+        elev.z - elev.depth * 0.5 - 0.08,
+        elev.z + elev.depth * 0.5 + 0.05,
+      );
+    }
+    if (bm.num === -1) {
+      carveFloorSlabsHole(bp.floorSlabs, -1, laneB.minX, laneB.maxX, laneB.minZ, laneB.maxZ);
+    } else if (bm.num === -2) {
+      carveFloorSlabsHole(bp.floorSlabs, -2, laneA.minX, laneA.maxX, laneA.minZ, laneA.maxZ);
+    }
+
+    // Solid retaining walls (no windows underground) + elevator shaft enclosure
+    addPerimeterBox(
+      bp.walls,
+      `${bp.buildingId}_${tag}_perim`,
+      cfg.baseMinX,
+      cfg.baseMaxX,
+      cfg.baseMinZ,
+      cfg.baseMaxZ,
+      by,
+      ceilY,
+      bm.floorColor,
+      0,
+      2.6,
+      false,
+      false,
+    );
+    addShaftWallsForLevel(
+      bp.walls,
+      `${bp.buildingId}_${tag}_elev_shaft`,
+      elev.x,
+      elev.z,
+      elev.width,
+      elev.depth,
+      by,
+      ceilY,
+    );
+
+    // Concrete parking garage support columns on wider footprints
+    const spanX = cfg.baseMaxX - cfg.baseMinX;
+    const spanZ = cfg.baseMaxZ - cfg.baseMinZ;
+    if (spanX >= 14 && spanZ >= 12) {
+      const colCandidates: Array<[number, number]> = [
+        [cfg.baseMinX + 4.3, 0],
+        [0, 0.8],
+      ];
+      colCandidates.forEach(([px, pz], ci) => {
+        if (isSpotClearOnBasement(px, pz, 0.35, 0.35)) {
+          bp.walls.push({
+            id: `${bp.buildingId}_${tag}_col_${ci}`,
+            minX: px - 0.28,
+            maxX: px + 0.28,
+            minY: by,
+            maxY: ceilY,
+            minZ: pz - 0.28,
+            maxZ: pz + 0.28,
+            color: 0xf59e0b,
+            kind: 'pillar',
+            blocksCamera: false,
+          });
+        }
+      });
+    }
+
+    // Candidate parking stalls along West, East, North & South walls
+    const candidateStalls: Array<{ x: number; z: number; rotY: number }> = [
+      { x: cfg.baseMinX + 1.45, z: cfg.baseMinZ + 2.25, rotY: 0 },
+      { x: cfg.baseMinX + 3.95, z: cfg.baseMinZ + 2.25, rotY: 0 },
+      { x: cfg.baseMinX + 1.45, z: cfg.baseMaxZ - 2.25, rotY: Math.PI },
+      { x: cfg.baseMinX + 3.95, z: cfg.baseMaxZ - 2.25, rotY: Math.PI },
+      { x: cfg.baseMaxX - 1.45, z: cfg.baseMinZ + 2.25, rotY: 0 },
+      { x: cfg.baseMaxX - 3.95, z: cfg.baseMinZ + 2.25, rotY: 0 },
+      { x: cfg.baseMaxX - 1.45, z: cfg.baseMaxZ - 2.25, rotY: Math.PI },
+      { x: cfg.baseMaxX - 3.95, z: cfg.baseMaxZ - 2.25, rotY: Math.PI },
+      { x: cfg.baseMaxX - 2.25, z: 0.0, rotY: -Math.PI * 0.5 },
+      { x: cfg.baseMinX + 2.25, z: 0.0, rotY: Math.PI * 0.5 },
+      { x: cfg.baseMaxX - 2.25, z: -2.2, rotY: -Math.PI * 0.5 },
+      { x: cfg.baseMinX + 2.25, z: 2.2, rotY: Math.PI * 0.5 },
+    ];
+
+    const placedCars: Array<{ x: number; z: number; hw: number; hd: number }> = [];
+    const palette = carPalettes[bIdx % carPalettes.length];
+    let carCount = 0;
+
+    for (const stall of candidateStalls) {
+      if (carCount >= (spanX >= 18 ? 6 : spanX >= 14 ? 4 : 3)) break;
+      const rot90 = Math.abs(Math.sin(stall.rotY)) > 0.7;
+      const carW = 1.82;
+      const carD = 3.55;
+      const hw = (rot90 ? carD : carW) * 0.5;
+      const hd = (rot90 ? carW : carD) * 0.5;
+
+      if (!isSpotClearOnBasement(stall.x, stall.z, hw, hd)) continue;
+      const overlapsCar = placedCars.some(
+        (pc) => Math.abs(pc.x - stall.x) < pc.hw + hw + 0.55 && Math.abs(pc.z - stall.z) < pc.hd + hd + 0.55,
+      );
+      if (overlapsCar) continue;
+
+      placedCars.push({ x: stall.x, z: stall.z, hw, hd });
+      bp.furniture.push({
+        id: `${bp.buildingId}_${tag}_car_${carCount}`,
+        kind: 'parked_car',
+        x: stall.x,
+        y: by,
+        z: stall.z,
+        rotY: stall.rotY,
+        width: carW,
+        height: 1.42,
+        depth: carD,
+        primaryColor: palette[(carCount + bIdx) % palette.length],
+        accentColor: bm.num === -3 ? 0xfbbf24 : 0xe2e8f0,
+      });
+      carCount++;
+    }
+
+    // Add parking attendant / EV charging security desk in B1/B2/B3 if space permits
+    const deskSpotX = cfg.baseMaxX - 2.2;
+    const deskSpotZ = 0.0;
+    const deskNearCar = placedCars.some((pc) => Math.abs(pc.x - deskSpotX) < 1.8 && Math.abs(pc.z - deskSpotZ) < 1.8);
+    if (!deskNearCar && isSpotClearOnBasement(deskSpotX, deskSpotZ, 0.9, 0.6)) {
+      bp.furniture.push({
+        id: `${bp.buildingId}_${tag}_booth`,
+        kind: 'workbench',
+        x: deskSpotX,
+        y: by,
+        z: deskSpotZ,
+        rotY: -Math.PI * 0.5,
+        width: 1.6,
+        height: 0.96,
+        depth: 0.75,
+        primaryColor: 0x1e293b,
+        accentColor: 0x38bdf8,
+      });
+    }
+
+    // Crisp underground LED ceiling light bars
+    bp.lights.push(
+      { x: -spanX * 0.22, y: by + BASEMENT_FLOOR_H - 0.35, z: -spanZ * 0.15, color: 0xe0f2fe, intensity: 2.4, distance: 15 },
+      { x: spanX * 0.22, y: by + BASEMENT_FLOOR_H - 0.35, z: spanZ * 0.15, color: 0xfef3c7, intensity: 2.2, distance: 15 },
+    );
+  }
+
+  return bp;
+}
+
 export function createInteriorBlueprintForEntrance(
   entrance: BuildingEntranceSpec,
 ): InteriorBlueprint {
   const { buildingId, subtype, name, accentColor } = entrance;
+  let bp: InteriorBlueprint;
   switch (subtype) {
     case 'small_house':
-      return buildSmallHouse(buildingId, name, accentColor);
+      bp = buildSmallHouse(buildingId, name, accentColor);
+      break;
     case 'modern_house':
-      return buildModernHouse(buildingId, name, accentColor);
+      bp = buildModernHouse(buildingId, name, accentColor);
+      break;
     case 'apartment':
-      return buildApartment(buildingId, name, accentColor, APARTMENT_5F_BUILDINGS.has(buildingId) ? 5 : 3);
+      bp = buildApartment(buildingId, name, accentColor, APARTMENT_5F_BUILDINGS.has(buildingId) ? 5 : 3);
+      break;
     case 'convenience_store':
-      return buildConvenienceStore(buildingId, name, accentColor);
+      bp = buildConvenienceStore(buildingId, name, accentColor);
+      break;
     case 'reward_shop':
-      return buildRewardCenter(buildingId, name, accentColor);
+      bp = buildRewardCenter(buildingId, name, accentColor);
+      break;
     case 'restaurant':
-      return buildRestaurant(buildingId, name, accentColor);
+      bp = buildRestaurant(buildingId, name, accentColor);
+      break;
     case 'cafe':
-      return buildCafe(buildingId, name, accentColor);
+      bp = buildCafe(buildingId, name, accentColor);
+      break;
     case 'mall':
-      return buildMall(buildingId, name, accentColor);
+      bp = buildMall(buildingId, name, accentColor);
+      break;
     case 'office':
-      return buildOffice(buildingId, name, accentColor, OFFICE_4F_BUILDINGS.has(buildingId) ? 4 : 2);
+      bp = buildOffice(buildingId, name, accentColor, OFFICE_4F_BUILDINGS.has(buildingId) ? 4 : 2);
+      break;
     case 'corporate':
-      return buildCorporate(buildingId, name, accentColor);
+      bp = buildCorporate(buildingId, name, accentColor);
+      break;
     case 'workshop':
-      return buildWorkshop(buildingId, name, accentColor);
+      bp = buildWorkshop(buildingId, name, accentColor);
+      break;
     case 'warehouse':
-      return buildWarehouse(buildingId, name, accentColor);
+      bp = buildWarehouse(buildingId, name, accentColor);
+      break;
     case 'factory':
-      return buildFactory(buildingId, name, accentColor);
+      bp = buildFactory(buildingId, name, accentColor);
+      break;
     case 'airport_terminal':
-      return buildAirportTerminal(buildingId, name, accentColor);
+      bp = buildAirportTerminal(buildingId, name, accentColor);
+      break;
   }
+  return attachBasementsAndUniversalElevator(bp);
 }
 
 export const ALL_BUILDING_SUBTYPES: BuildingSubtype[] = [

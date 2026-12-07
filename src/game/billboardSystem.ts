@@ -80,6 +80,24 @@ export const BILLBOARD_PRESETS: BillboardPreset[] = [
     accent: '#67e8f9',
     badge: 'MARINE SANCTUARY',
   },
+  {
+    id: 'kampus_nusantara',
+    title: 'KAMPUS NUSANTARA',
+    subtitle: 'Sekolah SD–SMA & Universitas Cendekia Nusantara',
+    bgStart: '#1e3a8a',
+    bgEnd: '#0f766e',
+    accent: '#fde047',
+    badge: 'ZONA PENDIDIKAN',
+  },
+  {
+    id: 'pangkalan_militer',
+    title: 'GARUDA DEFENSE HQ',
+    subtitle: 'Markas Pertahanan · Hanggar Helipad & Radar Wilayah Barat',
+    bgStart: '#1c2419',
+    bgEnd: '#3f4d2e',
+    accent: '#fbbf24',
+    badge: 'ZONA MILITER',
+  },
 ];
 
 export const CITY_BILLBOARDS: CityBillboardSpec[] = [
@@ -154,6 +172,42 @@ export const CITY_BILLBOARDS: CityBillboardSpec[] = [
     screenWidth: 5.2,
     screenHeight: 2.8,
     defaultPresetId: 'smart_metro',
+  },
+  {
+    id: 'bb_jayakarta_bridge',
+    label: 'Billboard Gerbang Jembatan Cendekia',
+    districtName: 'Kota Jayakarta',
+    x: -317.5,
+    y: 0.14,
+    z: 74.8,
+    yaw: -Math.PI * 0.2,
+    screenWidth: 5.2,
+    screenHeight: 2.8,
+    defaultPresetId: 'island_colony',
+  },
+  {
+    id: 'bb_new_island_military',
+    label: 'Billboard Pangkalan Militer Garuda',
+    districtName: 'Pangkalan Militer Garuda',
+    x: -334.2,
+    y: 0.2,
+    z: 164.0,
+    yaw: Math.PI * 0.28,
+    screenWidth: 5.2,
+    screenHeight: 2.8,
+    defaultPresetId: 'pangkalan_militer',
+  },
+  {
+    id: 'bb_new_island_campus',
+    label: 'Billboard Kampus & Universitas Cendekia',
+    districtName: 'Kawasan Sekolah & Universitas',
+    x: -296.5,
+    y: 0.2,
+    z: 197.5,
+    yaw: -Math.PI * 0.25,
+    screenWidth: 5.2,
+    screenHeight: 2.8,
+    defaultPresetId: 'kampus_nusantara',
   },
 ];
 
@@ -294,33 +348,33 @@ function drawPresetCanvas(preset: BillboardPreset, customTitle?: string): HTMLCa
 
   // Badge
   ctx.fillStyle = preset.accent;
-  ctx.fillRect(46, 48, 280, 40);
+  ctx.fillRect(46, 48, 290, 42);
   ctx.fillStyle = '#090d16';
   ctx.font = 'bold 20px Inter, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(preset.badge, 186, 69);
+  ctx.fillText(preset.badge, 191, 69, 270);
 
   // Title
   ctx.fillStyle = '#f8fafc';
-  ctx.font = '900 50px Inter, system-ui, sans-serif';
+  ctx.font = '900 48px Inter, system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText((customTitle || preset.title).slice(0, 28), 46, 175);
+  ctx.fillText((customTitle || preset.title).slice(0, 32), 46, 172, 676);
 
   // Subtitle
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '600 26px Inter, system-ui, sans-serif';
-  ctx.fillText(preset.subtitle, 46, 236);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 25px Inter, system-ui, sans-serif';
+  ctx.fillText(preset.subtitle, 46, 236, 676);
 
   // Interactive prompt footer
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
   ctx.fillRect(46, 308, 676, 58);
-  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
   ctx.lineWidth = 2;
   ctx.strokeRect(46, 308, 676, 58);
   ctx.fillStyle = '#fef08a';
-  ctx.font = 'bold 22px Inter, system-ui, sans-serif';
-  ctx.fillText('Tekan [E] di dekat papan untuk pasang gambar / foto Anda', 66, 338);
+  ctx.font = 'bold 21px Inter, system-ui, sans-serif';
+  ctx.fillText('Tekan [E] di dekat papan untuk pasang gambar / foto Anda', 66, 338, 636);
 
   return canvas;
 }

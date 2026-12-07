@@ -13,6 +13,7 @@ import type {
   DistrictId,
   ExteriorLadderSpec,
   FountainSpec,
+  GaragePortalSpec,
   HouseSpec,
   LandmarkPin,
   NpcWaypointLoop,
@@ -30,12 +31,16 @@ import {
   isInsideDrySubterraneanSpace,
   resolveTunnelWallCollision,
 } from './transitNetwork.ts';
+import { getUndergroundMallGroundAt } from './undergroundMall.ts';
 import {
   getExpandedLandGroundHeight,
   getExpansionTerraceAt,
   getUninhabitedIslandAt,
+  isOnNewCivicMilitaryIsland,
+  isOnNewCivicMilitaryRoad,
   isOnZooDryLand,
   isPointOverExpandedDryLand,
+  NEW_CIVIC_MILITARY_ISLAND,
 } from './islandExpansion.ts';
 import { getZooEnclosureColliders } from './zooSystem.ts';
 
@@ -54,6 +59,8 @@ export const DISTRICT_LABELS: Record<DistrictId, string> = {
   minang_raya: 'Lembah Minang Raya',
   zoo_park: 'Taman Margasatwa Kota',
   island_expansion: 'Pulau Ekspansi Kota',
+  new_island_military: 'Pangkalan Militer Garuda',
+  new_island_campus: 'Kawasan Pendidikan & Universitas',
   airport: 'International Airport',
   bridge: 'Grand Skyway Crossing',
 };
@@ -1155,20 +1162,99 @@ function createCityLayout(): CityLayout {
     pushCollider(colliders, `port_lamp_${z}`, 91.5, z, 0.4, 0.4, 0, 5.0, 'prop', false);
   }
 
-  // Traffic Signs at major intersections
-  const signSpots: Array<[number, number, number, TrafficSignSpec['kind']]> = [
-    [-6.2, 6.2, Math.PI, 'stop'],
-    [6.2, -6.2, 0, 'crosswalk'],
-    [-6.2, -35.8, 0, 'speed'],
-    [35.8, -6.2, -Math.PI * 0.5, 'crosswalk'],
-    [35.8, 48.2, Math.PI * 0.5, 'stop'],
-    [77.8, 6.2, -Math.PI * 0.5, 'speed'],
-    [77.8, -35.8, -Math.PI * 0.5, 'stop'],
-    [-35.8, 35.8, 0, 'crosswalk'],
+  // Traffic Signs at major intersections & highway directional gantries
+  const signSpots: Array<{
+    x: number;
+    z: number;
+    rotY: number;
+    kind: TrafficSignSpec['kind'];
+    speedLimit?: number;
+    label?: string;
+    sublabel?: string;
+  }> = [
+    { x: -6.2, z: 6.2, rotY: Math.PI, kind: 'stop', label: 'STOP' },
+    { x: 6.2, z: -6.2, rotY: 0, kind: 'crosswalk', label: 'ZEBRA CROSS' },
+    { x: -6.2, z: -35.8, rotY: 0, kind: 'speed', speedLimit: 40 },
+    { x: 35.8, z: -6.2, rotY: -Math.PI * 0.5, kind: 'crosswalk', label: 'ZEBRA CROSS' },
+    { x: 35.8, z: 48.2, rotY: Math.PI * 0.5, kind: 'stop', label: 'STOP' },
+    { x: 77.8, z: 6.2, rotY: -Math.PI * 0.5, kind: 'speed', speedLimit: 60 },
+    { x: 77.8, z: -35.8, rotY: -Math.PI * 0.5, kind: 'stop', label: 'STOP' },
+    { x: -35.8, z: 35.8, rotY: 0, kind: 'crosswalk', label: 'ZEBRA CROSS' },
+    // Intercity & Bridge Highway Directional Gantries (span 11.1m across 10m road, posts on sidewalks)
+    {
+      x: 0,
+      z: -62.0,
+      rotY: 0,
+      kind: 'highway_dir',
+      label: '↑ BURJ NUSANTARA · FREEDOM MALL',
+      sublabel: '← BANDARA LBY · KOTA JAYAKARTA | EMERALD BAY →',
+    },
+    {
+      x: -326,
+      z: 68.0,
+      rotY: 0,
+      kind: 'highway_dir',
+      label: '↓ PULAU CENDEKIA & PERTAHANAN',
+      sublabel: '← PANGKALAN MILITER | SEKOLAH & UNIVERSITAS →',
+    },
+    // Pulau Cendekia & Pertahanan Road Signs (Military Zone & School/Campus Zone)
+    {
+      x: -331.8,
+      z: 161.2,
+      rotY: Math.PI * 0.5,
+      kind: 'military_zone',
+      label: 'MARKAS GARUDA',
+      sublabel: 'KENDARAAN MILITER',
+    },
+    {
+      x: -331.8,
+      z: 196.2,
+      rotY: Math.PI * 0.5,
+      kind: 'military_zone',
+      label: 'AREA TERBATAS',
+      sublabel: 'BATAS 30 KM/J',
+    },
+    {
+      x: -320.2,
+      z: 161.2,
+      rotY: -Math.PI * 0.5,
+      kind: 'school_zone',
+      label: 'SD·SMP·SMA',
+      sublabel: 'MAKS 30 KM/J',
+    },
+    {
+      x: -320.2,
+      z: 196.2,
+      rotY: -Math.PI * 0.5,
+      kind: 'school_zone',
+      label: 'UNIVERSITAS',
+      sublabel: 'ZONA KAMPUS',
+    },
+    { x: -331.8, z: 149.2, rotY: 0, kind: 'speed', speedLimit: 40 },
+    { x: -320.2, z: 149.2, rotY: Math.PI, kind: 'crosswalk', label: 'ZEBRA CROSS' },
+    { x: -293.8, z: 184.2, rotY: -Math.PI * 0.5, kind: 'stop', label: 'STOP' },
+    { x: -358.2, z: 219.2, rotY: Math.PI * 0.5, kind: 'stop', label: 'STOP' },
   ];
-  signSpots.forEach(([sx, sz, rotY, kind], i) => {
-    trafficSigns.push({ x: sx, y: SIDEWALK_HEIGHT, z: sz, rotY, kind });
-    pushCollider(colliders, `tsign_${i}`, sx, sz, 0.3, 0.3, 0, 3.0, 'prop', false);
+  signSpots.forEach((sp, i) => {
+    const sy = isOnNewCivicMilitaryIsland(sp.x, sp.z) ? NEW_CIVIC_MILITARY_ISLAND.groundY : SIDEWALK_HEIGHT;
+    trafficSigns.push({
+      x: sp.x,
+      y: sy,
+      z: sp.z,
+      rotY: sp.rotY,
+      kind: sp.kind,
+      speedLimit: sp.speedLimit,
+      label: sp.label,
+      sublabel: sp.sublabel,
+    });
+    if (sp.kind === 'highway_dir') {
+      // Overhead beam only blocks above 4.3m so vehicles pass underneath freely; side posts on sidewalks
+      pushCollider(colliders, `tsign_${i}_beam`, sp.x, sp.z, 11.4, 0.45, 4.3, 6.2, 'prop', false);
+      pushCollider(colliders, `tsign_${i}_pl`, sp.x - 5.55, sp.z, 0.35, 0.35, 0, 5.2, 'prop', false);
+      pushCollider(colliders, `tsign_${i}_pr`, sp.x + 5.55, sp.z, 0.35, 0.35, 0, 5.2, 'prop', false);
+    } else {
+      pushCollider(colliders, `tsign_${i}`, sp.x, sp.z, 0.3, 0.3, 0, 3.0, 'prop', false);
+    }
   });
 
   // Harbor Wharf Containers on dock (x = 96, z = -68, -50)
@@ -1848,6 +1934,20 @@ function createCityLayout(): CityLayout {
       rampLength: 14,
       deckHeight: 4.8,
       towerPositions: [98, 122],
+      cableColor: 0x10b981,
+    },
+    {
+      id: 'bridge_jayakarta_cendekia',
+      name: 'Jembatan Jayakarta–Cendekia (Militer & Kampus)',
+      axis: 'z',
+      start: 84,
+      end: 145,
+      crossCenter: -326,
+      roadWidth: 10,
+      sidewalkWidth: 2,
+      rampLength: 10,
+      deckHeight: 6.4,
+      towerPositions: [106, 130],
       cableColor: 0x10b981,
     },
   ];
@@ -4531,11 +4631,12 @@ function createCityLayout(): CityLayout {
   pushCollider(colliders, 'sea_c4_w_n', -95.5, 233.5, 0.8, 47.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c4_w_s', -95.5, 312.5, 0.8, 91.0, 0, 4, 'barrier', false);
 
-  // City 5 (Kota Jayakarta) perimeter seawalls (open at East z=-7..7 for bridge_west_nusantara & West x=-390 z=-5..5 for JKT Airport)
+  // City 5 (Kota Jayakarta) perimeter seawalls (open at East z=-7..7, West x=-390 z=-5..5, South x=-333..-319 for Jembatan Jayakarta-Cendekia)
   pushCollider(colliders, 'sea_c5_e_n', -235.0, -51.25, 0.8, 88.5, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c5_e_s', -235.0, 51.25, 0.8, 88.5, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c5_n', -312.5, -95.2, 155.0, 0.8, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c5_s', -312.5, 95.2, 155.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c5_s_w', -361.5, 95.2, 57.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c5_s_e', -277.0, 95.2, 84.0, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c5_w_n', -390.0, -50.5, 0.8, 89.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c5_w_s', -390.0, 50.5, 0.8, 89.0, 0, 4, 'barrier', false);
 
@@ -4711,6 +4812,10 @@ function createCityLayout(): CityLayout {
     { id: 'lm_island_hijau', label: 'Pulau Nusa Hijau (Ekspansi)', shortCode: 'ISL', district: 'island_expansion', x: 166, z: -142, color: '#38bdf8' },
     { id: 'lm_island_cendana', label: 'Pulau Cendana Selatan', shortCode: 'ISL', district: 'island_expansion', x: 168, z: 336, color: '#f59e0b' },
     { id: 'lm_island_samudra', label: 'Pulau Samudra Barat', shortCode: 'ISL', district: 'island_expansion', x: -296, z: -218, color: '#a855f7' },
+    { id: 'lm_bridge_cendekia', label: 'Jembatan Jayakarta–Cendekia', shortCode: 'BR', district: 'bridge', x: -326, z: 114, color: '#10b981' },
+    { id: 'lm_mil_hq', label: 'Pangkalan Militer Garuda', shortCode: 'MIL', district: 'new_island_military', x: -346, z: 205, color: '#22c55e' },
+    { id: 'lm_school_complex', label: 'Sekolah SD·SMP·SMA Nusantara', shortCode: 'SCH', district: 'new_island_campus', x: -308, z: 169, color: '#facc15' },
+    { id: 'lm_university', label: 'Universitas Cendekia Nusantara', shortCode: 'UNI', district: 'new_island_campus', x: -311.5, z: 209, color: '#3b82f6' },
   );
 
   // Additional Rooftops for City 2, City 3 & City 4 iconic towers
@@ -5024,6 +5129,113 @@ function createCityLayout(): CityLayout {
     { name: 'Candi Borobudur Nusantara (5F)', doorSide: 'north', doorStyle: 'wood' },
   );
 
+  // =========================================================================
+  // PULAU CENDEKIA & PERTAHANAN (MILITARY BASE + SD/SMP/SMA + UNIVERSITAS)
+  // =========================================================================
+  // Perimeter seawalls (North opens at x=-333..-319 for Jembatan Jayakarta-Cendekia)
+  pushCollider(colliders, 'sea_ncm_n_w', -362.5, 135.0, 59.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_ncm_n_e', -296.5, 135.0, 45.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_ncm_s', -333.0, 245.0, 118.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_ncm_w', -392.0, 190.0, 0.8, 110.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_ncm_e', -274.0, 190.0, 0.8, 110.0, 0, 4, 'barrier', false);
+
+  // West Sector: Pangkalan Militer Garuda (x: -359 .. -331)
+  addCityBuilding(
+    {
+      id: 'mil_hq',
+      x: -346.0,
+      z: 205.0,
+      width: 16.0,
+      depth: 12.0,
+      height: 11.5,
+      style: 'military_hq',
+      primaryColor: 0x4d5b44,
+      accentColor: 0x16a34a,
+      hasAwning: true,
+    },
+    {
+      name: 'Markas Komando Pertahanan Garuda (3F)',
+      category: 'business',
+      subtype: 'military_hq',
+      doorSide: 'north',
+      doorStyle: 'industrial',
+    },
+  );
+  pushCollider(colliders, 'mil_hangar', -347.0, 171.0, 14.0, 10.0, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 6.8, 'building', true);
+  pushCollider(colliders, 'mil_guardhouse', -334.2, 197.2, 3.8, 3.2, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 3.4, 'building', true);
+  pushCollider(colliders, 'mil_watchtower_nw', -356.0, 163.0, 3.2, 3.2, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 11.0, 'building', true);
+  pushCollider(colliders, 'mil_watchtower_sw', -335.0, 216.5, 3.2, 3.2, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 11.0, 'building', true);
+  pushCollider(colliders, 'mil_radar_tower', -355.0, 215.0, 3.6, 3.6, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 10.5, 'building', true);
+  addParkedVehicle(parkedVehicles, colliders, 'mil_park_jeep_1', -338.0, SIDEWALK_HEIGHT, 198.0, Math.PI * 0.5, 'offroad', 0x4d5b44);
+
+  // East Sector: Sekolah SD-SMP-SMA Nusantara & Universitas Cendekia (x: -321 .. -293)
+  addCityBuilding(
+    {
+      id: 'edu_school_complex',
+      x: -308.0,
+      z: 169.0,
+      width: 16.0,
+      depth: 10.0,
+      height: 10.8,
+      style: 'school_campus',
+      primaryColor: 0xfef3c7,
+      accentColor: 0x2563eb,
+      hasAwning: true,
+    },
+    {
+      name: 'Sekolah Terpadu SD·SMP·SMA Nusantara (3F)',
+      category: 'business',
+      subtype: 'school_campus',
+      doorSide: 'west',
+      doorStyle: 'glass_double',
+    },
+  );
+  addCityBuilding(
+    {
+      id: 'edu_university_main',
+      x: -311.5,
+      z: 209.0,
+      width: 13.0,
+      depth: 12.0,
+      height: 14.5,
+      style: 'university',
+      primaryColor: 0xf1f5f9,
+      accentColor: 0x1d4ed8,
+      hasAwning: true,
+    },
+    {
+      name: 'Universitas Cendekia Nusantara · Rektorat (3F)',
+      category: 'business',
+      subtype: 'university',
+      doorSide: 'north',
+      doorStyle: 'glass_double',
+    },
+  );
+  addCityBuilding(
+    {
+      id: 'edu_university_lib',
+      x: -298.5,
+      z: 212.5,
+      width: 8.0,
+      depth: 10.0,
+      height: 10.8,
+      style: 'university',
+      primaryColor: 0xe2e8f0,
+      accentColor: 0x0284c7,
+      hasAwning: true,
+    },
+    {
+      name: 'Perpustakaan & Lab Sains Universitas (3F)',
+      category: 'business',
+      subtype: 'university',
+      doorSide: 'west',
+      doorStyle: 'glass_double',
+    },
+  );
+  pushCollider(colliders, 'edu_hoop_w', -314.6, 179.5, 1.0, 1.4, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 3.4, 'prop', false);
+  pushCollider(colliders, 'edu_hoop_e', -301.4, 179.5, 1.0, 1.4, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 3.4, 'prop', false);
+  addParkedVehicle(parkedVehicles, colliders, 'edu_school_bus_parked', -296.8, SIDEWALK_HEIGHT, 169.0, 0, 'bus', 0xfacc15);
+
   for (const roof of extraRooftops) {
     rooftops.push(roof);
     addPerimeterRailings(roof.id, roof.minX, roof.maxX, roof.minZ, roof.maxZ, roof.y);
@@ -5290,9 +5502,228 @@ function createCityLayout(): CityLayout {
         { x: -302.5, z: -211.5 },
       ],
     },
+    // Pulau Cendekia & Pertahanan pedestrian patrols (Military & Campus sidewalks)
+    {
+      id: 'loop_island_military',
+      points: [
+        { x: -358.2, z: 162.8 },
+        { x: -333.5, z: 162.8 },
+        { x: -333.5, z: 184.2 },
+        { x: -358.2, z: 184.2 },
+      ],
+    },
+    {
+      id: 'loop_island_campus',
+      points: [
+        { x: -318.6, z: 198.2 },
+        { x: -294.2, z: 198.2 },
+        { x: -294.2, z: 218.8 },
+        { x: -318.6, z: 218.8 },
+      ],
+    },
   );
 
   colliders.push(...getZooEnclosureColliders());
+
+  // 12. Street-to-Underground B1-B3 Parking Entrance / Exit Gantry Portals across major cities & landmarks
+  const garagePortals: GaragePortalSpec[] = [
+    {
+      id: 'gp_freedom_mall',
+      cityId: 'liberty_metro',
+      buildingId: 'freedom_mall',
+      name: 'Parkiran Bawah Tanah Freedom Mall',
+      gateX: 32.0,
+      gateY: SIDEWALK_HEIGHT,
+      gateZ: -25.0,
+      apronX: 35.8,
+      apronY: SIDEWALK_HEIGHT,
+      apronZ: -25.0,
+      yaw: Math.PI * 0.5,
+      accentColor: 0x0ea5e9,
+    },
+    {
+      id: 'gp_freedom_tower',
+      cityId: 'liberty_metro',
+      buildingId: 'freedom_tower',
+      name: 'Parkiran Bawah Tanah CITY TOWER',
+      gateX: -32.5,
+      gateY: SIDEWALK_HEIGHT,
+      gateZ: -25.5,
+      apronX: -35.8,
+      apronY: SIDEWALK_HEIGHT,
+      apronZ: -25.5,
+      yaw: -Math.PI * 0.5,
+      accentColor: 0x315f80,
+    },
+    {
+      id: 'gp_burj_nusantara',
+      cityId: 'liberty_metro',
+      buildingId: 'burj_nusantara',
+      name: 'Parkiran Bawah Tanah Menara Burj Nusantara',
+      gateX: 27.4,
+      gateY: SIDEWALK_HEIGHT,
+      gateZ: -53.2,
+      apronX: 27.4,
+      apronY: SIDEWALK_HEIGHT,
+      apronZ: -49.2,
+      yaw: 0,
+      accentColor: 0x38bdf8,
+    },
+    {
+      id: 'gp_taipei_101',
+      cityId: 'liberty_metro',
+      buildingId: 'taipei_101',
+      name: 'Parkiran Bawah Tanah Taipei 101',
+      gateX: 147.8,
+      gateY: ISLAND_BASE_Y,
+      gateZ: 129.8,
+      apronX: 147.8,
+      apronY: ISLAND_BASE_Y,
+      apronZ: 133.8,
+      yaw: 0,
+      accentColor: 0x0ea5e9,
+    },
+    {
+      id: 'gp_petronas',
+      cityId: 'liberty_metro',
+      buildingId: 'petronas_twin_towers',
+      name: 'Parkiran Bawah Tanah Menara Petronas',
+      gateX: 191.2,
+      gateY: ISLAND_BASE_Y,
+      gateZ: 128.0,
+      apronX: 191.2,
+      apronY: ISLAND_BASE_Y,
+      apronZ: 132.2,
+      yaw: 0,
+      accentColor: 0x38bdf8,
+    },
+    {
+      id: 'gp_c2_emerald_mall',
+      cityId: 'emerald_bay',
+      buildingId: 'c2_marina_mall',
+      name: 'Parkiran Bawah Tanah Marina Mall',
+      gateX: 252.5,
+      gateY: SIDEWALK_HEIGHT,
+      gateZ: -24.5,
+      apronX: 248.6,
+      apronY: SIDEWALK_HEIGHT,
+      apronZ: -24.5,
+      yaw: -Math.PI * 0.5,
+      accentColor: 0x10b981,
+    },
+    {
+      id: 'gp_c3_aero_mall',
+      cityId: 'aero_highland',
+      buildingId: 'c3_skyline_mall',
+      name: 'Parkiran Bawah Tanah Skyline Mall',
+      gateX: 10.5,
+      gateY: SIDEWALK_HEIGHT,
+      gateZ: -286.5,
+      apronX: 6.6,
+      apronY: SIDEWALK_HEIGHT,
+      apronZ: -286.5,
+      yaw: -Math.PI * 0.5,
+      accentColor: 0x38bdf8,
+    },
+    {
+      id: 'gp_c4_golden_mall',
+      cityId: 'golden_horizon',
+      buildingId: 'c4_suncrest_mall',
+      name: 'Parkiran Bawah Tanah Suncrest Mall',
+      gateX: 10.5,
+      gateY: SIDEWALK_HEIGHT,
+      gateZ: 279.5,
+      apronX: 6.6,
+      apronY: SIDEWALK_HEIGHT,
+      apronZ: 279.5,
+      yaw: -Math.PI * 0.5,
+      accentColor: 0xf59e0b,
+    },
+    {
+      id: 'gp_c5_jayakarta_mall',
+      cityId: 'jayakarta',
+      buildingId: 'c5_pasar_batik_mall',
+      name: 'Parkiran Bawah Tanah Pasar Batik Mall',
+      gateX: -273.5,
+      gateY: SIDEWALK_HEIGHT,
+      gateZ: -24.5,
+      apronX: -277.4,
+      apronY: SIDEWALK_HEIGHT,
+      apronZ: -24.5,
+      yaw: -Math.PI * 0.5,
+      accentColor: 0xef4444,
+    },
+    {
+      id: 'gp_c6_keraton_mall',
+      cityId: 'mataram_heritage',
+      buildingId: 'c6_keraton_mall',
+      name: 'Parkiran Bawah Tanah Keraton Mall',
+      gateX: 252.5,
+      gateY: SIDEWALK_HEIGHT,
+      gateZ: -286.5,
+      apronX: 248.6,
+      apronY: SIDEWALK_HEIGHT,
+      apronZ: -286.5,
+      yaw: -Math.PI * 0.5,
+      accentColor: 0xa855f7,
+    },
+    {
+      id: 'gp_c7_ubud_mall',
+      cityId: 'dewata_bali',
+      buildingId: 'c7_ubud_mall',
+      name: 'Parkiran Bawah Tanah Ubud Mall',
+      gateX: 252.5,
+      gateY: SIDEWALK_HEIGHT,
+      gateZ: 279.5,
+      apronX: 248.6,
+      apronY: SIDEWALK_HEIGHT,
+      apronZ: 279.5,
+      yaw: -Math.PI * 0.5,
+      accentColor: 0xec4899,
+    },
+    {
+      id: 'gp_c8_minang_mall',
+      cityId: 'minang_raya',
+      buildingId: 'c8_pasar_ateh_mall',
+      name: 'Parkiran Bawah Tanah Pasar Ateh Mall',
+      gateX: 10.5,
+      gateY: SIDEWALK_HEIGHT,
+      gateZ: 539.5,
+      apronX: 6.6,
+      apronY: SIDEWALK_HEIGHT,
+      apronZ: 539.5,
+      yaw: -Math.PI * 0.5,
+      accentColor: 0xf97316,
+    },
+    {
+      id: 'gp_mil_hq',
+      cityId: 'jayakarta',
+      buildingId: 'mil_hq',
+      name: 'Parkiran Bawah Tanah Markas Militer Garuda',
+      gateX: -338.0,
+      gateY: SIDEWALK_HEIGHT,
+      gateZ: 205.0,
+      apronX: -333.5,
+      apronY: SIDEWALK_HEIGHT,
+      apronZ: 205.0,
+      yaw: Math.PI * 0.5,
+      accentColor: 0x22c55e,
+    },
+    {
+      id: 'gp_edu_university',
+      cityId: 'jayakarta',
+      buildingId: 'edu_university_main',
+      name: 'Parkiran Bawah Tanah Universitas Cendekia',
+      gateX: -318.0,
+      gateY: SIDEWALK_HEIGHT,
+      gateZ: 209.0,
+      apronX: -321.8,
+      apronY: SIDEWALK_HEIGHT,
+      apronZ: 209.0,
+      yaw: -Math.PI * 0.5,
+      accentColor: 0x2563eb,
+    },
+  ];
 
   return {
     bounds: { minX: -520, maxX: 520, minZ: -380, maxZ: 640 },
@@ -5308,6 +5739,7 @@ function createCityLayout(): CityLayout {
     buildings,
     houses,
     entrances,
+    garagePortals,
     parkedVehicles,
     containers,
     trafficSigns,
@@ -5580,6 +6012,10 @@ export function getGroundHeightAt(
   if (mrtPlatform.onPlatform) {
     return mrtPlatform.y;
   }
+  const ugMallGround = getUndergroundMallGroundAt(x, z, currentY);
+  if (ugMallGround.onMallFloor) {
+    return ugMallGround.y;
+  }
   const lrtPlatform = getLrtStationPlatformGroundAt(x, z, currentY);
   if (lrtPlatform.onPlatform) {
     return lrtPlatform.y;
@@ -5679,6 +6115,11 @@ export function getDistrictAt(
 
   if (isOnZooDryLand(x, z)) {
     return { id: 'zoo_park', name: DISTRICT_LABELS.zoo_park };
+  }
+  if (isOnNewCivicMilitaryIsland(x, z)) {
+    return x < -326
+      ? { id: 'new_island_military', name: DISTRICT_LABELS.new_island_military }
+      : { id: 'new_island_campus', name: DISTRICT_LABELS.new_island_campus };
   }
   if (getUninhabitedIslandAt(x, z).onIsland || getExpansionTerraceAt(x, z)) {
     return { id: 'island_expansion', name: DISTRICT_LABELS.island_expansion };
@@ -6014,3 +6455,102 @@ export function raycastCameraCollision(
     clipped: clampedTunnel.clamped,
   };
 }
+
+/**
+ * Returns true if (x, z) overlaps ANY city street asphalt, intersection, bridge carriageway,
+ * or airport connector driveway / runway across all 8 cities.
+ */
+export function isPointOnAnyRoadOrIntersection(
+  x: number,
+  z: number,
+  layout: CityLayout = CITY_LAYOUT,
+  margin = 0.65,
+): boolean {
+  const halfRoad = layout.roadWidth * 0.5 + margin;
+
+  for (let i = 0; i < layout.cities.length; i++) {
+    const c = layout.cities[i];
+    if (x >= c.landMinX - 4 && x <= c.landMaxX + 4 && z >= c.landMinZ - 4 && z <= c.landMaxZ + 4) {
+      for (let j = 0; j < c.roadCentersX.length; j++) {
+        if (Math.abs(x - c.roadCentersX[j]) < halfRoad) return true;
+      }
+      for (let j = 0; j < c.roadCentersZ.length; j++) {
+        if (Math.abs(z - c.roadCentersZ[j]) < halfRoad) return true;
+      }
+    }
+  }
+
+  if (isOnNewCivicMilitaryRoad(x, z, margin)) {
+    return true;
+  }
+
+  for (let i = 0; i < layout.bridges.length; i++) {
+    const br = layout.bridges[i];
+    const brHalf = br.roadWidth * 0.5 + margin;
+    if (br.axis === 'x') {
+      if (x >= br.start - 4 && x <= br.end + 4 && Math.abs(z - br.crossCenter) < brHalf) {
+        return true;
+      }
+    } else if (z >= br.start - 4 && z <= br.end + 4 && Math.abs(x - br.crossCenter) < brHalf) {
+      return true;
+    }
+  }
+
+  for (let i = 0; i < layout.airports.length; i++) {
+    const ap = layout.airports[i];
+    if (x >= ap.runwayStartX - 4 && x <= ap.runwayEndX + 4 && Math.abs(z - ap.runwayZ) < 10.5) {
+      return true;
+    }
+    for (let j = 0; j < ap.connectorRects.length; j++) {
+      const r = ap.connectorRects[j];
+      if (x >= r.minX - margin && x <= r.maxX + margin && z >= r.minZ - margin && z <= r.maxZ + margin) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Finds the nearest safe off-road dry-land spot free of building/prop colliders and road asphalt.
+ */
+export function findNearestOffRoadParkingPos(
+  targetX: number,
+  targetZ: number,
+  layout: CityLayout = CITY_LAYOUT,
+  vehicleRadius = 1.65,
+  roadMargin = 1.45,
+): { x: number; z: number } {
+  const isCandidateValid = (cx: number, cz: number): boolean => {
+    if (isPointOnAnyRoadOrIntersection(cx, cz, layout, roadMargin)) return false;
+    const water = getWaterInfoAt(cx, cz, 0.2, layout);
+    if (water.inWater) return false;
+    const resolved = resolveCircleAABBCollision(cx, cz, vehicleRadius, 0.2, 2.2, layout);
+    if (Math.hypot(resolved.x - cx, resolved.z - cz) > 0.35) return false;
+    if (isPointOnAnyRoadOrIntersection(resolved.x, resolved.z, layout, roadMargin)) return false;
+    return true;
+  };
+
+  if (isCandidateValid(targetX, targetZ)) {
+    return { x: targetX, z: targetZ };
+  }
+
+  const radii = [2.5, 5.0, 7.5, 10.0, 13.0, 16.5, 21.0, 26.0, 32.0];
+  for (let ri = 0; ri < radii.length; ri++) {
+    const r = radii[ri];
+    const steps = 16;
+    for (let s = 0; s < steps; s++) {
+      const a = (s * Math.PI * 2) / steps;
+      const cx = targetX + Math.cos(a) * r;
+      const cz = targetZ + Math.sin(a) * r;
+      if (isCandidateValid(cx, cz)) {
+        return { x: Number(cx.toFixed(2)), z: Number(cz.toFixed(2)) };
+      }
+    }
+  }
+
+  // Fallback guaranteed safe sidewalk bay in Downtown Liberty Metro
+  return { x: 8.2, z: 11.4 };
+}
+

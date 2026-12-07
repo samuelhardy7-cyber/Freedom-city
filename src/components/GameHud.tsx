@@ -311,7 +311,15 @@ export const GameHud: FC<GameHudProps> = ({
   const heading = getCardinalLabel(snapshot.cameraYaw);
   const isDriving = snapshot.playerMode === 'driving' || snapshot.playerMode === 'entering';
   const isFlying = snapshot.playerMode === 'flying';
-  const isHelicopter = isDriving && snapshot.currentVehicleKind === 'helicopter';
+  const isAircraft =
+    isDriving &&
+    (snapshot.currentVehicleKind === 'helicopter' ||
+      snapshot.currentVehicleKind === 'prop_plane' ||
+      snapshot.currentVehicleKind === 'fighter_jet');
+  const isAirplane =
+    isDriving &&
+    (snapshot.currentVehicleKind === 'prop_plane' ||
+      snapshot.currentVehicleKind === 'fighter_jet');
   const isSubmarine = isDriving && snapshot.currentVehicleKind === 'submarine';
   const isWatercraft =
     isDriving &&
@@ -1416,11 +1424,18 @@ export const GameHud: FC<GameHudProps> = ({
                 <MessageSquare className="w-3.5 h-3.5 text-amber-300 shrink-0" />
               )}
               {(snapshot.interactPrompt.kind === 'transit_station' ||
-                snapshot.interactPrompt.kind === 'transit_board') && (
+                snapshot.interactPrompt.kind === 'transit_board' ||
+                snapshot.interactPrompt.kind === 'mall_portal') && (
                 <TrainFront className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
               )}
               {snapshot.interactPrompt.kind === 'billboard' && (
                 <ImagePlus className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              )}
+              {snapshot.interactPrompt.kind === 'garage_enter' && (
+                <Car className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+              )}
+              {snapshot.interactPrompt.kind === 'garage_exit' && (
+                <DoorOpen className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
               )}
               <span>{snapshot.interactPrompt.label}</span>
             </button>
@@ -1469,12 +1484,12 @@ export const GameHud: FC<GameHudProps> = ({
 
             {/* Exit + Sub Dive/Surface + Brake/Reverse + Accelerate */}
             <div className="pointer-events-auto flex items-end" style={{ gap: `${joyMetrics.gapPx}px` }}>
-              {(isSubmarine || isHelicopter) && (
+              {(isSubmarine || isAircraft) && (
                 <>
                   <button
                     type="button"
-                    data-testid={isHelicopter ? 'mobile-heli-descend' : 'mobile-sub-dive'}
-                    aria-label={isHelicopter ? 'Descend helicopter' : 'Submerge submarine'}
+                    data-testid={isAircraft ? 'mobile-heli-descend' : 'mobile-sub-dive'}
+                    aria-label={isAircraft ? 'Descend aircraft' : 'Submerge submarine'}
                     {...makeDrivingHoldHandlers('dive')}
                     className="rounded-full border-2 border-cyan-400/60 text-cyan-100 flex flex-col items-center justify-center text-[10px] font-semibold active:bg-cyan-500 active:text-slate-950 touch-none"
                     style={{
@@ -1484,12 +1499,12 @@ export const GameHud: FC<GameHudProps> = ({
                     }}
                   >
                     <ArrowDown className="w-4 h-4" />
-                    <span>{isHelicopter ? 'Down' : 'Dive'}</span>
+                    <span>{isAircraft ? 'Down' : 'Dive'}</span>
                   </button>
                   <button
                     type="button"
-                    data-testid={isHelicopter ? 'mobile-heli-ascend' : 'mobile-sub-ascend'}
-                    aria-label={isHelicopter ? 'Ascend helicopter' : 'Surface submarine'}
+                    data-testid={isAircraft ? 'mobile-heli-ascend' : 'mobile-sub-ascend'}
+                    aria-label={isAircraft ? 'Ascend aircraft' : 'Surface submarine'}
                     {...makeDrivingHoldHandlers('ascend')}
                     className="rounded-full border-2 border-sky-400/60 text-sky-100 flex flex-col items-center justify-center text-[10px] font-semibold active:bg-sky-400 active:text-slate-950 touch-none"
                     style={{
@@ -1536,7 +1551,7 @@ export const GameHud: FC<GameHudProps> = ({
                 }}
               >
                 <ArrowDown className="w-5 h-5" />
-                <span>{isWatercraft || isHelicopter ? 'Rev' : 'Brake'}</span>
+                <span>{isWatercraft || isAircraft ? 'Rev' : 'Brake'}</span>
               </button>
 
               <button
@@ -1552,7 +1567,7 @@ export const GameHud: FC<GameHudProps> = ({
                 }}
               >
                 <ArrowUp className="w-6 h-6" />
-                <span>{isWatercraft || isHelicopter ? 'Thrust' : 'Gas'}</span>
+                <span>{isWatercraft || isAircraft ? 'Thrust' : 'Gas'}</span>
               </button>
             </div>
           </div>
@@ -1830,8 +1845,10 @@ export const GameHud: FC<GameHudProps> = ({
           >
             {isFlying
               ? 'Skyline Air Charter · Enjoy the flight view across the bay · Landing automatically at destination airport'
-              : isHelicopter
-                ? `W/S Fly Forward/Back · A/D Turn · Space Ascend · Shift / Q Descend · Alt ${Math.max(0, Math.round(snapshot.playerY ?? 0))}m · E Exit on Roof/Ground · Esc Pause`
+              : isAirplane
+                ? `W/S Gas & Kecepatan · A/D Belok/Miring · Space Naik/Lepas Landas · Q/Shift Turun · Alt ${Math.max(0, Math.round(snapshot.playerY ?? 0))}m · E Keluar · Esc Pause`
+                : isAircraft
+                  ? `W/S Terbang Maju/Mundur · A/D Belok · Space Naik · Shift/Q Turun · Alt ${Math.max(0, Math.round(snapshot.playerY ?? 0))}m · E Keluar · Esc Pause`
                 : isSubmarine
                   ? 'W/S Thrust · A/D Rudder · Space Surface · Q / Ctrl Dive · E Exit · V Photo · Esc Pause'
                   : isWatercraft

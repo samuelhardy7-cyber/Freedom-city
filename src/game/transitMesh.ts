@@ -14,10 +14,11 @@ import {
   type RoadTunnelSpec,
 } from './transitNetwork';
 import type { CityLayout } from './types';
+import { buildUndergroundMallMeshes } from './undergroundMallMesh';
 
 export interface TransitWorldRig {
   group: THREE.Group;
-  updateTrains: (trains: RailTrainState[], elapsedTime: number) => void;
+  updateTrains: (trains: RailTrainState[], elapsedTime: number, playerY?: number) => void;
   dispose: () => void;
 }
 
@@ -2537,25 +2538,69 @@ export function buildTransitWorld(
       if (isX) cavernGroup.rotation.y = Math.PI * 0.5;
 
       // Coffered Concrete Cavern Shell
-      const cavShape = new THREE.Shape();
-      cavShape.moveTo(-halfV, -0.35);
-      cavShape.lineTo(-halfV, 3.2);
-      cavShape.quadraticCurveTo(0, 5.7, halfV, 3.2);
-      cavShape.lineTo(halfV, -0.35);
-      cavShape.lineTo(halfV - 0.45, -0.35);
-      cavShape.lineTo(halfV - 0.45, 3.05);
-      cavShape.quadraticCurveTo(0, 5.35, -halfV + 0.45, 3.05);
-      cavShape.lineTo(-halfV + 0.45, -0.35);
-      cavShape.closePath();
-      const cavGeo = trackGeo(
-        new THREE.ExtrudeGeometry(cavShape, { depth: platLen, bevelEnabled: false, curveSegments: 16 }),
-      );
-      cavGeo.translate(0, 0, -platLen * 0.5);
-      const cavMesh = new THREE.Mesh(cavGeo, concreteMat);
-      cavernGroup.add(cavMesh);
+      // (On st_mrt_liberty_ew, keep south vault side open across x: -4.7..+5.0 so it merges seamlessly into Grand Mall Bawah Tanah!)
+      const makeCavShape = (openSouth: boolean): THREE.Shape => {
+        const s = new THREE.Shape();
+        const leftX = openSouth ? -halfV + 4.9 : -halfV;
+        s.moveTo(leftX, -0.35);
+        if (openSouth) {
+          s.lineTo(leftX, 4.05);
+          s.quadraticCurveTo(0.8, 5.7, halfV, 3.2);
+        } else {
+          s.lineTo(leftX, 3.2);
+          s.quadraticCurveTo(0, 5.7, halfV, 3.2);
+        }
+        s.lineTo(halfV, -0.35);
+        s.lineTo(halfV - 0.45, -0.35);
+        s.lineTo(halfV - 0.45, 3.05);
+        if (openSouth) {
+          s.quadraticCurveTo(0.8, 5.35, leftX + 0.45, 3.8);
+          s.lineTo(leftX + 0.45, -0.35);
+        } else {
+          s.quadraticCurveTo(0, 5.35, leftX + 0.45, 3.05);
+          s.lineTo(leftX + 0.45, -0.35);
+        }
+        s.closePath();
+        return s;
+      };
+
+      if (st.id === 'st_mrt_liberty_ew') {
+        // Closed West span (local z: -15 .. +5.3 -> world x: -25 .. -4.7)
+        const westLen = 20.3;
+        const westGeo = trackGeo(
+          new THREE.ExtrudeGeometry(makeCavShape(false), { depth: westLen, bevelEnabled: false, curveSegments: 16 }),
+        );
+        westGeo.translate(0, 0, -platLen * 0.5);
+        cavernGroup.add(new THREE.Mesh(westGeo, concreteMat));
+
+        // Open-South Mall Hub span (local z: +5.3 .. +15 -> world x: -4.7 .. +5.0)
+        const eastLen = platLen - westLen;
+        const eastGeo = trackGeo(
+          new THREE.ExtrudeGeometry(makeCavShape(true), { depth: eastLen, bevelEnabled: false, curveSegments: 16 }),
+        );
+        eastGeo.translate(0, 0, -platLen * 0.5 + westLen);
+        cavernGroup.add(new THREE.Mesh(eastGeo, concreteMat));
+      } else {
+        const cavGeo = trackGeo(
+          new THREE.ExtrudeGeometry(makeCavShape(false), { depth: platLen, bevelEnabled: false, curveSegments: 16 }),
+        );
+        cavGeo.translate(0, 0, -platLen * 0.5);
+        const cavMesh = new THREE.Mesh(cavGeo, concreteMat);
+        cavernGroup.add(cavMesh);
+      }
 
       // End bulkheads closing both far ends of the platform cavern neatly around the tunnel bore
+      // (leave st_mrt_liberty_ns north end open for walk-through SE archway into Grand Mall Bawah Tanah!)
       for (const endZ of [-platLen * 0.5, platLen * 0.5]) {
+        if (st.id === 'st_mrt_liberty_ns' && endZ < 0) {
+          const archHeader = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(platW + 0.5, 0.85, 0.35)),
+            mrtWallTileMat,
+          );
+          archHeader.position.set(-dirToTrack * 1.9, 3.38, endZ);
+          cavernGroup.add(archHeader);
+          continue;
+        }
         const endBulk = new THREE.Mesh(
           trackGeo(new THREE.BoxGeometry(platW + 0.5, 4.0, 0.35)),
           mrtWallTileMat,
@@ -2581,7 +2626,7 @@ export function buildTransitWorld(
       }
       plat.add(cavernGroup);
 
-      // Back Concourse Interior Wall split around the open Panoramic Elevator Lobby Bay
+      // Back Concourse Interior Wall split around Panoramic Elevator Lobby Bay + Mall Archway (on MRT-LB)
       const backWallGroup = new THREE.Group();
       const backSide = -dirToTrack * (platW * 0.5 - 0.15);
       backWallGroup.position.set(isX ? 0 : backSide, 0, isX ? backSide : 0);
@@ -2592,10 +2637,18 @@ export function buildTransitWorld(
       const wallMaxX = (platLen - 0.8) * 0.5;
       const bayLeft = liftLobbyX - 1.55;
       const bayRight = liftLobbyX + 1.55;
-      for (const [segA, segB] of [
-        [wallMinX, bayLeft],
-        [bayRight, wallMaxX],
-      ]) {
+      const wallSegments: Array<[number, number]> =
+        st.id === 'st_mrt_liberty_ew'
+          ? [
+              [wallMinX, -12.2],
+              [-5.8, bayLeft],
+              [bayRight, wallMaxX],
+            ]
+          : [
+              [wallMinX, bayLeft],
+              [bayRight, wallMaxX],
+            ];
+      for (const [segA, segB] of wallSegments) {
         const wLen = segB - segA;
         if (wLen <= 0.4) continue;
         const wallPart = new THREE.Mesh(
@@ -2604,6 +2657,14 @@ export function buildTransitWorld(
         );
         wallPart.position.set((segA + segB) * 0.5, 1.82, -0.35);
         backWallGroup.add(wallPart);
+      }
+      if (st.id === 'st_mrt_liberty_ew') {
+        const mallArchHeader = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(6.4, 0.72, 0.34)),
+          bronzeSteelMat,
+        );
+        mallArchHeader.position.set(-9.0, 3.3, -0.35);
+        backWallGroup.add(mallArchHeader);
       }
 
       // Open Architectural Header & Glass Portal Frame around the Panoramic Elevator Bay
@@ -2863,6 +2924,10 @@ export function buildTransitWorld(
     buildStation(st);
   }
 
+  // Grand Mall Bawah Tanah Nusantara + All 7 MRT Station Platform Mall Access Kiosks
+  const ugMallRig = buildUndergroundMallMeshes(enableShadows ? 4 : 1, enableShadows);
+  group.add(ugMallRig.group);
+
   // =========================================================================
   // 4. ARTICULATED COMPOSITE 3D TRAINS (MRT, LRT & KERETA API EKSPRES)
   // =========================================================================
@@ -2997,7 +3062,9 @@ export function buildTransitWorld(
     return built;
   };
 
-  const updateTrains = (trains: RailTrainState[], elapsedTime: number) => {
+  const updateTrains = (trains: RailTrainState[], elapsedTime: number, playerY = 0) => {
+    ugMallRig.update(elapsedTime, playerY);
+
     // 1. Update animated rail trains
     for (let i = 0; i < trains.length; i++) {
       const tr = trains[i];
@@ -3049,6 +3116,7 @@ export function buildTransitWorld(
     group,
     updateTrains,
     dispose: () => {
+      ugMallRig.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());

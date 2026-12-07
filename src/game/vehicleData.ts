@@ -1,5 +1,11 @@
 import type { CityLayout, VehicleKind, VehicleSpec, VehicleState } from './types.ts';
-import { CITY_LAYOUT, getGroundHeightAt, WATER_SURFACE_Y } from './worldData.ts';
+import {
+  CITY_LAYOUT,
+  findNearestOffRoadParkingPos,
+  getGroundHeightAt,
+  isPointOnAnyRoadOrIntersection,
+  WATER_SURFACE_Y,
+} from './worldData.ts';
 
 export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
   sedan: {
@@ -286,24 +292,229 @@ export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
   },
   helicopter: {
     kind: 'helicopter',
-    label: 'SkyHawk H-145 Helicopter',
-    maxSpeed: 34,
-    reverseSpeed: 10,
-    accel: 16,
+    label: 'Helikopter Tempur Garuda AH-64',
+    maxSpeed: 36,
+    reverseSpeed: 10.5,
+    accel: 17,
     brakeDecel: 22,
     turnRate: 2.35,
-    length: 6.8,
-    width: 2.35,
+    length: 7.4,
+    width: 2.55,
     wheelRadius: 0.4,
-    wheelBase: 3.4,
-    trackWidth: 1.9,
-    seatOffsetX: -0.34,
+    wheelBase: 3.6,
+    trackWidth: 2.0,
+    seatOffsetX: 0,
     seatOffsetY: 1.08,
-    seatOffsetZ: -0.65,
-    exitOffsetX: -1.75,
+    seatOffsetZ: -0.95,
+    exitOffsetX: -1.85,
     isMotorcycle: false,
     openRider: false,
     domain: 'air',
+    airSubtype: 'helicopter',
+  },
+  firetruck: {
+    kind: 'firetruck',
+    label: 'Mobil Pemadam Kebakaran',
+    maxSpeed: 24,
+    reverseSpeed: 9,
+    accel: 11.5,
+    brakeDecel: 22,
+    turnRate: 1.9,
+    length: 6.1,
+    width: 2.24,
+    wheelRadius: 0.44,
+    wheelBase: 3.55,
+    trackWidth: 2.02,
+    seatOffsetX: -0.46,
+    seatOffsetY: 1.04,
+    seatOffsetZ: -1.55,
+    exitOffsetX: -1.75,
+    isMotorcycle: false,
+    domain: 'land',
+  },
+  ambulance: {
+    kind: 'ambulance',
+    label: 'Unit Ambulans EMS',
+    maxSpeed: 27,
+    reverseSpeed: 10,
+    accel: 13.8,
+    brakeDecel: 25,
+    turnRate: 2.15,
+    length: 4.95,
+    width: 2.02,
+    wheelRadius: 0.38,
+    wheelBase: 2.95,
+    trackWidth: 1.82,
+    seatOffsetX: -0.4,
+    seatOffsetY: 0.92,
+    seatOffsetZ: -0.82,
+    exitOffsetX: -1.62,
+    isMotorcycle: false,
+    domain: 'land',
+  },
+  taxi: {
+    kind: 'taxi',
+    label: 'Metro Yellow Taxi',
+    maxSpeed: 26,
+    reverseSpeed: 10,
+    accel: 14,
+    brakeDecel: 26,
+    turnRate: 2.48,
+    length: 4.3,
+    width: 1.86,
+    wheelRadius: 0.34,
+    wheelBase: 2.62,
+    trackWidth: 1.72,
+    seatOffsetX: -0.36,
+    seatOffsetY: 0.62,
+    seatOffsetZ: 0.1,
+    exitOffsetX: -1.45,
+    isMotorcycle: false,
+    domain: 'land',
+  },
+  box_truck: {
+    kind: 'box_truck',
+    label: 'Truk Kargo Logistik',
+    maxSpeed: 21,
+    reverseSpeed: 8.5,
+    accel: 9.5,
+    brakeDecel: 20,
+    turnRate: 1.8,
+    length: 5.75,
+    width: 2.2,
+    wheelRadius: 0.44,
+    wheelBase: 3.35,
+    trackWidth: 1.98,
+    seatOffsetX: -0.46,
+    seatOffsetY: 1.02,
+    seatOffsetZ: -1.48,
+    exitOffsetX: -1.72,
+    isMotorcycle: false,
+    domain: 'land',
+  },
+  muscle: {
+    kind: 'muscle',
+    label: 'Mustang V8 Muscle',
+    maxSpeed: 35,
+    reverseSpeed: 12,
+    accel: 20.5,
+    brakeDecel: 30,
+    turnRate: 2.62,
+    length: 4.45,
+    width: 1.96,
+    wheelRadius: 0.34,
+    wheelBase: 2.68,
+    trackWidth: 1.82,
+    seatOffsetX: -0.36,
+    seatOffsetY: 0.5,
+    seatOffsetZ: 0.18,
+    exitOffsetX: -1.5,
+    isMotorcycle: false,
+    domain: 'land',
+  },
+  military_tank: {
+    kind: 'military_tank',
+    label: 'Tank Tempur Leopard TNI',
+    maxSpeed: 18,
+    reverseSpeed: 7.5,
+    accel: 9.5,
+    brakeDecel: 22,
+    turnRate: 1.75,
+    length: 6.2,
+    width: 2.85,
+    wheelRadius: 0.42,
+    wheelBase: 3.6,
+    trackWidth: 2.4,
+    seatOffsetX: 0,
+    seatOffsetY: 1.32,
+    seatOffsetZ: -0.25,
+    exitOffsetX: -2.0,
+    isMotorcycle: false,
+    domain: 'land',
+  },
+  military_humvee: {
+    kind: 'military_humvee',
+    label: 'Rantis Humvee 4x4 TNI',
+    maxSpeed: 26,
+    reverseSpeed: 10,
+    accel: 14,
+    brakeDecel: 24,
+    turnRate: 2.3,
+    length: 4.65,
+    width: 2.16,
+    wheelRadius: 0.46,
+    wheelBase: 3.0,
+    trackWidth: 1.94,
+    seatOffsetX: -0.44,
+    seatOffsetY: 0.96,
+    seatOffsetZ: -0.15,
+    exitOffsetX: -1.68,
+    isMotorcycle: false,
+    domain: 'land',
+  },
+  military_truck: {
+    kind: 'military_truck',
+    label: 'Truk Taktis 6x6 TNI',
+    maxSpeed: 21,
+    reverseSpeed: 8.5,
+    accel: 9.8,
+    brakeDecel: 20,
+    turnRate: 1.78,
+    length: 6.25,
+    width: 2.3,
+    wheelRadius: 0.46,
+    wheelBase: 3.7,
+    trackWidth: 2.04,
+    seatOffsetX: -0.46,
+    seatOffsetY: 1.1,
+    seatOffsetZ: -1.65,
+    exitOffsetX: -1.78,
+    isMotorcycle: false,
+    domain: 'land',
+  },
+  prop_plane: {
+    kind: 'prop_plane',
+    label: 'Pesawat Cessna Skyhawk 172',
+    maxSpeed: 44,
+    reverseSpeed: 5.5,
+    accel: 14.5,
+    brakeDecel: 18,
+    turnRate: 1.85,
+    length: 7.2,
+    width: 3.2,
+    wheelRadius: 0.34,
+    wheelBase: 3.0,
+    trackWidth: 1.8,
+    seatOffsetX: -0.28,
+    seatOffsetY: 0.92,
+    seatOffsetZ: -0.3,
+    exitOffsetX: -2.1,
+    isMotorcycle: false,
+    openRider: false,
+    domain: 'air',
+    airSubtype: 'airplane',
+  },
+  fighter_jet: {
+    kind: 'fighter_jet',
+    label: 'Jet Supersonik Garuda F-16',
+    maxSpeed: 62,
+    reverseSpeed: 7.0,
+    accel: 22.0,
+    brakeDecel: 22,
+    turnRate: 2.25,
+    length: 9.2,
+    width: 3.6,
+    wheelRadius: 0.38,
+    wheelBase: 3.8,
+    trackWidth: 2.0,
+    seatOffsetX: 0,
+    seatOffsetY: 1.05,
+    seatOffsetZ: -1.1,
+    exitOffsetX: -2.3,
+    isMotorcycle: false,
+    openRider: false,
+    domain: 'air',
+    airSubtype: 'airplane',
   },
 };
 
@@ -586,6 +797,20 @@ export const TRAFFIC_LANE_LOOPS: RoadLaneLoop[] = [
       { x: 286.45, z: 44.45 },
     ],
   },
+  // 27. Jayakarta <-> Pulau Cendekia & Pertahanan Intercity Bridge Loop (right-hand lanes)
+  {
+    id: 'lane_bridge_cendekia',
+    points: [
+      { x: -323.55, z: 81.55 },
+      { x: -323.55, z: 152.55 },
+      { x: -285.55, z: 152.55 },
+      { x: -285.55, z: 227.45 },
+      { x: -366.45, z: 227.45 },
+      { x: -366.45, z: 157.45 },
+      { x: -328.45, z: 157.45 },
+      { x: -328.45, z: 81.55 },
+    ],
+  },
 ];
 
 export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): VehicleState[] {
@@ -602,19 +827,29 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
   ) => {
     const spec = VEHICLE_SPECS[kind];
     const isMarine = spec.domain === 'water' || spec.domain === 'submersible';
+    const isAir = spec.domain === 'air';
+    let px = x;
+    let pz = z;
+    if (typeof overrideY !== 'number' && !isMarine && !isAir) {
+      if (isPointOnAnyRoadOrIntersection(px, pz, layout, 1.35)) {
+        const safe = findNearestOffRoadParkingPos(px, pz, layout, spec.width * 0.5 + 0.35, 1.45);
+        px = safe.x;
+        pz = safe.z;
+      }
+    }
     const spawnY =
       typeof overrideY === 'number'
         ? overrideY
         : isMarine
           ? WATER_SURFACE_Y - (spec.draftDepth ?? 0.28)
-          : getGroundHeightAt(x, z, layout);
+          : getGroundHeightAt(px, pz, layout);
     vehicles.push({
       id,
       kind,
       label: spec.label,
-      x,
+      x: px,
       y: spawnY,
-      z,
+      z: pz,
       yaw,
       pitch: 0,
       verticalSpeed: 0,
@@ -638,60 +873,102 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
     });
   };
 
-  // Driveable Player-Ready Vehicles across all 8 cities + 8 airports + Ocean Bay
-  addPlayerVehicle('veh_spawn_sports', 'sports', 3.1, 10.5, 0, 0xe04828); // Sports car right ahead of spawn
-  addPlayerVehicle('veh_spawn_motor', 'motor', -3.1, 13.5, 0, 0x2299b8); // Motorcycle across curb at spawn
-  addPlayerVehicle('veh_spawn_hypercar', 'hypercar', 3.2, -2.8, Math.PI * 0.5, 0xf59e0b); // Valkyrie V12 right at central intersection
-  addPlayerVehicle('veh_spawn_vespa', 'vespa', -3.2, 3.2, -Math.PI * 0.5, 0x38bdf8); // Mint sky Vespa scooter by plaza
-  addPlayerVehicle('veh_dt_sedan', 'sedan', -14.0, -3.3, Math.PI * 0.5, 0x2f6a96); // Downtown Plaza road curb
-  addPlayerVehicle('veh_dt_suv', 'suv', 24.0, -3.3, -Math.PI * 0.5, 0x3a4d5c); // Mall front avenue
-  addPlayerVehicle('veh_dt_classic', 'classic', 37.5, -20.0, Math.PI, 0xdc2626); // Heritage Roadster East Downtown
-  addPlayerVehicle('veh_dt_bus', 'bus', 38.5, 22.0, 0, 0x2563eb); // TransNusantara Coach Downtown South
-  addPlayerVehicle('veh_res_pickup', 'pickup', -42.0, 22.0, 0, 0x3b7a52); // Residential Emerald Park West
-  addPlayerVehicle('veh_res_offroad', 'offroad', -44.8, -20.0, 0, 0x15803d); // Garuda 4x4 Trail Residential
-  addPlayerVehicle('veh_res_sedan', 'sedan', -20.0, 45.2, Math.PI * 0.5, 0xd49b35); // Residential Apartments
-  addPlayerVehicle('veh_ind_pickup', 'pickup', 45.2, -55.0, 0, 0xc76628); // Industrial Factory road
-  addPlayerVehicle('veh_coast_sports', 'sports', 81.2, 22.0, Math.PI, 0xf0b429); // Coastal Boulevard
-  addPlayerVehicle('veh_coast_motor', 'motor', 86.8, 42.0, Math.PI * 0.5, 0xd93838); // Coastal Pier entrance
-  addPlayerVehicle('veh_coast_suv', 'suv', 45.2, 60.0, Math.PI, 0x2b7e8c); // South Resort avenue
+  // Driveable Player-Ready Vehicles strictly on off-road bays & plazas across all 8 cities + airports
+  addPlayerVehicle('veh_spawn_sports', 'sports', 8.2, 11.4, 0, 0xe04828); // Downtown plaza bay right near spawn
+  addPlayerVehicle('veh_spawn_motor', 'motor', -7.4, 13.8, 0, 0x2299b8); // West sidewalk bay near spawn
+  addPlayerVehicle('veh_spawn_hypercar', 'hypercar', 8.4, -7.8, Math.PI * 0.5, 0xf59e0b); // NE corner plaza bay
+  addPlayerVehicle('veh_spawn_vespa', 'vespa', -7.6, -7.4, -Math.PI * 0.5, 0x38bdf8); // NW plaza scooter bay
+  addPlayerVehicle('veh_dt_sedan', 'sedan', -14.5, -7.4, Math.PI * 0.5, 0x2f6a96); // Downtown Plaza curb bay
+  addPlayerVehicle('veh_dt_suv', 'suv', 24.5, -7.4, -Math.PI * 0.5, 0x3a4d5c); // Mall front sidewalk bay
+  addPlayerVehicle('veh_dt_firetruck', 'firetruck', 13.5, -10.0, Math.PI * 0.5, 0xdc2626); // Fire Truck downtown emergency bay
+  addPlayerVehicle('veh_dt_ambulance', 'ambulance', -12.4, -34.6, Math.PI * 0.5, 0xf8fafc); // EMS Ambulance Liberty Clinic bay
+  addPlayerVehicle('veh_dt_taxi', 'taxi', 34.8, 11.4, 0, 0xfacc15); // Mall Taxi Stand bay
+  addPlayerVehicle('veh_dt_classic', 'classic', 34.5, -20.0, Math.PI, 0xdc2626); // Heritage Roadster East Downtown
+  addPlayerVehicle('veh_dt_bus', 'bus', 33.8, 22.0, 0, 0x2563eb); // TransNusantara Coach bay
+  addPlayerVehicle('veh_res_pickup', 'pickup', -50.2, 22.0, 0, 0x3b7a52); // Residential Emerald Park bay
+  addPlayerVehicle('veh_res_offroad', 'offroad', -50.2, -20.0, 0, 0x15803d); // Garuda 4x4 Trail Residential
+  addPlayerVehicle('veh_res_sedan', 'sedan', -20.0, 50.2, Math.PI * 0.5, 0xd49b35); // Residential Apartments bay
+  addPlayerVehicle('veh_ind_pickup', 'pickup', 50.6, -55.0, 0, 0xc76628); // Industrial Factory apron
+  addPlayerVehicle('veh_ind_box_truck', 'box_truck', 58.0, -51.5, Math.PI * 0.5, 0x3b82f6); // Logistics Cargo Box Truck bay
+  addPlayerVehicle('veh_coast_sports', 'sports', 75.8, 22.0, Math.PI, 0xf0b429); // Coastal Boulevard bay
+  addPlayerVehicle('veh_coast_muscle', 'muscle', 75.8, 30.5, Math.PI, 0x1d4ed8); // Coastal Mustang Muscle bay
+  addPlayerVehicle('veh_coast_motor', 'motor', 92.2, 42.0, Math.PI * 0.5, 0xd93838); // Coastal Pier entrance bay
+  addPlayerVehicle('veh_coast_suv', 'suv', 50.4, 60.0, Math.PI, 0x2b7e8c); // South Resort bay
 
   // City 1 Liberty Airport curb
-  addPlayerVehicle('veh_lby_airport_sedan', 'sedan', -140.0, -147.0, -Math.PI * 0.5, 0xf8fafc);
+  addPlayerVehicle('veh_lby_airport_sedan', 'sedan', -144.0, -141.0, -Math.PI * 0.5, 0xf8fafc);
 
-  // City 2 (Emerald Bay) driveable vehicles
-  addPlayerVehicle('veh_c2_sports', 'sports', 242.0, -16.0, 0, 0x10b981);
-  addPlayerVehicle('veh_c2_suv', 'suv', 284.0, 18.0, Math.PI, 0x0ea5e9);
-  addPlayerVehicle('veh_c2_airport_sedan', 'sedan', 418.0, -37.0, -Math.PI * 0.5, 0xe2e8f0);
+  // City 2 (Emerald Bay) driveable vehicles (off-road bays)
+  addPlayerVehicle('veh_c2_sports', 'sports', 248.5, -16.0, 0, 0x10b981);
+  addPlayerVehicle('veh_c2_ambulance', 'ambulance', 275.8, -22.0, 0, 0xf8fafc);
+  addPlayerVehicle('veh_c2_suv', 'suv', 275.8, 24.0, Math.PI, 0x0ea5e9);
+  addPlayerVehicle('veh_c2_airport_sedan', 'sedan', 418.0, -31.0, -Math.PI * 0.5, 0xe2e8f0);
 
-  // City 3 (Aero Highland) driveable vehicles
-  addPlayerVehicle('veh_c3_hypercar', 'hypercar', 2.6, -218.0, 0, 0x38bdf8);
-  addPlayerVehicle('veh_c3_pickup', 'pickup', 42.0, -264.0, Math.PI * 0.5, 0xf59e0b);
-  addPlayerVehicle('veh_c3_airport_motor', 'motor', -138.0, -323.0, -Math.PI * 0.5, 0x6366f1);
+  // City 3 (Aero Highland) driveable vehicles (off-road bays)
+  addPlayerVehicle('veh_c3_hypercar', 'hypercar', 8.2, -214.0, 0, 0x38bdf8);
+  addPlayerVehicle('veh_c3_pickup', 'pickup', 50.2, -254.0, Math.PI * 0.5, 0xf59e0b);
+  addPlayerVehicle('veh_c3_airport_motor', 'motor', -138.0, -316.0, -Math.PI * 0.5, 0x6366f1);
 
-  // City 4 (Golden Horizon) driveable vehicles
-  addPlayerVehicle('veh_c4_classic', 'classic', -2.6, 218.0, Math.PI, 0xf59e0b);
-  addPlayerVehicle('veh_c4_suv', 'suv', 42.0, 260.0, Math.PI * 0.5, 0x0ea5e9);
-  addPlayerVehicle('veh_c4_airport_sedan', 'sedan', -138.0, 263.0, -Math.PI * 0.5, 0xf8fafc);
+  // City 4 (Golden Horizon) driveable vehicles (off-road bays)
+  addPlayerVehicle('veh_c4_classic', 'classic', -8.2, 214.0, Math.PI, 0xf59e0b);
+  addPlayerVehicle('veh_c4_taxi', 'taxi', 11.4, 252.5, Math.PI * 0.5, 0xfacc15);
+  addPlayerVehicle('veh_c4_suv', 'suv', 50.2, 252.5, Math.PI * 0.5, 0x0ea5e9);
+  addPlayerVehicle('veh_c4_airport_sedan', 'sedan', -138.0, 271.0, -Math.PI * 0.5, 0xf8fafc);
 
-  // City 5 (Kota Jayakarta) driveable vehicles
-  addPlayerVehicle('veh_c5_bus', 'bus', -284.0, -18.0, 0, 0xdc2626);
-  addPlayerVehicle('veh_c5_vespa', 'vespa', -326.0, 22.0, Math.PI, 0xef4444);
-  addPlayerVehicle('veh_c5_airport_sedan', 'sedan', -378.0, 2.2, -Math.PI * 0.5, 0xf8fafc);
+  // City 5 (Kota Jayakarta) driveable vehicles (off-road bays)
+  addPlayerVehicle('veh_c5_bus', 'bus', -275.8, -24.0, 0, 0xdc2626);
+  addPlayerVehicle('veh_c5_firetruck', 'firetruck', -292.0, 11.5, Math.PI * 0.5, 0xdc2626);
+  addPlayerVehicle('veh_c5_vespa', 'vespa', -334.0, 22.0, Math.PI, 0xef4444);
+  addPlayerVehicle('veh_c5_airport_sedan', 'sedan', -378.0, 10.5, -Math.PI * 0.5, 0xf8fafc);
 
-  // City 6 (Kota Mataram) driveable vehicles
-  addPlayerVehicle('veh_c6_classic', 'classic', 284.0, -280.0, 0, 0xa855f7);
-  addPlayerVehicle('veh_c6_offroad', 'offroad', 326.0, -242.0, Math.PI * 0.5, 0xd97706);
-  addPlayerVehicle('veh_c6_airport_motor', 'motor', 378.0, -264.0, Math.PI * 0.5, 0xe2e8f0);
+  // Pulau Cendekia & Pertahanan (Military Base, Motorpool, Helipad, Airstrip & Campus off-road bays)
+  addPlayerVehicle('veh_mil_firetruck', 'firetruck', -375.5, 212.5, -Math.PI * 0.5, 0xdc2626);
+  addPlayerVehicle('veh_mil_offroad', 'offroad', -334.0, 174.0, 0, 0x3f4e37);
+  addPlayerVehicle('veh_mil_humvee', 'military_humvee', -356.8, 197.4, Math.PI * 0.5, 0x4b5940);
+  addPlayerVehicle('veh_mil_humvee_west', 'military_humvee', -375.5, 202.0, -Math.PI * 0.5, 0x4b5940);
+  addPlayerVehicle('veh_mil_tank', 'military_tank', -375.5, 174.0, -Math.PI * 0.5, 0x3b4834);
+  addPlayerVehicle('veh_mil_truck', 'military_truck', -375.5, 163.5, -Math.PI * 0.5, 0x3f4d36);
+  addPlayerVehicle('veh_mil_jet', 'fighter_jet', -384.0, 188.0, Math.PI, 0x475569);
+  addPlayerVehicle(
+    'veh_heli_mil_base',
+    'helicopter',
+    -347.0,
+    181.0,
+    Math.PI * 0.5,
+    0x3b4834,
+    getGroundHeightAt(-347.0, 181.0, layout) + 0.08,
+  );
+  addPlayerVehicle('veh_campus_bus', 'bus', -318.2, 178.0, 0, 0xfacc15);
+  addPlayerVehicle('veh_campus_taxi', 'taxi', -296.5, 202.5, -Math.PI * 0.5, 0xfacc15);
 
-  // City 7 (Kota Dewata) driveable vehicles
-  addPlayerVehicle('veh_c7_hypercar', 'hypercar', 284.0, 280.0, Math.PI, 0xec4899);
-  addPlayerVehicle('veh_c7_vespa', 'vespa', 326.0, 244.0, 0, 0x14b8a6);
-  addPlayerVehicle('veh_c7_airport_suv', 'suv', 378.0, 260.0, Math.PI * 0.5, 0xf8fafc);
+  // City 6 (Kota Mataram) driveable vehicles (off-road bays)
+  addPlayerVehicle('veh_c6_classic', 'classic', 274.2, -274.0, 0, 0xa855f7);
+  addPlayerVehicle('veh_c6_box_truck', 'box_truck', 334.5, -252.0, Math.PI * 0.5, 0x3b82f6);
+  addPlayerVehicle('veh_c6_offroad', 'offroad', 334.5, -234.0, Math.PI * 0.5, 0xd97706);
+  addPlayerVehicle('veh_c6_airport_motor', 'motor', 378.0, -254.0, Math.PI * 0.5, 0xe2e8f0);
 
-  // City 8 (Kota Minang) driveable vehicles
-  addPlayerVehicle('veh_c8_offroad', 'offroad', 0.0, 540.0, Math.PI * 0.5, 0xf97316);
-  addPlayerVehicle('veh_c8_classic', 'classic', -42.0, 504.0, 0, 0xdc2626);
-  addPlayerVehicle('veh_c8_airport_sedan', 'sedan', -98.0, 524.0, -Math.PI * 0.5, 0xf1f5f9);
+  // City 7 (Kota Dewata) driveable vehicles (off-road bays)
+  addPlayerVehicle('veh_c7_hypercar', 'hypercar', 275.8, 279.0, Math.PI, 0xec4899);
+  addPlayerVehicle('veh_c7_muscle', 'muscle', 292.0, 252.5, 0, 0x1d4ed8);
+  addPlayerVehicle('veh_c7_vespa', 'vespa', 334.5, 252.5, 0, 0x14b8a6);
+  addPlayerVehicle('veh_c7_airport_suv', 'suv', 378.0, 271.0, Math.PI * 0.5, 0xf8fafc);
+
+  // City 8 (Kota Minang) driveable vehicles (off-road bays)
+  addPlayerVehicle('veh_c8_offroad', 'offroad', 7.4, 539.0, 0, 0xf97316);
+  addPlayerVehicle('veh_c8_classic', 'classic', -50.2, 504.0, 0, 0xdc2626);
+  addPlayerVehicle('veh_c8_airport_sedan', 'sedan', -138.0, 531.0, -Math.PI * 0.5, 0xf1f5f9);
+
+  // Flyable Runway Airplanes ready for self-piloted takeoff across all 8 International Airports
+  addPlayerVehicle('veh_rwy_lby_cessna', 'prop_plane', -186.0, -134.0, -Math.PI * 0.5, 0xf8fafc);
+  addPlayerVehicle('veh_rwy_lby_jet', 'fighter_jet', -172.0, -143.0, -Math.PI * 0.5, 0x475569);
+  addPlayerVehicle('veh_rwy_emb_cessna', 'prop_plane', 416.0, -2.0, -Math.PI * 0.5, 0x0ea5e9);
+  addPlayerVehicle('veh_rwy_emb_jet', 'fighter_jet', 430.0, -11.0, -Math.PI * 0.5, 0x334155);
+  addPlayerVehicle('veh_rwy_hld_cessna', 'prop_plane', -200.0, -288.0, -Math.PI * 0.5, 0xf59e0b);
+  addPlayerVehicle('veh_rwy_gzh_jet', 'fighter_jet', -200.0, 296.0, -Math.PI * 0.5, 0x334155);
+  addPlayerVehicle('veh_rwy_jkt_jet', 'fighter_jet', -474.0, -2.0, -Math.PI * 0.5, 0x475569);
+  addPlayerVehicle('veh_rwy_mtr_cessna', 'prop_plane', 416.0, -262.0, -Math.PI * 0.5, 0x10b981);
+  addPlayerVehicle('veh_rwy_dwt_jet', 'fighter_jet', 416.0, 306.0, -Math.PI * 0.5, 0x1e293b);
+  addPlayerVehicle('veh_rwy_mng_cessna', 'prop_plane', -200.0, 562.0, -Math.PI * 0.5, 0xe04828);
 
   // Marine Watercraft, Yachts & Submarines across Liberty Coast & Emerald Bay Harbor
   addPlayerVehicle('veh_pier_jetski', 'jetski', 120.0, 48.0, -Math.PI * 0.5, 0x06b6d4);
@@ -704,7 +981,7 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
   addPlayerVehicle('veh_c2_submarine', 'submarine', 194.0, 48.0, Math.PI * 0.4, 0xf59e0b);
   addPlayerVehicle('veh_island_speedboat', 'speedboat', 110.5, 141.0, Math.PI * 0.5, 0x14b8a6);
 
-  // Rooftop Helipad Helicopters on multi-story buildings across the cities
+  // Rooftop Helipad Tactical Helicopters on multi-story buildings across the cities
   const helipadCenterMap: Record<string, [number, number]> = {
     freedom_tower: [-26.2, -25.4],
     burj_nusantara: [21.0, -63.0],
@@ -721,15 +998,15 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
     yaw: number;
     color: number;
   }> = [
-    { id: 'veh_heli_freedom_tower', buildingId: 'freedom_tower', yaw: Math.PI * 0.25, color: 0xe04828 },
-    { id: 'veh_heli_burj', buildingId: 'burj_nusantara', yaw: -Math.PI * 0.25, color: 0x38bdf8 },
-    { id: 'veh_heli_taipei', buildingId: 'taipei_101', yaw: Math.PI * 0.3, color: 0x14b8a6 },
-    { id: 'veh_heli_petronas', buildingId: 'petronas_twin_towers', yaw: -Math.PI * 0.3, color: 0x0ea5e9 },
-    { id: 'veh_heli_warehouse', buildingId: 'ind_warehouse', yaw: -Math.PI * 0.5, color: 0x0ea5e9 },
-    { id: 'veh_heli_emerald', buildingId: 'c2_emerald_tower', yaw: Math.PI * 0.5, color: 0x10b981 },
-    { id: 'veh_heli_aero', buildingId: 'c3_aero_observatory', yaw: 0, color: 0x3b82f6 },
-    { id: 'veh_heli_golden', buildingId: 'c4_golden_spire', yaw: Math.PI, color: 0xf59e0b },
-    { id: 'veh_heli_garuda', buildingId: 'c5_menara_garuda', yaw: Math.PI * 0.5, color: 0xdc2626 },
+    { id: 'veh_heli_freedom_tower', buildingId: 'freedom_tower', yaw: Math.PI * 0.25, color: 0x3b4834 },
+    { id: 'veh_heli_burj', buildingId: 'burj_nusantara', yaw: -Math.PI * 0.25, color: 0x334155 },
+    { id: 'veh_heli_taipei', buildingId: 'taipei_101', yaw: Math.PI * 0.3, color: 0x3f4d36 },
+    { id: 'veh_heli_petronas', buildingId: 'petronas_twin_towers', yaw: -Math.PI * 0.3, color: 0x1e293b },
+    { id: 'veh_heli_warehouse', buildingId: 'ind_warehouse', yaw: -Math.PI * 0.5, color: 0x4b5940 },
+    { id: 'veh_heli_emerald', buildingId: 'c2_emerald_tower', yaw: Math.PI * 0.5, color: 0x334155 },
+    { id: 'veh_heli_aero', buildingId: 'c3_aero_observatory', yaw: 0, color: 0x3b4834 },
+    { id: 'veh_heli_golden', buildingId: 'c4_golden_spire', yaw: Math.PI, color: 0x8c7a5b },
+    { id: 'veh_heli_garuda', buildingId: 'c5_menara_garuda', yaw: Math.PI * 0.5, color: 0x3b4834 },
   ];
   for (const hs of heliSpawns) {
     const roof = layout.rooftops.find((r) => r.buildingId === hs.buildingId);
@@ -773,6 +1050,15 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
     { id: 'trf_c8', kind: 'offroad', loopIndex: 18, wpIndex: 2, progress: 0.45, color: 0xd97706, speed: 10.5 },
     { id: 'trf_tun_e', kind: 'sedan', loopIndex: 19, wpIndex: 0, progress: 0.45, color: 0x10b981, speed: 12.2 },
     { id: 'trf_tun_w', kind: 'sports', loopIndex: 20, wpIndex: 0, progress: 0.5, color: 0xef4444, speed: 12.4 },
+    { id: 'trf_firetruck_dt', kind: 'firetruck', loopIndex: 0, wpIndex: 2, progress: 0.25, color: 0xdc2626, speed: 11.4 },
+    { id: 'trf_ambulance_dt', kind: 'ambulance', loopIndex: 1, wpIndex: 3, progress: 0.6, color: 0xf8fafc, speed: 11.8 },
+    { id: 'trf_taxi_dt', kind: 'taxi', loopIndex: 2, wpIndex: 0, progress: 0.65, color: 0xfacc15, speed: 11.2 },
+    { id: 'trf_box_ind', kind: 'box_truck', loopIndex: 4, wpIndex: 2, progress: 0.35, color: 0x3b82f6, speed: 9.6 },
+    { id: 'trf_muscle_br', kind: 'muscle', loopIndex: 6, wpIndex: 1, progress: 0.55, color: 0x1d4ed8, speed: 12.5 },
+    { id: 'trf_cendekia_bus', kind: 'bus', loopIndex: 26, wpIndex: 1, progress: 0.5, color: 0xfacc15, speed: 10.0 },
+    { id: 'trf_cendekia_mil', kind: 'military_humvee', loopIndex: 26, wpIndex: 3, progress: 0.5, color: 0x4b5940, speed: 10.6 },
+    { id: 'trf_cendekia_mil_truck', kind: 'military_truck', loopIndex: 26, wpIndex: 6, progress: 0.35, color: 0x3f4d36, speed: 9.8 },
+    { id: 'trf_cendekia_fire', kind: 'firetruck', loopIndex: 26, wpIndex: 5, progress: 0.4, color: 0xdc2626, speed: 11.2 },
   ];
 
   for (const ts of trafficSpawns) {

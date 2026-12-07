@@ -1460,12 +1460,12 @@ export function createAircraftAssetLibrary(maxAnisotropy = 4): AircraftAssetLibr
       wingR.position.set(0, fuseY + 0.68, -0.65);
       wingR.castShadow = castShadow;
 
-      // Iconic Cessna Diagonal Wing Struts
+      // Iconic Cessna Diagonal Wing Struts (brace from lower cabin up-and-out to high wing underside)
       for (const side of [-1, 1]) {
         const wingStrut = new THREE.Mesh(strutGeo, pal.trim);
         wingStrut.scale.set(0.55, 2.05, 0.55);
-        wingStrut.position.set(side * 1.32, fuseY + 0.25, -0.55);
-        wingStrut.rotation.z = side * 1.12;
+        wingStrut.position.set(side * 1.32, fuseY + 0.28, -0.55);
+        wingStrut.rotation.z = -side * 1.16;
         airframe.add(wingStrut);
       }
 

@@ -1,4 +1,11 @@
 import type { CityId, CityZoneSpec, ColliderBox } from './types.ts';
+import {
+  clampUndergroundMallCamera,
+  isInsideUndergroundMall3D,
+  isPassingUndergroundMallArchway,
+  isPointInUndergroundMall,
+  resolveUndergroundMallCollision,
+} from './undergroundMall.ts';
 
 export type RailMode = 'mrt' | 'lrt' | 'train';
 
@@ -1405,6 +1412,10 @@ export function isInsideDrySubterraneanSpace(x: number, y: number, z: number): b
       }
     }
   }
+  // 3. Inside Grand Mall Bawah Tanah Nusantara (integrated with MRT platforms)
+  if (isInsideUndergroundMall3D(x, y, z)) {
+    return true;
+  }
   return false;
 }
 
@@ -1441,10 +1452,17 @@ export function resolveTunnelWallCollision(
     }
 
     // Keep player inside MRT underground platform bounds when walking on MRT station platform
+    // (leaving walk-through archways between MRT-LB, Grand Mall Bawah Tanah, and MRT-BM wide open!)
+    const inMallArch = isPassingUndergroundMallArchway(nx, nz, radius);
+    const inMallBody = isPointInUndergroundMall(nx, nz);
     for (let i = 0; i < RAIL_STATIONS.length; i++) {
       const st = RAIL_STATIONS[i];
       if (st.mode !== 'mrt') continue;
       if (y < MRT_TRACK_Y - 1.5 || y > MRT_CEILING_Y + 0.5) continue;
+      // Skip clamping to station box once player has walked through the open archway into the Grand Mall
+      if (inMallBody && !inMallArch && (st.id === 'st_mrt_liberty_ew' || st.id === 'st_mrt_liberty_ns')) {
+        continue;
+      }
       const halfX = (st.axis === 'x' ? 14.5 : 4.2) - radius;
       const halfZ = (st.axis === 'z' ? 14.5 : 4.2) - radius;
       if (Math.abs(nx - st.platformX) <= 18 && Math.abs(nz - st.platformZ) <= 18) {
@@ -1455,14 +1473,22 @@ export function resolveTunnelWallCollision(
           nx = st.platformX + halfX;
           collided = true;
         }
-        if (nz < st.platformZ - halfZ) {
+        if (nz < st.platformZ - halfZ && !(st.id === 'st_mrt_liberty_ns' && inMallArch)) {
           nz = st.platformZ - halfZ;
           collided = true;
-        } else if (nz > st.platformZ + halfZ) {
+        } else if (nz > st.platformZ + halfZ && !(st.id === 'st_mrt_liberty_ew' && inMallArch)) {
           nz = st.platformZ + halfZ;
           collided = true;
         }
       }
+    }
+
+    // Resolve Underground Mall perimeter walls, open archways & interior store/fountain colliders
+    const mallRes = resolveUndergroundMallCollision(nx, y, nz, radius);
+    if (mallRes.collided) {
+      nx = mallRes.x;
+      nz = mallRes.z;
+      collided = true;
     }
   }
 
@@ -1522,6 +1548,11 @@ export function clampTunnelCamera(
     }
   }
 
+  // Clamp inside Grand Mall Bawah Tanah first if exploring underground mall
+  if (oy < -5.5 && isInsideUndergroundMall3D(ox, oy, oz)) {
+    return clampUndergroundMallCamera(ox, oy, oz, tx, ty, tz);
+  }
+
   // Clamp inside MRT or Kereta Api tunnel if riding/walking underground
   if (oy < -5.5) {
     if (y > MRT_CEILING_Y - 0.45 && oy < -7.4) {
@@ -1544,8 +1575,14 @@ export function getTransitZoneAt(
   x: number,
   y: number,
   z: number,
-): { kind: 'road_tunnel' | 'mrt_station' | 'mrt_tunnel' | 'lrt_station' | 'ka_tunnel'; label: string } | null {
+): { kind: 'road_tunnel' | 'mrt_station' | 'mrt_tunnel' | 'lrt_station' | 'ka_tunnel' | 'underground_mall'; label: string } | null {
   if (y < -0.8) {
+    if (isInsideUndergroundMall3D(x, y, z) && !isPassingUndergroundMallArchway(x, z, 0.05)) {
+      return {
+        kind: 'underground_mall',
+        label: 'Grand Mall Bawah Tanah · Hub 7 MRT',
+      };
+    }
     for (const t of ROAD_TUNNELS) {
       const along = t.axis === 'x' ? x : z;
       const cross = t.axis === 'x' ? z : x;
@@ -1558,6 +1595,12 @@ export function getTransitZoneAt(
       if (Math.abs(x - st.platformX) <= 17 && Math.abs(z - st.platformZ) <= 17 && y <= MRT_CEILING_Y + 1) {
         return { kind: 'mrt_station', label: `${st.name} (Bawah Tanah)` };
       }
+    }
+    if (isInsideUndergroundMall3D(x, y, z)) {
+      return {
+        kind: 'underground_mall',
+        label: 'Grand Mall Bawah Tanah · Hub 7 MRT',
+      };
     }
     if (y <= MRT_CEILING_Y + 0.5) {
       return { kind: 'mrt_tunnel', label: 'Terowongan MRT Bawah Tanah' };

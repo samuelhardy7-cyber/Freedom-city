@@ -148,6 +148,7 @@ export function stepTrafficAndPolice(
 
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
+    if (v.parkedInteriorBuildingId) continue;
 
     // Decay unoccupied vehicles smoothly to rest
     if (v.occupant === 'none') {
@@ -249,16 +250,21 @@ export function stepTrafficAndPolice(
       continue;
     }
 
-    // Civilian Traffic & Idle Police Patrol along Road Lane Loops
-    v.sirenPhase = 0;
+    // Civilian Traffic & Idle Police/Emergency Patrol along Road Lane Loops
+    if (v.kind === 'firetruck' || v.kind === 'ambulance') {
+      v.sirenPhase = (v.sirenPhase + dt * 9.5) % (Math.PI * 200);
+    } else {
+      v.sirenPhase = 0;
+    }
     const loop = TRAFFIC_LANE_LOOPS[v.aiLoopIndex % TRAFFIC_LANE_LOOPS.length];
     const target = loop.points[v.aiWaypointIndex % loop.points.length];
     const dx = target.x - v.x;
     const dz = target.z - v.z;
     const dist = Math.hypot(dx, dz);
 
-    if (dist < 2.2) {
+    if (dist < 2.4) {
       v.aiWaypointIndex = (v.aiWaypointIndex + 1) % loop.points.length;
+      v.aiStuckTimer = 0;
     }
 
     const dirX = dist > 0.01 ? dx / dist : -Math.sin(v.yaw);
@@ -285,8 +291,37 @@ export function stepTrafficAndPolice(
       playerInVehicle,
     );
 
+    // Anti-deadlock: if stopped mid-road (not at a red light) for > 1.8s, gently steer around & creep forward
+    if (!redLight && Math.abs(v.speed) < 0.85) {
+      v.aiStuckTimer += dt;
+    } else if (Math.abs(v.speed) > 1.8) {
+      v.aiStuckTimer = Math.max(0, v.aiStuckTimer - dt * 1.5);
+    }
+
+    let effectiveObstacle = obstacleFactor;
+    let steerOffsetX = 0;
+    let steerOffsetZ = 0;
+    if (!redLight && v.aiStuckTimer > 1.8) {
+      // Yield only if a pedestrian player is directly ahead
+      const pdx = playerX - v.x;
+      const pdz = playerZ - v.z;
+      const pFwd = pdx * fwdX + pdz * fwdZ;
+      const pSide = Math.abs(pdx * -fwdZ + pdz * fwdX);
+      const playerBlocking = !playerInVehicle && pFwd > 0.4 && pFwd < 4.6 && pSide < 2.0;
+      if (!playerBlocking) {
+        effectiveObstacle = Math.max(obstacleFactor, 0.55);
+        const sideSign = v.aiLoopIndex % 2 === 0 ? 1 : -1;
+        steerOffsetX = -fwdZ * sideSign * 2.1;
+        steerOffsetZ = fwdX * sideSign * 2.1;
+      }
+      if (v.aiStuckTimer > 5.2) {
+        v.aiWaypointIndex = (v.aiWaypointIndex + 1) % loop.points.length;
+        v.aiStuckTimer = 0;
+      }
+    }
+
     const cornerFactor = Math.abs(yawDiff) > 0.45 ? 0.65 : 1.0;
-    const desiredSpeed = redLight ? 0 : v.aiCruiseSpeed * obstacleFactor * cornerFactor;
+    const desiredSpeed = redLight ? 0 : v.aiCruiseSpeed * effectiveObstacle * cornerFactor;
 
     v.isBraking = desiredSpeed < v.speed - 0.8 || desiredSpeed < 0.2;
     const accelLambda = desiredSpeed < v.speed ? 6.5 : 2.8;
@@ -295,8 +330,8 @@ export function stepTrafficAndPolice(
       v.speed = 0;
     }
 
-    v.x += fwdX * v.speed * dt;
-    v.z += fwdZ * v.speed * dt;
+    v.x += (fwdX * v.speed + steerOffsetX * (v.aiStuckTimer > 1.8 ? 0.45 : 0)) * dt;
+    v.z += (fwdZ * v.speed + steerOffsetZ * (v.aiStuckTimer > 1.8 ? 0.45 : 0)) * dt;
     resolveVehicleWorldCollision(v, layout);
     v.y = dampValue(v.y, getGroundHeightAt(v.x, v.z, layout, v.y), 20, dt);
     v.wheelSpin -= (v.speed * dt) / spec.wheelRadius;

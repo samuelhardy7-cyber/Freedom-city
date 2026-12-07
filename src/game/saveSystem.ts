@@ -52,6 +52,11 @@ const VALID_VEHICLES: VehicleKind[] = [
   'vespa',
   'yacht',
   'helicopter',
+  'firetruck',
+  'ambulance',
+  'taxi',
+  'box_truck',
+  'muscle',
 ];
 const VALID_OUTFITS: OutfitId[] = ['street_runner', 'urban_hoodie', 'metro_blazer', 'coast_polo'];
 const VALID_ACCESSORIES: AccessoryId[] = ['none', 'backpack', 'cap', 'shades', 'cap_backpack'];

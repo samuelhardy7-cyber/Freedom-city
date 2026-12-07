@@ -22,7 +22,7 @@ import {
   stepTrains,
   subtractRectsFromRect,
 } from './transitNetwork';
-import { CITY_LAYOUT, isOverDryLand } from './worldData';
+import { CITY_LAYOUT, getSingleBridgeHeight, isOverDryLand } from './worldData';
 import { CITY_CONSTRUCTION_SITES } from './cityConstructionSystem';
 
 test('subtractRectsFromRect produces exact non-overlapping sub-rectangles conserving area', () => {
@@ -198,11 +198,24 @@ test('MRT, LRT, and Kereta Api rail networks serve all 8 cities, avoid all spati
         }
         for (const br of CITY_LAYOUT.bridges) {
           const hw = br.roadWidth * 0.5 + br.sidewalkWidth + 1.0;
-          const hitsBridge =
+          const hitsBridge2D =
             br.axis === 'x'
               ? p.x >= br.start && p.x <= br.end && Math.abs(p.z - br.crossCenter) < hw
               : p.z >= br.start && p.z <= br.end && Math.abs(p.x - br.crossCenter) < hw;
-          assert.equal(hitsBridge, false, `Kereta Api ${line.id} surface track should not collide with bridge ${br.id}`);
+          if (hitsBridge2D) {
+            const bridgePos = br.axis === 'x' ? p.x : p.z;
+            const bridgeY = getSingleBridgeHeight(bridgePos, br);
+            assert.ok(
+              bridgeY - p.y >= 4.2,
+              `Kereta Api ${line.id} underpass below ${br.id} needs >= 4.2m clearance (got ${(bridgeY - p.y).toFixed(2)}m)`,
+            );
+            for (const tp of br.towerPositions) {
+              assert.ok(
+                Math.abs(bridgePos - tp) >= 3.5,
+                `Kereta Api ${line.id} must clear ${br.id} pylon at ${tp}`,
+              );
+            }
+          }
         }
       }
     }

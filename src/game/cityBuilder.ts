@@ -9,10 +9,11 @@ import {
   subtractRectsFromRect,
   type Rect2D,
 } from './transitNetwork';
-import type { BuildingSpec, CityLayout, HouseSpec, ParkedVehicleSpec } from './types';
+import type { BuildingSpec, CityLayout, HouseSpec, ParkedVehicleSpec, TrafficSignSpec } from './types';
 import { getSingleBridgeHeight, OCEAN_SEABED_Y, WATER_SURFACE_Y } from './worldData';
 import { computeAirportAircraftStands } from './airportAircraftLayout';
 import { createAircraftAssetLibrary } from './aircraftMesh';
+import { NEW_CIVIC_MILITARY_ISLAND } from './islandExpansion';
 
 export interface BuiltCity {
   group: THREE.Group;
@@ -397,6 +398,37 @@ export function buildCityScene(
         deepWall.position.set((r.minX + r.maxX) * 0.5, -7.5, (r.minZ + r.maxZ) * 0.5);
         group.add(deepWall);
       }
+    }
+  }
+
+  // Pulau Cendekia & Pertahanan Island Foundation Slab, Turf & Underwater Seawalls
+  {
+    const ncm = NEW_CIVIC_MILITARY_ISLAND;
+    const ncmW = ncm.maxX - ncm.minX;
+    const ncmD = ncm.maxZ - ncm.minZ;
+    const ncmSlab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(ncmW + 4, 0.9, ncmD + 4)), seawallEdgeMat);
+    ncmSlab.position.set(ncm.cx, -0.49, ncm.cz);
+    ncmSlab.receiveShadow = enableShadows;
+    const ncmGrass = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(ncmW + 2.4, ncmD + 2.4)), outerLandMat);
+    ncmGrass.rotation.x = -Math.PI / 2;
+    ncmGrass.position.set(ncm.cx, -0.025, ncm.cz);
+    ncmGrass.receiveShadow = enableShadows;
+    group.add(ncmSlab, ncmGrass);
+
+    const wallThick = 4.0;
+    const ncmBorders: Rect2D[] = [
+      { minX: ncm.minX - 1.2, maxX: ncm.minX - 1.2 + wallThick, minZ: ncm.minZ - 1.2, maxZ: ncm.maxZ + 1.2 },
+      { minX: ncm.maxX + 1.2 - wallThick, maxX: ncm.maxX + 1.2, minZ: ncm.minZ - 1.2, maxZ: ncm.maxZ + 1.2 },
+      { minX: ncm.minX - 1.2 + wallThick, maxX: ncm.maxX + 1.2 - wallThick, minZ: ncm.minZ - 1.2, maxZ: ncm.minZ - 1.2 + wallThick },
+      { minX: ncm.minX - 1.2 + wallThick, maxX: ncm.maxX + 1.2 - wallThick, minZ: ncm.maxZ + 1.2 - wallThick, maxZ: ncm.maxZ + 1.2 },
+    ];
+    for (const r of ncmBorders) {
+      const deepWall = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(r.maxX - r.minX, 13.6, r.maxZ - r.minZ)),
+        underwaterRockWallMat,
+      );
+      deepWall.position.set((r.minX + r.maxX) * 0.5, -7.5, (r.minZ + r.maxZ) * 0.5);
+      group.add(deepWall);
     }
   }
 
@@ -978,6 +1010,43 @@ export function buildCityScene(
     }
   }
 
+  // Pulau Cendekia & Pertahanan Internal Asphalt Road Base & Raised Sidewalk Aprons
+  {
+    const ncm = NEW_CIVIC_MILITARY_ISLAND;
+    const ncmW = ncm.maxX - ncm.minX;
+    const ncmD = ncm.maxZ - ncm.minZ;
+    const ncmAsph = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(ncmW, ncmD)), roadMat);
+    ncmAsph.rotation.x = -Math.PI / 2;
+    ncmAsph.position.set(ncm.cx, 0.005, ncm.cz);
+    ncmAsph.receiveShadow = enableShadows;
+    group.add(ncmAsph);
+
+    const ncmBaseCurbMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb6bbc2, roughness: 0.88 }));
+    const ncmMilZoneMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b4938, roughness: 0.9 }));
+    const ncmEduZoneMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3c6b48, roughness: 0.88 }));
+    const blocksNcm: Array<{ minX: number; maxX: number; minZ: number; maxZ: number; mat: THREE.Material }> = [
+      { minX: -390, maxX: -369, minZ: 137, maxZ: 150, mat: ncmMilZoneMat },
+      { minX: -359, maxX: -331, minZ: 137, maxZ: 150, mat: ncmMilZoneMat },
+      { minX: -321, maxX: -293, minZ: 137, maxZ: 150, mat: ncmEduZoneMat },
+      { minX: -390, maxX: -369, minZ: 160, maxZ: 185, mat: ncmMilZoneMat },
+      { minX: -359, maxX: -331, minZ: 160, maxZ: 185, mat: ncmBaseCurbMat },
+      { minX: -321, maxX: -293, minZ: 160, maxZ: 185, mat: ncmEduZoneMat },
+      { minX: -390, maxX: -369, minZ: 195, maxZ: 220, mat: ncmMilZoneMat },
+      { minX: -359, maxX: -331, minZ: 195, maxZ: 220, mat: ncmBaseCurbMat },
+      { minX: -321, maxX: -293, minZ: 195, maxZ: 220, mat: ncmEduZoneMat },
+      { minX: -359, maxX: -331, minZ: 230, maxZ: 243, mat: ncmMilZoneMat },
+      { minX: -321, maxX: -293, minZ: 230, maxZ: 243, mat: ncmEduZoneMat },
+    ];
+    for (const blk of blocksNcm) {
+      const bw = blk.maxX - blk.minX;
+      const bd = blk.maxZ - blk.minZ;
+      const slab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(bw, ncm.groundY + 0.04, bd)), blk.mat);
+      slab.position.set((blk.minX + blk.maxX) * 0.5, (ncm.groundY - 0.04) * 0.5, (blk.minZ + blk.maxZ) * 0.5);
+      slab.receiveShadow = enableShadows;
+      group.add(slab);
+    }
+  }
+
   const stripeMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xf0ece1,
@@ -1039,6 +1108,48 @@ export function buildCityScene(
     }
     for (const rx of city.roadCentersX) {
       for (const rz of city.roadCentersZ) {
+        for (let s = -3.4; s <= 3.4; s += 1.36) {
+          for (const side of [-1, 1]) {
+            dummy.position.set(rx + s, 0.028, rz + side * 6.5);
+            dummy.rotation.set(-Math.PI / 2, 0, 0);
+            dummy.updateMatrix();
+            cwMatrices.push(dummy.matrix.clone());
+
+            dummy.position.set(rx + side * 6.5, 0.028, rz + s);
+            dummy.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+            dummy.updateMatrix();
+            cwMatrices.push(dummy.matrix.clone());
+          }
+        }
+      }
+    }
+  }
+
+  // Pulau Cendekia & Pertahanan road dashes & intersection crosswalks
+  {
+    const ncm = NEW_CIVIC_MILITARY_ISLAND;
+    for (const rcx of ncm.roadCentersX) {
+      for (let pos = ncm.minZ + 6; pos <= ncm.maxZ - 6; pos += 6.0) {
+        if (ncm.roadCentersZ.some((ic) => Math.abs(pos - ic) < 6.2)) continue;
+        dummy.position.set(rcx, 0.025, pos);
+        dummy.rotation.set(-Math.PI / 2, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        dashMatrices.push(dummy.matrix.clone());
+      }
+    }
+    for (const rcz of ncm.roadCentersZ) {
+      for (let pos = ncm.minX + 6; pos <= ncm.maxX - 6; pos += 6.0) {
+        if (ncm.roadCentersX.some((ic) => Math.abs(pos - ic) < 6.2)) continue;
+        dummy.position.set(pos, 0.025, rcz);
+        dummy.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        dashMatrices.push(dummy.matrix.clone());
+      }
+    }
+    for (const rx of ncm.roadCentersX) {
+      for (const rz of ncm.roadCentersZ) {
         for (let s = -3.4; s <= 3.4; s += 1.36) {
           for (const side of [-1, 1]) {
             dummy.position.set(rx + s, 0.028, rz + side * 6.5);
@@ -2038,6 +2149,7 @@ export function buildCityScene(
         aCtx.fillText('SKYLINE AIR DEPARTURES', 256, 92);
       }
       const apTex = trackTex(new THREE.CanvasTexture(apCanvas));
+      apTex.colorSpace = THREE.SRGBColorSpace;
       const apSignMat = trackMat(
         new THREE.MeshStandardMaterial({
           map: apTex,
@@ -2169,6 +2281,7 @@ export function buildCityScene(
         rCtx.fillText('KP SHOP & CHARACTER STUDIO', 256, 90);
       }
       const rcTex = trackTex(new THREE.CanvasTexture(rcCanvas));
+      rcTex.colorSpace = THREE.SRGBColorSpace;
       const rcSignMat = trackMat(
         new THREE.MeshStandardMaterial({
           map: rcTex,
@@ -2671,6 +2784,7 @@ export function buildCityScene(
         bnCtx.fillText('188M · WORLD TALLEST TOWER', 256, 92);
       }
       const bnTex = trackTex(new THREE.CanvasTexture(bnCanvas));
+      bnTex.colorSpace = THREE.SRGBColorSpace;
       const bnSignMat = trackMat(
         new THREE.MeshStandardMaterial({
           map: bnTex,
@@ -2866,6 +2980,7 @@ export function buildCityScene(
         tCtx.fillText('168M · BAMBOO SKYLINE & TMD', 256, 92);
       }
       const tTex = trackTex(new THREE.CanvasTexture(tCanvas));
+      tTex.colorSpace = THREE.SRGBColorSpace;
       const tSignMat = trackMat(
         new THREE.MeshStandardMaterial({ map: tTex, emissive: 0x99f6e4, emissiveMap: tTex, emissiveIntensity: 0.78 }),
       );
@@ -3038,6 +3153,7 @@ export function buildCityScene(
         pCtx.fillText('154M · TWIN TOWERS & SKYBRIDGE', 256, 92);
       }
       const pTex = trackTex(new THREE.CanvasTexture(pCanvas));
+      pTex.colorSpace = THREE.SRGBColorSpace;
       const pSignMat = trackMat(
         new THREE.MeshStandardMaterial({ map: pTex, emissive: 0xbae6fd, emissiveMap: pTex, emissiveIntensity: 0.78 }),
       );
@@ -3170,6 +3286,227 @@ export function buildCityScene(
       );
       mainFinial.position.y = b.height + 3.9; // ~18.2m apex!
       bGroup.add(mainBase, mainDome, mainFinial);
+
+      group.add(bGroup);
+      return;
+    }
+
+    if (b.style === 'military_hq') {
+      const milWallMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: b.primaryColor, roughness: 0.72, metalness: 0.22 }),
+      );
+      const milTrimMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.55 }),
+      );
+      const milBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(b.width, b.height, b.depth)), milWallMat);
+      milBody.position.y = b.height * 0.5;
+      milBody.castShadow = enableShadows;
+      milBody.receiveShadow = enableShadows;
+      bGroup.add(milBody);
+
+      // Tactical armor buttress ribs & command bunker parapet
+      const ribGeo = trackGeo(new THREE.BoxGeometry(0.55, b.height + 0.4, 0.65));
+      for (const rx of [-b.width * 0.42, 0, b.width * 0.42]) {
+        const ribN = new THREE.Mesh(ribGeo, milTrimMat);
+        ribN.position.set(rx, b.height * 0.5, -b.depth * 0.5 - 0.15);
+        const ribS = new THREE.Mesh(ribGeo, milTrimMat);
+        ribS.position.set(rx, b.height * 0.5, b.depth * 0.5 + 0.15);
+        bGroup.add(ribN, ribS);
+      }
+      const glassStrip = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width * 0.76, 1.55, b.depth + 0.2)),
+        modernCurtainGlassMat,
+      );
+      glassStrip.position.y = 5.4;
+      const rooftopComm = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.2, 2.1, 3.6)), milTrimMat);
+      rooftopComm.position.set(-2.5, b.height + 1.05, 0);
+      const commMast = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.1, 0.2, 4.5, 8)), sleekAluminumMat);
+      commMast.position.set(-2.5, b.height + 4.0, 0);
+      bGroup.add(glassStrip, rooftopComm, commMast);
+
+      // Signboard above North Entrance
+      const mCanvas = document.createElement('canvas');
+      mCanvas.width = 512;
+      mCanvas.height = 128;
+      const mCtx = mCanvas.getContext('2d');
+      if (mCtx) {
+        mCtx.fillStyle = '#182217';
+        mCtx.fillRect(0, 0, 512, 128);
+        mCtx.strokeStyle = '#facc15';
+        mCtx.lineWidth = 6;
+        mCtx.strokeRect(6, 6, 500, 116);
+        mCtx.fillStyle = '#fde047';
+        mCtx.font = 'bold 34px Inter, system-ui, sans-serif';
+        mCtx.textAlign = 'center';
+        mCtx.textBaseline = 'middle';
+        mCtx.fillText('MARKAS MILITER GARUDA', 256, 46);
+        mCtx.fillStyle = '#e2e8f0';
+        mCtx.font = 'bold 20px Inter, system-ui, sans-serif';
+        mCtx.fillText('KOMANDO PERTAHANAN · ZONA TERBATAS', 256, 92);
+      }
+      const mTex = trackTex(new THREE.CanvasTexture(mCanvas));
+      mTex.colorSpace = THREE.SRGBColorSpace;
+      const mSign = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(6.8, 1.3, 0.22)),
+        trackMat(new THREE.MeshStandardMaterial({ map: mTex, emissive: 0xfef9c3, emissiveMap: mTex, emissiveIntensity: 0.45 })),
+      );
+      mSign.rotation.y = Math.PI;
+      mSign.position.set(0, 4.2, -b.depth * 0.5 - 0.16);
+      bGroup.add(mSign);
+
+      group.add(bGroup);
+      return;
+    }
+
+    if (b.style === 'school_campus') {
+      const schWallMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: b.primaryColor, roughness: 0.55, metalness: 0.08 }),
+      );
+      const schRoofMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.65, metalness: 0.12 }),
+      );
+      const schAccentMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.35, metalness: 0.35 }),
+      );
+      const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(b.width, b.height, b.depth)), schWallMat);
+      body.position.y = b.height * 0.5;
+      body.castShadow = enableShadows;
+      body.receiveShadow = enableShadows;
+      bGroup.add(body);
+
+      // Stepped Nusantara hipped school roof + sunny hallway colonnade
+      const hipRoof = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(3.8, b.width * 0.62, 3.2, 4)),
+        schRoofMat,
+      );
+      hipRoof.rotation.y = Math.PI * 0.25;
+      hipRoof.scale.set(1.25, 1, b.depth / b.width);
+      hipRoof.position.y = b.height + 1.5;
+      hipRoof.castShadow = enableShadows;
+      bGroup.add(hipRoof);
+
+      for (const fy of [3.2, 6.8]) {
+        const winBand = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(b.width + 0.18, 1.45, b.depth + 0.18)),
+          modernCurtainGlassMat,
+        );
+        winBand.position.y = fy;
+        const trimBand = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(b.width + 0.34, 0.28, b.depth + 0.34)),
+          schAccentMat,
+        );
+        trimBand.position.y = fy - 0.9;
+        bGroup.add(winBand, trimBand);
+      }
+
+      const sCanvas = document.createElement('canvas');
+      sCanvas.width = 512;
+      sCanvas.height = 128;
+      const sCtx = sCanvas.getContext('2d');
+      if (sCtx) {
+        sCtx.fillStyle = '#1e3a8a';
+        sCtx.fillRect(0, 0, 512, 128);
+        sCtx.strokeStyle = '#facc15';
+        sCtx.lineWidth = 6;
+        sCtx.strokeRect(6, 6, 500, 116);
+        sCtx.fillStyle = '#ffffff';
+        sCtx.font = 'bold 34px Inter, system-ui, sans-serif';
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+        sCtx.fillText('SEKOLAH SD · SMP · SMA', 256, 46);
+        sCtx.fillStyle = '#fde047';
+        sCtx.font = 'bold 22px Inter, system-ui, sans-serif';
+        sCtx.fillText('KAMPUS TERPADU NUSANTARA', 256, 92);
+      }
+      const sTex = trackTex(new THREE.CanvasTexture(sCanvas));
+      sTex.colorSpace = THREE.SRGBColorSpace;
+      const sSignW = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.22, 1.25, 6.8)),
+        trackMat(new THREE.MeshStandardMaterial({ map: sTex, emissive: 0xe0f2fe, emissiveMap: sTex, emissiveIntensity: 0.55 })),
+      );
+      sSignW.position.set(-b.width * 0.5 - 0.16, 4.4, 0);
+      bGroup.add(sSignW);
+
+      group.add(bGroup);
+      return;
+    }
+
+    if (b.style === 'university') {
+      const uniStoneMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: b.primaryColor, roughness: 0.45, metalness: 0.12 }),
+      );
+      const uniAccentMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: b.accentColor, roughness: 0.25, metalness: 0.65 }),
+      );
+      const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(b.width, b.height, b.depth)), uniStoneMat);
+      body.position.y = b.height * 0.5;
+      body.castShadow = enableShadows;
+      body.receiveShadow = enableShadows;
+      bGroup.add(body);
+
+      const atrium = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width * 0.65, b.height * 0.78, b.depth + 0.16)),
+        modernCurtainGlassMat,
+      );
+      atrium.position.y = b.height * 0.44;
+      bGroup.add(atrium);
+
+      // Classical Campus Columns & Pediment / Dome Crown
+      const colGeo = trackGeo(new THREE.CylinderGeometry(0.26, 0.34, b.height * 0.86, 10));
+      for (const cx of [-b.width * 0.38, -b.width * 0.16, b.width * 0.16, b.width * 0.38]) {
+        const colN = new THREE.Mesh(colGeo, sleekAluminumMat);
+        colN.position.set(cx, b.height * 0.43, -b.depth * 0.5 - 0.35);
+        const colS = new THREE.Mesh(colGeo, sleekAluminumMat);
+        colS.position.set(cx, b.height * 0.43, b.depth * 0.5 + 0.35);
+        bGroup.add(colN, colS);
+      }
+      const frieze = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width + 0.9, 0.75, b.depth + 0.9)),
+        uniAccentMat,
+      );
+      frieze.position.y = b.height - 0.35;
+      const dome = new THREE.Mesh(
+        trackGeo(new THREE.SphereGeometry(Math.min(b.width, b.depth) * 0.28, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5)),
+        uniAccentMat,
+      );
+      dome.position.y = b.height + 0.05;
+      bGroup.add(frieze, dome);
+
+      const uCanvas = document.createElement('canvas');
+      uCanvas.width = 512;
+      uCanvas.height = 128;
+      const uCtx = uCanvas.getContext('2d');
+      if (uCtx) {
+        uCtx.fillStyle = '#0f172a';
+        uCtx.fillRect(0, 0, 512, 128);
+        uCtx.strokeStyle = '#38bdf8';
+        uCtx.lineWidth = 6;
+        uCtx.strokeRect(6, 6, 500, 116);
+        uCtx.fillStyle = '#ffffff';
+        uCtx.font = 'bold 34px Inter, system-ui, sans-serif';
+        uCtx.textAlign = 'center';
+        uCtx.textBaseline = 'middle';
+        uCtx.fillText(b.id === 'edu_university_lib' ? 'PERPUSTAKAAN PUSAT' : 'UNIVERSITAS CENDEKIA', 256, 46);
+        uCtx.fillStyle = '#7dd3fc';
+        uCtx.font = 'bold 20px Inter, system-ui, sans-serif';
+        uCtx.fillText('PENDIDIKAN TINGGI · RISET & SAINS', 256, 92);
+      }
+      const uTex = trackTex(new THREE.CanvasTexture(uCanvas));
+      uTex.colorSpace = THREE.SRGBColorSpace;
+      const uSignMat = trackMat(
+        new THREE.MeshStandardMaterial({ map: uTex, emissive: 0xbae6fd, emissiveMap: uTex, emissiveIntensity: 0.6 }),
+      );
+      const uSign = new THREE.Mesh(
+        trackGeo(b.id === 'edu_university_lib' ? new THREE.BoxGeometry(0.22, 1.25, 6.2) : new THREE.BoxGeometry(6.8, 1.25, 0.22)),
+        uSignMat,
+      );
+      if (b.id === 'edu_university_lib') {
+        uSign.position.set(-b.width * 0.5 - 0.18, 4.4, 0);
+      } else {
+        uSign.rotation.y = Math.PI;
+        uSign.position.set(0, 4.5, -b.depth * 0.5 - 0.52);
+      }
+      bGroup.add(uSign);
 
       group.add(bGroup);
       return;
@@ -3450,6 +3787,7 @@ export function buildCityScene(
         sCtx.fillText('CITY TOWER', 256, 66);
       }
       const signTex = trackTex(new THREE.CanvasTexture(signCanvas));
+      signTex.colorSpace = THREE.SRGBColorSpace;
       const signMat = trackMat(
         new THREE.MeshStandardMaterial({
           map: signTex,
@@ -3607,6 +3945,7 @@ export function buildCityScene(
         gCtx.fillText('GOLDEN SPIRE', 256, 66);
       }
       const gsTex = trackTex(new THREE.CanvasTexture(gsCanvas));
+      gsTex.colorSpace = THREE.SRGBColorSpace;
       const gsSignMat = trackMat(
         new THREE.MeshStandardMaterial({
           map: gsTex,
@@ -3779,6 +4118,7 @@ export function buildCityScene(
     bsCtx.fillText('TRANS NUSANTARA', 128, 33);
   }
   const busSignTex = trackTex(new THREE.CanvasTexture(busSignCanvas));
+  busSignTex.colorSpace = THREE.SRGBColorSpace;
   const busSignMat = trackMat(
     new THREE.MeshStandardMaterial({
       map: busSignTex,
@@ -4458,37 +4798,205 @@ export function buildCityScene(
   backInst.computeBoundingSphere();
   group.add(seatInst, backInst);
 
-  // 14. 3D Traffic Signs (Stop, Crosswalk, Speed Limit) & Traffic Signal Gantries
-  const signPostGeo = trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6));
-  const signPostMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x7c858e, roughness: 0.4, metalness: 0.7 }));
-  const stopPlateGeo = trackGeo(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 8));
-  const stopMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc92c24, roughness: 0.45 }));
-  const warnPlateGeo = trackGeo(new THREE.BoxGeometry(0.65, 0.65, 0.06));
-  const warnMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45 }));
-  const speedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 }));
+  // 14. 3D Traffic Signs (High-Res Cached CanvasTextures + Overhead Directional Highway Gantries) & Traffic Signal Gantries
+  const signPostGeo = trackGeo(new THREE.CylinderGeometry(0.055, 0.065, 2.7, 8));
+  const signPostMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.72 }));
+  const signBackMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.6 }));
+  const signFacePlaneGeo = trackGeo(new THREE.PlaneGeometry(0.92, 0.92));
+  const signBackPlaneGeo = trackGeo(new THREE.BoxGeometry(0.86, 0.86, 0.04));
+  const gantryPostGeo = trackGeo(new THREE.CylinderGeometry(0.12, 0.16, 5.2, 10));
+  const gantryBeamGeo = trackGeo(new THREE.BoxGeometry(11.6, 0.24, 0.26));
+  const gantrySignGeo = trackGeo(new THREE.PlaneGeometry(7.6, 1.65));
+  const gantryBackGeo = trackGeo(new THREE.BoxGeometry(7.75, 1.75, 0.16));
+
+  const trafficSignMatCache = new Map<string, THREE.MeshBasicMaterial>();
+  const getTrafficSignMaterial = (s: TrafficSignSpec): THREE.MeshBasicMaterial => {
+    const key = `${s.kind}|${s.speedLimit ?? ''}|${s.label ?? ''}|${s.sublabel ?? ''}`;
+    const cached = trafficSignMatCache.get(key);
+    if (cached) return cached;
+
+    const isHighway = s.kind === 'highway_dir';
+    const canvas = document.createElement('canvas');
+    canvas.width = isHighway ? 768 : 256;
+    canvas.height = isHighway ? 224 : 256;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (s.kind === 'stop') {
+        // Red Octagon STOP Sign
+        ctx.fillStyle = '#dc2626';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        const r = 108;
+        for (let i = 0; i < 8; i++) {
+          const ang = (i * Math.PI) / 4 + Math.PI / 8;
+          const px = 128 + Math.cos(ang) * r;
+          const py = 128 + Math.sin(ang) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 58px Inter, system-ui, sans-serif';
+        ctx.fillText('STOP', 128, 114, 176);
+        ctx.font = 'bold 20px Inter, system-ui, sans-serif';
+        ctx.fillStyle = '#fee2e2';
+        ctx.fillText('BERHENTI', 128, 162, 150);
+      } else if (s.kind === 'crosswalk') {
+        // Yellow Diamond Pedestrian Zebra Crossing Sign
+        ctx.save();
+        ctx.translate(128, 128);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-78, -78, 156, 156);
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(-70, -70, 140, 140);
+        ctx.restore();
+
+        // Pedestrian silhouette & zebra stripes
+        ctx.fillStyle = '#111827';
+        ctx.beginPath();
+        ctx.arc(128, 78, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(118, 94, 20, 38);
+        ctx.fillRect(102, 102, 16, 10);
+        ctx.fillRect(138, 102, 16, 10);
+        ctx.fillRect(112, 130, 12, 34);
+        ctx.fillRect(132, 130, 12, 34);
+        for (const zx of [82, 106, 130, 154]) {
+          ctx.fillRect(zx, 170, 16, 10);
+        }
+        ctx.font = 'bold 18px Inter, system-ui, sans-serif';
+        ctx.fillText('ZEBRA CROSS', 128, 196, 120);
+      } else if (s.kind === 'speed') {
+        const limit = s.speedLimit ?? 40;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(128, 128, 112, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 22;
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 84px Inter, system-ui, sans-serif';
+        ctx.fillText(String(limit), 128, 112, 160);
+        ctx.font = 'bold 26px Inter, system-ui, sans-serif';
+        ctx.fillStyle = '#475569';
+        ctx.fillText('KM/J', 128, 174, 120);
+      } else if (s.kind === 'school_zone') {
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(18, 18, 220, 220);
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(26, 26, 204, 204);
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(36, 38, 184, 42);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 22px Inter, system-ui, sans-serif';
+        ctx.fillText('ZONA SEKOLAH', 128, 60, 170);
+        ctx.fillStyle = '#111827';
+        ctx.font = '900 32px Inter, system-ui, sans-serif';
+        ctx.fillText(s.label || 'SD·SMP·SMA', 128, 118, 184);
+        ctx.font = 'bold 22px Inter, system-ui, sans-serif';
+        ctx.fillText(s.sublabel || 'MAKS 30 KM/J', 128, 162, 184);
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 18px Inter, system-ui, sans-serif';
+        ctx.fillText('HATI-HATI PELAJAR', 128, 202, 184);
+      } else if (s.kind === 'military_zone') {
+        ctx.fillStyle = '#1c2419';
+        ctx.fillRect(14, 14, 228, 228);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(20, 20, 216, 216);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(28, 30, 200, 44);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 22px Inter, system-ui, sans-serif';
+        ctx.fillText('ZONA MILITER', 128, 53, 184);
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 28px Inter, system-ui, sans-serif';
+        ctx.fillText(s.label || 'AREA TERBATAS', 128, 114, 194);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 20px Inter, system-ui, sans-serif';
+        ctx.fillText(s.sublabel || 'GARUDA DEFENSE', 128, 158, 194);
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = 'bold 18px Inter, system-ui, sans-serif';
+        ctx.fillText('KURANGI KECEPATAN', 128, 202, 194);
+      } else {
+        // Overhead Directional Highway Sign
+        ctx.fillStyle = '#065f46';
+        ctx.fillRect(0, 0, 768, 224);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(10, 10, 748, 204);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(28, 24, 220, 42);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 24px Inter, system-ui, sans-serif';
+        ctx.fillText('PETUNJUK ARAH', 138, 46, 200);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 46px Inter, system-ui, sans-serif';
+        ctx.fillText(s.label || '↑ KOTA & PELABUHAN', 384, 110, 710);
+        ctx.fillStyle = '#a7f3d0';
+        ctx.font = 'bold 28px Inter, system-ui, sans-serif';
+        ctx.fillText(s.sublabel || '← KAMPUS · MILITER · BANDARA →', 384, 168, 710);
+      }
+    }
+
+    const tex = trackTex(new THREE.CanvasTexture(canvas));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = trackMat(
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: s.kind === 'stop' || s.kind === 'crosswalk' || s.kind === 'speed',
+        alphaTest: 0.2,
+      }),
+    );
+    trafficSignMatCache.set(key, mat);
+    return mat;
+  };
 
   for (const s of layout.trafficSigns) {
     const sg = new THREE.Group();
     sg.position.set(s.x, s.y, s.z);
     sg.rotation.y = s.rotY;
-    const post = new THREE.Mesh(signPostGeo, signPostMat);
-    post.position.y = 1.3;
-    sg.add(post);
+    const faceMat = getTrafficSignMaterial(s);
 
-    if (s.kind === 'stop') {
-      const plate = new THREE.Mesh(stopPlateGeo, stopMat);
-      plate.rotation.x = Math.PI * 0.5;
-      plate.position.set(0, 2.35, 0.06);
-      sg.add(plate);
-    } else if (s.kind === 'crosswalk') {
-      const plate = new THREE.Mesh(warnPlateGeo, warnMat);
-      plate.rotation.z = Math.PI * 0.25;
-      plate.position.set(0, 2.35, 0.06);
-      sg.add(plate);
+    if (s.kind === 'highway_dir') {
+      for (const px of [-5.55, 5.55]) {
+        const post = new THREE.Mesh(gantryPostGeo, signPostMat);
+        post.position.set(px, 2.6, 0);
+        sg.add(post);
+      }
+      const beam = new THREE.Mesh(gantryBeamGeo, signPostMat);
+      beam.position.set(0, 5.1, 0);
+      const back = new THREE.Mesh(gantryBackGeo, signBackMat);
+      back.position.set(0, 5.1, 0);
+      const frontPlate = new THREE.Mesh(gantrySignGeo, faceMat);
+      frontPlate.position.set(0, 5.1, 0.09);
+      const rearPlate = new THREE.Mesh(gantrySignGeo, faceMat);
+      rearPlate.position.set(0, 5.1, -0.09);
+      rearPlate.rotation.y = Math.PI;
+      sg.add(beam, back, frontPlate, rearPlate);
     } else {
-      const plate = new THREE.Mesh(warnPlateGeo, speedMat);
-      plate.position.set(0, 2.35, 0.06);
-      sg.add(plate);
+      const post = new THREE.Mesh(signPostGeo, signPostMat);
+      post.position.y = 1.35;
+      const back = new THREE.Mesh(signBackPlaneGeo, signBackMat);
+      back.position.set(0, 2.42, 0.03);
+      const frontPlate = new THREE.Mesh(signFacePlaneGeo, faceMat);
+      frontPlate.position.set(0, 2.42, 0.056);
+      const rearPlate = new THREE.Mesh(signFacePlaneGeo, faceMat);
+      rearPlate.position.set(0, 2.42, 0.004);
+      rearPlate.rotation.y = Math.PI;
+      sg.add(post, back, frontPlate, rearPlate);
     }
     group.add(sg);
   }
@@ -4543,6 +5051,104 @@ export function buildCityScene(
     const doorRig = buildExteriorEntranceDoor(ent, enableShadows);
     exteriorDoors.set(ent.id, doorRig);
     group.add(doorRig.group);
+  }
+
+  // 15B. Street-to-Underground B1-B3 Garage Entry/Exit Portal Gantries & Apron Driveways
+  const gpSteelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.75 }));
+  const gpRampMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 }));
+  const gpBollardMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.25, roughness: 0.4 }),
+  );
+  const gpBoomRedMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.35 }),
+  );
+  const gpBeaconGreenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 1.4 }),
+  );
+  const gpPillarGeo = trackGeo(new THREE.BoxGeometry(0.32, 3.35, 0.36));
+  const gpHeaderGeo = trackGeo(new THREE.BoxGeometry(5.6, 0.92, 0.38));
+  const gpBoomGeo = trackGeo(new THREE.BoxGeometry(3.8, 0.12, 0.1));
+  const gpBollardGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.13, 0.85, 8));
+  const gpApronGeo = trackGeo(new THREE.BoxGeometry(4.6, 0.08, 4.4));
+  const gpFaceGeo = trackGeo(new THREE.PlaneGeometry(5.2, 0.82));
+
+  for (const gp of layout.garagePortals) {
+    const portalGroup = new THREE.Group();
+    const midX = (gp.gateX + gp.apronX) * 0.5;
+    const midZ = (gp.gateZ + gp.apronZ) * 0.5;
+    portalGroup.position.set(gp.gateX, gp.gateY, gp.gateZ);
+    portalGroup.rotation.y = gp.yaw;
+
+    // Apron pavement approach from street into portal
+    const apronDist = Math.hypot(gp.apronX - gp.gateX, gp.apronZ - gp.gateZ);
+    const apronPad = new THREE.Mesh(gpApronGeo, gpRampMat);
+    apronPad.position.set(0, 0.02, apronDist * 0.5);
+    apronPad.receiveShadow = enableShadows;
+    portalGroup.add(apronPad);
+
+    // Side pillars + overhead arch + raised boom arm + bollards
+    for (const sx of [-2.45, 2.45]) {
+      const pil = new THREE.Mesh(gpPillarGeo, gpSteelMat);
+      pil.position.set(sx, 1.675, 0);
+      pil.castShadow = enableShadows;
+      const bol = new THREE.Mesh(gpBollardGeo, gpBollardMat);
+      bol.position.set(sx, 0.425, apronDist * 0.55);
+      portalGroup.add(pil, bol);
+    }
+    const header = new THREE.Mesh(gpHeaderGeo, gpSteelMat);
+    header.position.set(0, 3.35, 0);
+    header.castShadow = enableShadows;
+    const boom = new THREE.Mesh(gpBoomGeo, gpBoomRedMat);
+    boom.position.set(-0.4, 2.15, 0.22);
+    boom.rotation.z = 0.52; // Raised boom arm ready for vehicles
+    const beacon = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.14, 8, 8)), gpBeaconGreenMat);
+    beacon.position.set(2.45, 3.55, 0.18);
+    portalGroup.add(header, boom, beacon);
+
+    // Illuminated P · PARKIR B1-B3 Header Canvas
+    const gpCanvas = document.createElement('canvas');
+    gpCanvas.width = 640;
+    gpCanvas.height = 112;
+    const gpCtx = gpCanvas.getContext('2d');
+    if (gpCtx) {
+      gpCtx.fillStyle = '#0f172a';
+      gpCtx.fillRect(0, 0, 640, 112);
+      gpCtx.fillStyle = '#2563eb';
+      gpCtx.fillRect(10, 10, 92, 92);
+      gpCtx.fillStyle = '#ffffff';
+      gpCtx.font = '900 66px Inter, system-ui, sans-serif';
+      gpCtx.textAlign = 'center';
+      gpCtx.textBaseline = 'middle';
+      gpCtx.fillText('P', 56, 58);
+
+      gpCtx.textAlign = 'left';
+      gpCtx.fillStyle = '#fde047';
+      gpCtx.font = '900 30px Inter, system-ui, sans-serif';
+      gpCtx.fillText('PARKIR BAWAH TANAH B1–B3', 118, 40, 500);
+      gpCtx.fillStyle = '#e2e8f0';
+      gpCtx.font = 'bold 21px Inter, system-ui, sans-serif';
+      gpCtx.fillText(`${gp.name} · MASUK MOBIL / JALAN [E]`, 118, 78, 500);
+    }
+    const gpTex = trackTex(new THREE.CanvasTexture(gpCanvas));
+    gpTex.colorSpace = THREE.SRGBColorSpace;
+    const gpSignMat = trackMat(new THREE.MeshBasicMaterial({ map: gpTex }));
+    const signFront = new THREE.Mesh(gpFaceGeo, gpSignMat);
+    signFront.position.set(0, 3.35, 0.205);
+    const signBack = new THREE.Mesh(gpFaceGeo, gpSignMat);
+    signBack.position.set(0, 3.35, -0.205);
+    signBack.rotation.y = Math.PI;
+    portalGroup.add(signFront, signBack);
+
+    // Dark recessed tunnel vestibule backing behind gantry
+    const tunnelBacking = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(4.4, 2.9, 0.35)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.9 })),
+    );
+    tunnelBacking.position.set(0, 1.45, -0.35);
+    portalGroup.add(tunnelBacking);
+    void midX;
+    void midZ;
+    group.add(portalGroup);
   }
 
   // 16. Accessible 3D Rooftop Decks, Glass Safety Railings, Helipads & Rooftop Props
@@ -5670,6 +6276,97 @@ export function buildCityScene(
     }
 
     group.add(mg);
+  }
+
+  // 19. Pulau Cendekia & Pertahanan Landmarks: Military Hangar, Helipad, Radar Dish, Watchtowers & School Sports Court
+  {
+    const baseGroundY = NEW_CIVIC_MILITARY_ISLAND.groundY;
+    const milSteelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3f4e37, roughness: 0.62, metalness: 0.35 }));
+    const milDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.6 }));
+    const courtMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.78 }));
+    const courtBorderMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.82 }));
+
+    // Military Hangar (-347, 171)
+    const mHangar = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(5.0, 5.0, 13.8, 14, 1, false, 0, Math.PI)),
+      milSteelMat,
+    );
+    mHangar.rotation.z = Math.PI * 0.5;
+    mHangar.position.set(-347.0, baseGroundY + 1.8, 171.0);
+    const mHangarWall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(13.8, 2.0, 9.8)), milDarkMat);
+    mHangarWall.position.set(-347.0, baseGroundY + 1.0, 171.0);
+    group.add(mHangar, mHangarWall);
+
+    // Military Helipad Apron (-347, 181) with crisp painted H marking
+    const mPad = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(4.4, 4.4, 0.08, 20)), milDarkMat);
+    mPad.position.set(-347.0, baseGroundY + 0.04, 181.0);
+    const mHeliMark = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(3.9, 24)), helipadMat);
+    mHeliMark.rotation.x = -Math.PI * 0.5;
+    mHeliMark.position.set(-347.0, baseGroundY + 0.085, 181.0);
+    const mRing = new THREE.Mesh(trackGeo(new THREE.RingGeometry(3.9, 4.25, 24)), runwayStripeMat);
+    mRing.rotation.x = -Math.PI * 0.5;
+    mRing.position.set(-347.0, baseGroundY + 0.09, 181.0);
+    group.add(mPad, mHeliMark, mRing);
+
+    // West Military Motorpool & Tactical Airstrip Tarmac Apron (x: -389..-370, z: 161..218)
+    const motorpoolSlab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(19.0, 0.06, 56.0)), milDarkMat);
+    motorpoolSlab.position.set(-379.5, baseGroundY + 0.02, 189.5);
+    motorpoolSlab.receiveShadow = enableShadows;
+    group.add(motorpoolSlab);
+    for (const bz of [164.5, 174.0, 202.0, 212.5]) {
+      const bayStripe = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(7.2, 0.16)), runwayStripeMat);
+      bayStripe.rotation.x = -Math.PI * 0.5;
+      bayStripe.position.set(-375.5, baseGroundY + 0.056, bz - 2.6);
+      group.add(bayStripe);
+    }
+
+    // Military Guardhouse (-334.2, 197.2)
+    const guardHouse = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.6, 3.2, 3.0)), milSteelMat);
+    guardHouse.position.set(-334.2, baseGroundY + 1.6, 197.2);
+    const guardRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.2, 0.35, 3.6)), milDarkMat);
+    guardRoof.position.set(-334.2, baseGroundY + 3.3, 197.2);
+    group.add(guardHouse, guardRoof);
+
+    // Twin Military Watchtowers (-356, 163) & (-335, 216.5)
+    for (const [wx, wz] of [[-356.0, 163.0], [-335.0, 216.5]]) {
+      const legs = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.4, 7.6, 2.4)), milDarkMat);
+      legs.position.set(wx, baseGroundY + 3.8, wz);
+      const cab = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.1, 2.2, 3.1)), milSteelMat);
+      cab.position.set(wx, baseGroundY + 8.6, wz);
+      const cap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(2.5, 1.4, 4)), milDarkMat);
+      cap.rotation.y = Math.PI * 0.25;
+      cap.position.set(wx, baseGroundY + 10.4, wz);
+      group.add(legs, cab, cap);
+    }
+
+    // Spinning Tactical Radar Dish Tower (-355, 215)
+    const radarBase = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.1, 1.6, 7.5, 10)), milDarkMat);
+    radarBase.position.set(-355.0, baseGroundY + 3.75, 215.0);
+    const radarSpinGroup = new THREE.Group();
+    radarSpinGroup.position.set(-355.0, baseGroundY + 8.3, 215.0);
+    const dish = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.4, 1.3, 0.36)), sleekAluminumMat);
+    const dishBeac = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.26, 8, 8)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 1.5 })),
+    );
+    dishBeac.position.y = 0.9;
+    radarSpinGroup.add(dish, dishBeac);
+    group.add(radarBase, radarSpinGroup);
+    landmarkSpinners.push({ obj: radarSpinGroup, speed: 1.45 });
+
+    // Campus Sports Basketball Court (-308, 179.5) with twin hoops
+    const courtOuter = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(15.2, 0.06, 7.6)), courtBorderMat);
+    courtOuter.position.set(-308.0, baseGroundY + 0.03, 179.5);
+    const courtInner = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(13.2, 0.08, 6.2)), courtMat);
+    courtInner.position.set(-308.0, baseGroundY + 0.045, 179.5);
+    group.add(courtOuter, courtInner);
+    for (const [hx, dir] of [[-314.6, 1], [-301.4, -1]] as const) {
+      const pole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.09, 0.11, 3.2, 8)), sleekAluminumMat);
+      pole.position.set(hx, baseGroundY + 1.6, 179.5);
+      const board = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.1, 0.95, 1.4)), runwayStripeMat);
+      board.position.set(hx + dir * 0.35, baseGroundY + 2.95, 179.5);
+      group.add(pole, board);
+    }
   }
 
   return {

@@ -84,7 +84,7 @@ test('connected open-world includes 8 cities, 8 international airports, and driv
     CITY_LAYOUT.airports.map((a) => a.code),
     ['LBY', 'EMB', 'HLD', 'GZH', 'JKT', 'MTR', 'DWT', 'MNG'],
   );
-  assert.equal(CITY_LAYOUT.bridges.length, 10);
+  assert.equal(CITY_LAYOUT.bridges.length, 11);
 
   assert.equal(getCityAt(0, 0).id, 'liberty_metro');
   assert.equal(getCityAt(300, 0).id, 'emerald_bay');
@@ -99,13 +99,16 @@ test('connected open-world includes 8 cities, 8 international airports, and driv
   assert.equal(getDistrictAt(305, -283).id, 'mataram_heritage');
   assert.equal(getDistrictAt(305, 283).id, 'dewata_bali');
   assert.equal(getDistrictAt(-21, 543).id, 'minang_raya');
+  assert.equal(getDistrictAt(-346, 205).id, 'new_island_military');
+  assert.equal(getDistrictAt(-308, 175).id, 'new_island_campus');
 
   const eastBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_east_harbor');
   const northBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_north_skyway');
   const southBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_south_sunset');
   const westBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_west_nusantara');
   const southMinangBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_south_minang');
-  assert.ok(eastBridge && northBridge && southBridge && westBridge && southMinangBridge);
+  const cendekiaBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_jayakarta_cendekia');
+  assert.ok(eastBridge && northBridge && southBridge && westBridge && southMinangBridge && cendekiaBridge);
 
   // Bridge deck rises smoothly from y=0 to deckHeight at mid-span and returns cleanly to y=0
   assert.equal(getSingleBridgeHeight(eastBridge.start, eastBridge), 0);
@@ -118,6 +121,8 @@ test('connected open-world includes 8 cities, 8 international airports, and driv
   assert.ok(Math.abs(getGroundHeightAt(0, 155) - southBridge.deckHeight) < 1e-6);
   assert.ok(Math.abs(getGroundHeightAt(-165, 0) - westBridge.deckHeight) < 1e-6);
   assert.ok(Math.abs(getGroundHeightAt(0, 414) - southMinangBridge.deckHeight) < 1e-6);
+  assert.ok(Math.abs(getGroundHeightAt(-326, 114.5) - cendekiaBridge.deckHeight) < 1e-6);
+  assert.ok(getGroundHeightAt(-326, 98.0) >= 6.3, 'Jembatan Cendekia must clear KA_EW railway cleanly');
 
   // Verify driving/walking corridor across every bridge is clear of colliders
   for (const br of CITY_LAYOUT.bridges) {

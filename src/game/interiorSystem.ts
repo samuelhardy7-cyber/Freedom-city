@@ -30,7 +30,7 @@ import type {
 import { getGroundHeightAt, raycastCameraCollision, resolveCircleAABBCollision } from './worldData';
 
 export interface InteriorInteractable {
-  kind: 'building_exit' | 'rooftop_exit' | 'interior_door' | 'elevator' | 'elevator_panel' | 'sit_seat' | 'reward_shop' | 'board_flight';
+  kind: 'building_exit' | 'rooftop_exit' | 'underground_exit' | 'interior_door' | 'elevator' | 'elevator_panel' | 'sit_seat' | 'reward_shop' | 'board_flight';
   id: string;
   label: string;
   distance: number;
@@ -253,6 +253,39 @@ export function getInteriorFloorAndCeilingAt(
     }
   }
 
+  // 1B. Check driveable multi-level underground parking ramps (B1 <-> B2 <-> B3)
+  if (blueprint.vehicleRamps) {
+    for (let i = 0; i < blueprint.vehicleRamps.length; i++) {
+      const r = blueprint.vehicleRamps[i];
+      if (
+        x >= r.minX - 0.25 &&
+        x <= r.maxX + 0.25 &&
+        z >= r.minZ - 0.25 &&
+        z <= r.maxZ + 0.25 &&
+        y >= r.yStart - 1.55 &&
+        y <= r.yEnd + 1.55
+      ) {
+        let t = 0;
+        if (r.axis === 'z') {
+          const span = Math.max(0.01, r.maxZ - r.minZ);
+          t = r.direction === 1 ? (z - r.minZ) / span : (r.maxZ - z) / span;
+        } else {
+          const span = Math.max(0.01, r.maxX - r.minX);
+          t = r.direction === 1 ? (x - r.minX) / span : (r.maxX - x) / span;
+        }
+        t = Math.max(0, Math.min(1, t));
+        const floorY = r.yStart + (r.yEnd - r.yStart) * t;
+        return {
+          floorY,
+          ceilingY: r.yEnd + 3.55,
+          currentFloor: t > 0.55 ? r.toFloor : r.fromFloor,
+          onStairs: false,
+          hasOpenSky: false,
+        };
+      }
+    }
+  }
+
   // 2. Otherwise choose the highest walkable floor slab beneath/near player's feet
   let bestSlab = blueprint.floorSlabs[0];
   let bestY = -Infinity;
@@ -335,14 +368,16 @@ export function resolveInteriorCollision(
   doors: InteriorDoorState[],
   elevatorState?: ElevatorRuntimeState | null,
 ): { x: number; z: number; collided: boolean } {
+  const activeBounds =
+    playerY < -0.35 && blueprint.basementBounds ? blueprint.basementBounds : blueprint.bounds;
   const pad = 0.16;
   let nx = Math.max(
-    blueprint.bounds.minX + pad + radius,
-    Math.min(blueprint.bounds.maxX - pad - radius, x),
+    activeBounds.minX + pad + radius,
+    Math.min(activeBounds.maxX - pad - radius, x),
   );
   let nz = Math.max(
-    blueprint.bounds.minZ + pad + radius,
-    Math.min(blueprint.bounds.maxZ - pad - radius, z),
+    activeBounds.minZ + pad + radius,
+    Math.min(activeBounds.maxZ - pad - radius, z),
   );
   let collided = nx !== x || nz !== z;
 
@@ -684,24 +719,43 @@ export function findNearestInteriorInteractable(
     const midX = d.hingeX + Math.cos(d.closedYaw) * d.width * 0.5;
     const midZ = d.hingeZ - Math.sin(d.closedYaw) * d.width * 0.5;
     const dist = Math.hypot(x - midX, z - midZ);
-    const maxRange = d.isExitDoor || d.rooftopTarget ? 2.45 : 2.3;
+    const maxRange = d.isExitDoor || d.rooftopTarget || d.undergroundTarget ? 2.45 : 2.3;
     if (dist <= maxRange && dist < bestDist) {
       bestDist = dist;
       const kind: InteriorInteractable['kind'] = d.isExitDoor
         ? 'building_exit'
         : d.rooftopTarget
           ? 'rooftop_exit'
-          : 'interior_door';
+          : d.undergroundTarget
+            ? 'underground_exit'
+            : 'interior_door';
       const label = d.isExitDoor
         ? d.label
         : d.rooftopTarget
           ? `Step Out: ${d.label}`
-          : `${d.isOpen ? 'Close' : 'Open'} ${d.label}`;
+          : d.undergroundTarget
+            ? `Turun: ${d.label}`
+            : `${d.isOpen ? 'Close' : 'Open'} ${d.label}`;
       best = {
         kind,
         id: d.id,
         label,
         distance: dist,
+      };
+    }
+  }
+
+  // Check B1 underground garage exit gate when walking in basement
+  if (blueprint.garageGate && y < -0.5 && Math.abs(y - blueprint.garageGate.y) < 1.8) {
+    const g = blueprint.garageGate;
+    const gDist = Math.hypot(x - g.x, z - (g.z - 0.9));
+    if (gDist <= 3.1 && gDist < bestDist) {
+      bestDist = gDist;
+      best = {
+        kind: 'building_exit',
+        id: g.id,
+        label: 'Keluar Parkiran Bawah Tanah ke Jalan',
+        distance: gDist,
       };
     }
   }
@@ -881,14 +935,16 @@ export function raycastInteriorCamera(
     0.34,
   );
 
+  const activeBounds =
+    oy < -0.25 && blueprint.basementBounds ? blueprint.basementBounds : blueprint.bounds;
   const margin = 0.32;
   const safeX = Math.max(
-    blueprint.bounds.minX + margin,
-    Math.min(blueprint.bounds.maxX - margin, hit.x),
+    activeBounds.minX + margin,
+    Math.min(activeBounds.maxX - margin, hit.x),
   );
   const safeZ = Math.max(
-    blueprint.bounds.minZ + margin,
-    Math.min(blueprint.bounds.maxZ - margin, hit.z),
+    activeBounds.minZ + margin,
+    Math.min(activeBounds.maxZ - margin, hit.z),
   );
   const safeY = Math.max(
     floorInfo.floorY + 0.5,

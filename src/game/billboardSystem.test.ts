@@ -12,8 +12,9 @@ import { RAIL_STATIONS } from './transitNetwork';
 import { CITY_LAYOUT, getGroundHeightAt, isOverDryLand } from './worldData';
 
 test('city billboards sit on clear dry sidewalks without overlapping buildings, vehicles, or rail stations', () => {
-  assert.equal(CITY_BILLBOARDS.length, 6);
-  assert.ok(BILLBOARD_PRESETS.length >= 4);
+  assert.equal(CITY_BILLBOARDS.length, 9);
+  assert.ok(BILLBOARD_PRESETS.some((p) => p.id === 'kampus_nusantara'));
+  assert.ok(BILLBOARD_PRESETS.some((p) => p.id === 'pangkalan_militer'));
 
   for (const bb of CITY_BILLBOARDS) {
     assert.equal(isOverDryLand(bb.x, bb.z), true, `${bb.id} must stand on dry land`);

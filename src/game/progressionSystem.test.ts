@@ -82,8 +82,22 @@ describe('progressionSystem & economy', () => {
     assert.equal(secondEval.rewardEarned, 0);
   });
 
-  it('includes all 15 categorized vehicles in GARAGE_CATALOG and purchases new vehicles cleanly', () => {
-    assert.equal(GARAGE_CATALOG.length, 15);
+  it('includes all 25 categorized vehicles in GARAGE_CATALOG and purchases new vehicles cleanly', () => {
+    assert.equal(GARAGE_CATALOG.length, 25);
+    for (const k of [
+      'firetruck',
+      'ambulance',
+      'taxi',
+      'box_truck',
+      'muscle',
+      'military_tank',
+      'military_humvee',
+      'military_truck',
+      'prop_plane',
+      'fighter_jet',
+    ] as const) {
+      assert.ok(GARAGE_CATALOG.some((v) => v.kind === k), `expected ${k} in GARAGE_CATALOG`);
+    }
     const categories = new Set(GARAGE_CATALOG.map((v) => v.category));
     assert.deepEqual([...categories].sort(), ['adventure', 'air', 'marine', 'street']);
 

@@ -132,6 +132,55 @@ export const ZOO_RESERVE_BOUNDS = {
   pier: { minX: -116, maxX: -106, minZ: 147, maxZ: 153, y: 0.2 },
 };
 
+/**
+ * Pulau Cendekia & Pertahanan (Southwest Civic, Military & Campus Island)
+ * Connected to Kota Jayakarta via Jembatan Jayakarta–Cendekia at x = -326.
+ * West sector: Pangkalan Militer Garuda; East sector: Sekolah SD-SMP-SMA & Universitas Cendekia.
+ */
+export const NEW_CIVIC_MILITARY_ISLAND = {
+  id: 'island_cendekia_pertahanan',
+  name: 'Pulau Cendekia & Pertahanan',
+  minX: -392,
+  maxX: -274,
+  minZ: 135,
+  maxZ: 245,
+  cx: -333,
+  cz: 190,
+  groundY: 0.14,
+  roadCentersX: [-364, -326, -288] as readonly number[],
+  roadCentersZ: [155, 190, 225] as readonly number[],
+  roadWidth: 10,
+};
+
+export function isOnNewCivicMilitaryIsland(
+  x: number,
+  z: number,
+  referenceY?: number,
+): boolean {
+  if (typeof referenceY === 'number' && referenceY < -0.25) return false;
+  const isl = NEW_CIVIC_MILITARY_ISLAND;
+  return x >= isl.minX && x <= isl.maxX && z >= isl.minZ && z <= isl.maxZ;
+}
+
+export function isOnNewCivicMilitaryRoad(
+  x: number,
+  z: number,
+  margin = 0,
+): boolean {
+  const isl = NEW_CIVIC_MILITARY_ISLAND;
+  if (x < isl.minX - 2 || x > isl.maxX + 2 || z < isl.minZ - 2 || z > isl.maxZ + 2) {
+    return false;
+  }
+  const halfRoad = isl.roadWidth * 0.5 + margin;
+  for (let i = 0; i < isl.roadCentersX.length; i++) {
+    if (Math.abs(x - isl.roadCentersX[i]) < halfRoad) return true;
+  }
+  for (let i = 0; i < isl.roadCentersZ.length; i++) {
+    if (Math.abs(z - isl.roadCentersZ[i]) < halfRoad) return true;
+  }
+  return false;
+}
+
 export interface IslandTerrainHit {
   onIsland: boolean;
   onPier: boolean;
@@ -248,6 +297,7 @@ export function isPointOverExpandedDryLand(
   referenceY?: number,
 ): boolean {
   if (isOnZooDryLand(x, z, referenceY)) return true;
+  if (isOnNewCivicMilitaryIsland(x, z, referenceY)) return true;
   if (getExpansionTerraceAt(x, z)) return true;
   const isl = getUninhabitedIslandAt(x, z, referenceY);
   return isl.isDry;
@@ -258,6 +308,12 @@ export function getExpandedLandGroundHeight(
   z: number,
   referenceY?: number,
 ): { matched: boolean; y: number } {
+  if (isOnNewCivicMilitaryIsland(x, z, referenceY)) {
+    if (isOnNewCivicMilitaryRoad(x, z, 0)) {
+      return { matched: true, y: 0 };
+    }
+    return { matched: true, y: NEW_CIVIC_MILITARY_ISLAND.groundY };
+  }
   const ov = getZooOverpassHeightAt(x, z, referenceY);
   if (ov.onOverpass) {
     return { matched: true, y: ov.y };

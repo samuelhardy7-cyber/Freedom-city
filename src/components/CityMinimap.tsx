@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import {
   AUTO_EXPANSION_TERRACES,
+  NEW_CIVIC_MILITARY_ISLAND,
   UNINHABITED_ISLANDS,
   ZOO_RESERVE_BOUNDS,
 } from '../game/islandExpansion';
@@ -401,6 +402,56 @@ export const CityMinimap: FC<CityMinimapProps> = ({
               height={toSvgLen(ZOO_RESERVE_BOUNDS.pier.maxZ - ZOO_RESERVE_BOUNDS.pier.minZ)}
               fill="#b87b48"
             />
+          </g>
+
+          {/* Pulau Cendekia & Pertahanan (Military Base West + School & University East) */}
+          <g>
+            <rect
+              x={toSvgX(NEW_CIVIC_MILITARY_ISLAND.minX)}
+              y={toSvgZ(NEW_CIVIC_MILITARY_ISLAND.minZ)}
+              width={toSvgLen(NEW_CIVIC_MILITARY_ISLAND.maxX - NEW_CIVIC_MILITARY_ISLAND.minX)}
+              height={toSvgLen(NEW_CIVIC_MILITARY_ISLAND.maxZ - NEW_CIVIC_MILITARY_ISLAND.minZ)}
+              rx="1.6"
+              fill="#334155"
+              stroke="#10b981"
+              strokeWidth="0.55"
+            />
+            <rect
+              x={toSvgX(-360)}
+              y={toSvgZ(160)}
+              width={toSvgLen(29)}
+              height={toSvgLen(60)}
+              rx="0.8"
+              fill="#364935"
+            />
+            <rect
+              x={toSvgX(-321)}
+              y={toSvgZ(160)}
+              width={toSvgLen(28)}
+              height={toSvgLen(60)}
+              rx="0.8"
+              fill="#27476e"
+            />
+            {NEW_CIVIC_MILITARY_ISLAND.roadCentersX.map((rx) => (
+              <rect
+                key={`ncm_rx_${rx}`}
+                x={toSvgX(rx - NEW_CIVIC_MILITARY_ISLAND.roadWidth * 0.5)}
+                y={toSvgZ(NEW_CIVIC_MILITARY_ISLAND.minZ)}
+                width={toSvgLen(NEW_CIVIC_MILITARY_ISLAND.roadWidth)}
+                height={toSvgLen(NEW_CIVIC_MILITARY_ISLAND.maxZ - NEW_CIVIC_MILITARY_ISLAND.minZ)}
+                fill="#1e293b"
+              />
+            ))}
+            {NEW_CIVIC_MILITARY_ISLAND.roadCentersZ.map((rz) => (
+              <rect
+                key={`ncm_rz_${rz}`}
+                x={toSvgX(NEW_CIVIC_MILITARY_ISLAND.minX)}
+                y={toSvgZ(rz - NEW_CIVIC_MILITARY_ISLAND.roadWidth * 0.5)}
+                width={toSvgLen(NEW_CIVIC_MILITARY_ISLAND.maxX - NEW_CIVIC_MILITARY_ISLAND.minX)}
+                height={toSvgLen(NEW_CIVIC_MILITARY_ISLAND.roadWidth)}
+                fill="#1e293b"
+              />
+            ))}
           </g>
 
           {/* City blocks colored by district */}

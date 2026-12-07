@@ -234,6 +234,7 @@ export function buildInteriorScene(
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
+  const texturesToDispose: THREE.Texture[] = [];
   const doorPivots = new Map<string, THREE.Group>();
   const floorGroups = new Map<number, THREE.Group>();
   const floorBaseY: Array<{ floorNumber: number; y: number }> = [];
@@ -593,6 +594,140 @@ export function buildInteriorScene(
     }
   }
 
+  // 3B. Underground Basement Switchback Vehicle Ramps (B1 <-> B2 <-> B3) & Drive-Out Exit Gate
+  if ((blueprint.vehicleRamps && blueprint.vehicleRamps.length > 0) || blueprint.garageGate) {
+    const bFg = floorGroups.get(-1) ?? alwaysVisibleGroup;
+    const rampDeckMat = tMat(
+      new THREE.MeshStandardMaterial({ color: 0x3f4752, roughness: 0.78, metalness: 0.08 }),
+    );
+    const rampCurbMat = tMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.25,
+        roughness: 0.55,
+      }),
+    );
+
+    if (blueprint.vehicleRamps) {
+      for (const vr of blueprint.vehicleRamps) {
+        const wX = vr.maxX - vr.minX;
+        const wZ = vr.maxZ - vr.minZ;
+        const span = vr.axis === 'z' ? wZ : wX;
+        const dy = vr.yEnd - vr.yStart;
+        const deckLen = Math.hypot(span, dy) + 0.16;
+        const pitch = Math.atan2(dy, span);
+        const midX = (vr.minX + vr.maxX) * 0.5;
+        const midZ = (vr.minZ + vr.maxZ) * 0.5;
+        const midY = (vr.yStart + vr.yEnd) * 0.5;
+
+        const rGroup = new THREE.Group();
+        rGroup.position.set(midX, midY - 0.07, midZ);
+        if (vr.axis === 'z') {
+          rGroup.rotation.x = vr.direction === 1 ? -pitch : pitch;
+        } else {
+          rGroup.rotation.z = vr.direction === 1 ? pitch : -pitch;
+        }
+
+        const deck = new THREE.Mesh(
+          tGeo(new THREE.BoxGeometry(vr.axis === 'z' ? wX - 0.18 : deckLen, 0.18, vr.axis === 'z' ? deckLen : wZ - 0.18)),
+          rampDeckMat,
+        );
+        deck.receiveShadow = enableShadows;
+        rGroup.add(deck);
+
+        for (const side of [-1, 1]) {
+          const curb = new THREE.Mesh(
+            tGeo(
+              new THREE.BoxGeometry(
+                vr.axis === 'z' ? 0.14 : deckLen,
+                0.24,
+                vr.axis === 'z' ? deckLen : 0.14,
+              ),
+            ),
+            rampCurbMat,
+          );
+          if (vr.axis === 'z') curb.position.set(side * (wX * 0.5 - 0.12), 0.12, 0);
+          else curb.position.set(0, 0.12, side * (wZ * 0.5 - 0.12));
+          rGroup.add(curb);
+        }
+        bFg.add(rGroup);
+      }
+    }
+
+    if (blueprint.garageGate) {
+      const g = blueprint.garageGate;
+      const gGroup = new THREE.Group();
+      gGroup.position.set(g.x, g.y, g.z - 0.06);
+      const gateSteelMat = tMat(
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.72 }),
+      );
+      const pillarH = 3.2;
+      const halfW = g.width * 0.5;
+      const pilGeo = tGeo(new THREE.BoxGeometry(0.26, pillarH, 0.28));
+      const pilL = new THREE.Mesh(pilGeo, gateSteelMat);
+      pilL.position.set(-halfW, pillarH * 0.5, 0);
+      const pilR = new THREE.Mesh(pilGeo, gateSteelMat);
+      pilR.position.set(halfW, pillarH * 0.5, 0);
+      const lintel = new THREE.Mesh(
+        tGeo(new THREE.BoxGeometry(g.width + 0.5, 0.54, 0.34)),
+        gateSteelMat,
+      );
+      lintel.position.set(0, pillarH + 0.18, 0);
+
+      // Boom arm raised slightly for clear drive-out visual cue
+      const boomPivot = new THREE.Group();
+      boomPivot.position.set(-halfW + 0.22, 1.05, -0.22);
+      boomPivot.rotation.z = 0.28;
+      const boomBar = new THREE.Mesh(
+        tGeo(new THREE.BoxGeometry(g.width - 0.65, 0.11, 0.11)),
+        rampCurbMat,
+      );
+      boomBar.position.set((g.width - 0.65) * 0.5, 0, 0);
+      boomPivot.add(boomBar);
+
+      const signCanvas = document.createElement('canvas');
+      signCanvas.width = 512;
+      signCanvas.height = 112;
+      const sCtx = signCanvas.getContext('2d');
+      if (sCtx) {
+        sCtx.fillStyle = '#064e3b';
+        sCtx.fillRect(0, 0, 512, 112);
+        sCtx.strokeStyle = '#34d399';
+        sCtx.lineWidth = 6;
+        sCtx.strokeRect(5, 5, 502, 102);
+        sCtx.fillStyle = '#ecfdf5';
+        sCtx.font = 'bold 34px Inter, system-ui, sans-serif';
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+        sCtx.fillText('KELUAR ↑  ·  EXIT', 256, 40);
+        sCtx.fillStyle = '#a7f3d0';
+        sCtx.font = 'bold 20px Inter, system-ui, sans-serif';
+        sCtx.fillText('JALUR KENDARAAN KE JALAN RAYA [E]', 256, 82);
+      }
+      const gTex = new THREE.CanvasTexture(signCanvas);
+      gTex.colorSpace = THREE.SRGBColorSpace;
+      texturesToDispose.push(gTex);
+      const signMat = tMat(
+        new THREE.MeshStandardMaterial({
+          map: gTex,
+          emissive: 0xd1fae5,
+          emissiveMap: gTex,
+          emissiveIntensity: 0.72,
+          roughness: 0.35,
+        }),
+      );
+      const signMesh = new THREE.Mesh(
+        tGeo(new THREE.PlaneGeometry(g.width * 0.88, 0.72)),
+        signMat,
+      );
+      signMesh.position.set(0, pillarH + 0.18, -0.19);
+      signMesh.rotation.y = Math.PI;
+      gGroup.add(pilL, pilR, lintel, boomPivot, signMesh);
+      bFg.add(gGroup);
+    }
+  }
+
   // 4. Real Animated 3D Elevator Cabins & Sliding Hoistway Doors
   const elevFrameMat = tMat(
     new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.7 }),
@@ -826,14 +961,14 @@ export function buildInteriorScene(
         d.hingeZ - Math.sin(d.closedYaw) * d.width * 0.5 - 0.08,
       );
       fg.add(exitSign);
-    } else if (d.rooftopTarget) {
+    } else if (d.rooftopTarget || d.undergroundTarget) {
       const roofSign = new THREE.Mesh(
-        tGeo(new THREE.BoxGeometry(0.75, 0.18, 0.08)),
+        tGeo(new THREE.BoxGeometry(0.82, 0.2, 0.08)),
         tMat(
           new THREE.MeshStandardMaterial({
-            color: 0x38bdf8,
-            emissive: 0x0ea5e9,
-            emissiveIntensity: 1.25,
+            color: d.undergroundTarget ? 0x10b981 : 0x38bdf8,
+            emissive: d.undergroundTarget ? 0x059669 : 0x0ea5e9,
+            emissiveIntensity: 1.3,
           }),
         ),
       );
@@ -1223,6 +1358,9 @@ export function buildInteriorScene(
     for (const [f, fg] of floorGroups.entries()) {
       if (showAll) {
         fg.visible = true;
+      } else if (currentFloor < 0) {
+        // Keep all 3 basement parking floors + vehicle ramps + Floor 1 lobby visible while underground
+        fg.visible = f < 0 || f === 1;
       } else if (curIdx >= 0) {
         const fi = orderedFloorsForCull.indexOf(f);
         fg.visible = fi >= 0 && Math.abs(fi - curIdx) <= 1;
@@ -1323,6 +1461,7 @@ export function buildInteriorScene(
     dispose: () => {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
+      texturesToDispose.forEach((tx) => tx.dispose());
     },
   };
 }

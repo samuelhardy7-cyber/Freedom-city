@@ -224,6 +224,7 @@ export function resolveVehiclesVsNpcsCollision(
 
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
+    if (v.parkedInteriorBuildingId) continue;
     const absSpeed = Math.abs(v.speed);
     if (absSpeed < 1.8) continue;
 

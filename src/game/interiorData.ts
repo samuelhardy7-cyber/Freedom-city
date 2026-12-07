@@ -803,6 +803,27 @@ function buildMall(
     ...(buildingId === 'freedom_mall'
       ? [
           {
+            id: 'ml_underground_mrt_door',
+            label: 'Eskalator Mall Bawah Tanah & 7 MRT',
+            hingeX: 1.8,
+            y: 0,
+            hingeZ: minZ + 0.08,
+            closedYaw: 0,
+            openAngle: Math.PI * 0.48,
+            width: 1.75,
+            height: 2.45,
+            thickness: 0.08,
+            isExitDoor: false,
+            color: 0x10b981,
+            style: 'glass' as const,
+            undergroundTarget: {
+              x: 3.9,
+              y: -11.05,
+              z: -6.9,
+              yaw: 0,
+            },
+          },
+          {
             id: 'ml_rooftop_door',
             label: 'Rooftop Sky Garden Door',
             hingeX: 6.3,
@@ -3220,6 +3241,310 @@ function carveFloorSlabsHole(
   }
 }
 
+function buildMilitaryHq(
+  buildingId: string,
+  name: string,
+  accentColor: number,
+): InteriorBlueprint {
+  const minX = -8.5;
+  const maxX = 8.5;
+  const minZ = -6.5;
+  const maxZ = 6.5;
+  const FLOOR_H = 3.6;
+  const walls: InteriorWallBox[] = [];
+  const floorSlabs: InteriorFloorSlab[] = [];
+  const staircases: InteriorStaircase[] = [];
+  const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 2.0, 2.5, maxZ, 'metal', accentColor)];
+  const furniture: InteriorFurnitureProp[] = [
+    { id: 'mil_rec', kind: 'reception_desk', x: -2.6, y: 0, z: -2.4, rotY: 0, width: 3.4, height: 1.08, depth: 0.95, primaryColor: 0x364533, accentColor: 0xfacc15 },
+    { id: 'mil_rack1', kind: 'shelf_rack', x: -6.8, y: 0, z: -2.2, rotY: Math.PI * 0.5, width: 1.1, height: 2.1, depth: 3.6, primaryColor: 0x334155, accentColor: 0x22c55e },
+    { id: 'mil_rack2', kind: 'shelf_rack', x: -6.8, y: 0, z: 2.0, rotY: Math.PI * 0.5, width: 1.1, height: 2.1, depth: 3.0, primaryColor: 0x334155, accentColor: 0x22c55e },
+    { id: 'mil_wb1', kind: 'workbench', x: -1.8, y: 0, z: 2.6, rotY: 0, width: 2.6, height: 0.96, depth: 0.9, primaryColor: 0x1e293b, accentColor: 0x38bdf8 },
+  ];
+  const lights: InteriorLightSpec[] = [
+    { x: -2.0, y: 3.25, z: 0.5, color: 0xf0fdf4, intensity: 2.4, distance: 15 },
+  ];
+
+  for (let f = 1; f <= 3; f++) {
+    const fy = Number(((f - 1) * FLOOR_H).toFixed(2));
+    const ceilY = Number((fy + FLOOR_H).toFixed(2));
+    addPerimeterBox(walls, `mil_f${f}`, minX, maxX, minZ, maxZ, fy, ceilY, 0xcbd5c0, f === 1 ? 2.0 : 0, 2.5, true, true);
+    floorSlabs.push({
+      id: `mil_fl_${f}`,
+      floorNumber: f,
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      y: fy,
+      ceilingY: ceilY,
+      surface: f === 1 ? 'concrete' : 'tile',
+    });
+    if (f >= 2) {
+      carveFloorSlabsHole(floorSlabs, f, 4.4, 7.6, -3.3, 3.3);
+      walls.push(
+        { id: `mil_rail_w_${f}`, minX: 4.32, maxX: 4.46, minY: fy, maxY: fy + 1.05, minZ: -3.3, maxZ: 3.3, color: 0x364533, kind: 'railing', blocksCamera: false },
+        { id: `mil_rail_s_${f}`, minX: 4.4, maxX: 7.6, minY: fy, maxY: fy + 1.05, minZ: 3.24, maxZ: 3.38, color: 0x364533, kind: 'railing', blocksCamera: false },
+      );
+      lights.push({ x: -2.2, y: fy + 3.25, z: 0, color: 0xe0f2fe, intensity: 2.3, distance: 15 });
+    }
+    if (f === 2) {
+      furniture.push(
+        { id: 'mil_tac_tbl', kind: 'conference_table', x: -3.2, y: fy, z: -0.6, rotY: 0, width: 3.8, height: 0.85, depth: 1.8, primaryColor: 0x1e293b, accentColor: 0x22c55e },
+        { id: 'mil_ops_1', kind: 'desk', x: -5.4, y: fy, z: -4.4, rotY: 0, width: 2.4, height: 0.85, depth: 0.9, primaryColor: 0x334155 },
+        { id: 'mil_ops_2', kind: 'desk', x: -1.4, y: fy, z: -4.4, rotY: 0, width: 2.4, height: 0.85, depth: 0.9, primaryColor: 0x334155 },
+      );
+    } else if (f === 3) {
+      furniture.push(
+        { id: 'mil_gen_desk', kind: 'desk', x: -3.8, y: fy, z: -2.8, rotY: 0, width: 2.8, height: 0.86, depth: 1.05, primaryColor: 0x453021, accentColor: 0xfacc15 },
+        { id: 'mil_gen_sofa', kind: 'sofa', x: -4.2, y: fy, z: 2.4, rotY: Math.PI, width: 2.6, height: 0.9, depth: 0.95, primaryColor: 0x364533 },
+        { id: 'mil_gen_case', kind: 'display_case', x: -6.8, y: fy, z: 0.0, rotY: Math.PI * 0.5, width: 1.0, height: 1.9, depth: 2.8, primaryColor: 0x1e293b, accentColor: 0xfbbf24 },
+      );
+    }
+    if (f < 3) {
+      staircases.push({
+        id: `mil_st_${f}`,
+        fromFloor: f,
+        toFloor: f + 1,
+        minX: 4.5,
+        maxX: 7.5,
+        minZ: -3.2,
+        maxZ: 3.2,
+        yStart: fy,
+        yEnd: ceilY,
+        axis: 'z',
+        direction: -1,
+      });
+    }
+  }
+
+  return {
+    id: `int_${buildingId}`,
+    buildingId,
+    name,
+    category: 'business',
+    subtype: 'military_hq',
+    floorsCount: 3,
+    bounds: { minX, maxX, minZ, maxZ },
+    spawn: { x: 0, y: 0, z: maxZ - 2.05, yaw: 0 },
+    floorSlabs,
+    staircases,
+    elevators: [],
+    walls,
+    doors,
+    furniture,
+    lights,
+    ambientColor: 0xedf2ea,
+    wallColor: 0xcbd5c0,
+    ceilingColor: 0xe2e8f0,
+    accentColor,
+  };
+}
+
+function buildSchoolCampus(
+  buildingId: string,
+  name: string,
+  accentColor: number,
+): InteriorBlueprint {
+  const minX = -8.5;
+  const maxX = 8.5;
+  const minZ = -6.5;
+  const maxZ = 6.5;
+  const FLOOR_H = 3.6;
+  const walls: InteriorWallBox[] = [];
+  const floorSlabs: InteriorFloorSlab[] = [];
+  const staircases: InteriorStaircase[] = [];
+  const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 2.2, 2.55, maxZ, 'glass', accentColor)];
+  const furniture: InteriorFurnitureProp[] = [
+    { id: 'sch_rec', kind: 'reception_desk', x: -2.4, y: 0, z: -2.0, rotY: 0, width: 3.2, height: 1.04, depth: 0.9, primaryColor: 0x1d4ed8, accentColor: 0xfef3c7 },
+    { id: 'sch_d1', kind: 'desk', x: -6.0, y: 0, z: 1.2, rotY: 0, width: 1.6, height: 0.78, depth: 0.8, primaryColor: 0xb45309 },
+    { id: 'sch_d2', kind: 'desk', x: -3.2, y: 0, z: 1.2, rotY: 0, width: 1.6, height: 0.78, depth: 0.8, primaryColor: 0xb45309 },
+    { id: 'sch_d3', kind: 'desk', x: -6.0, y: 0, z: 3.2, rotY: 0, width: 1.6, height: 0.78, depth: 0.8, primaryColor: 0xb45309 },
+    { id: 'sch_d4', kind: 'desk', x: -3.2, y: 0, z: 3.2, rotY: 0, width: 1.6, height: 0.78, depth: 0.8, primaryColor: 0xb45309 },
+  ];
+  const lights: InteriorLightSpec[] = [
+    { x: -2.0, y: 3.25, z: 0.5, color: 0xfffbeb, intensity: 2.4, distance: 15 },
+  ];
+
+  for (let f = 1; f <= 3; f++) {
+    const fy = Number(((f - 1) * FLOOR_H).toFixed(2));
+    const ceilY = Number((fy + FLOOR_H).toFixed(2));
+    addPerimeterBox(walls, `sch_f${f}`, minX, maxX, minZ, maxZ, fy, ceilY, 0xfef9e7, f === 1 ? 2.2 : 0, 2.55, true, true);
+    floorSlabs.push({
+      id: `sch_fl_${f}`,
+      floorNumber: f,
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      y: fy,
+      ceilingY: ceilY,
+      surface: f === 3 ? 'wood' : 'tile',
+    });
+    if (f >= 2) {
+      carveFloorSlabsHole(floorSlabs, f, 4.4, 7.6, -3.3, 3.3);
+      walls.push(
+        { id: `sch_rail_w_${f}`, minX: 4.32, maxX: 4.46, minY: fy, maxY: fy + 1.05, minZ: -3.3, maxZ: 3.3, color: 0x2563eb, kind: 'railing', blocksCamera: false },
+        { id: `sch_rail_s_${f}`, minX: 4.4, maxX: 7.6, minY: fy, maxY: fy + 1.05, minZ: 3.24, maxZ: 3.38, color: 0x2563eb, kind: 'railing', blocksCamera: false },
+      );
+      lights.push({ x: -2.2, y: fy + 3.25, z: 0, color: 0xf8fafc, intensity: 2.3, distance: 15 });
+    }
+    if (f === 2) {
+      // SMP Classroom & Science Workbenches
+      furniture.push(
+        { id: 'sch_smp_d1', kind: 'desk', x: -5.8, y: fy, z: -2.2, rotY: 0, width: 2.0, height: 0.8, depth: 0.85, primaryColor: 0x92400e },
+        { id: 'sch_smp_d2', kind: 'desk', x: -2.4, y: fy, z: -2.2, rotY: 0, width: 2.0, height: 0.8, depth: 0.85, primaryColor: 0x92400e },
+        { id: 'sch_smp_wb', kind: 'workbench', x: -4.2, y: fy, z: 1.8, rotY: 0, width: 3.4, height: 0.92, depth: 1.0, primaryColor: 0x334155, accentColor: 0x38bdf8 },
+      );
+    } else if (f === 3) {
+      // SMA Library Wing & Principal Room
+      furniture.push(
+        { id: 'sch_sma_lib1', kind: 'shelf_rack', x: -6.8, y: fy, z: -1.6, rotY: Math.PI * 0.5, width: 0.95, height: 2.0, depth: 3.6, primaryColor: 0x78350f, accentColor: 0xf59e0b },
+        { id: 'sch_sma_lib2', kind: 'shelf_rack', x: -6.8, y: fy, z: 2.4, rotY: Math.PI * 0.5, width: 0.95, height: 2.0, depth: 2.8, primaryColor: 0x78350f, accentColor: 0xf59e0b },
+        { id: 'sch_sma_tbl', kind: 'conference_table', x: -2.4, y: fy, z: 0.2, rotY: 0, width: 3.2, height: 0.82, depth: 1.5, primaryColor: 0x7c583c },
+      );
+    }
+    if (f < 3) {
+      staircases.push({
+        id: `sch_st_${f}`,
+        fromFloor: f,
+        toFloor: f + 1,
+        minX: 4.5,
+        maxX: 7.5,
+        minZ: -3.2,
+        maxZ: 3.2,
+        yStart: fy,
+        yEnd: ceilY,
+        axis: 'z',
+        direction: -1,
+      });
+    }
+  }
+
+  return {
+    id: `int_${buildingId}`,
+    buildingId,
+    name,
+    category: 'business',
+    subtype: 'school_campus',
+    floorsCount: 3,
+    bounds: { minX, maxX, minZ, maxZ },
+    spawn: { x: 0, y: 0, z: maxZ - 2.05, yaw: 0 },
+    floorSlabs,
+    staircases,
+    elevators: [],
+    walls,
+    doors,
+    furniture,
+    lights,
+    ambientColor: 0xfffcf2,
+    wallColor: 0xfef9e7,
+    ceilingColor: 0xf8fafc,
+    accentColor,
+  };
+}
+
+function buildUniversity(
+  buildingId: string,
+  name: string,
+  accentColor: number,
+): InteriorBlueprint {
+  const minX = -8.5;
+  const maxX = 8.5;
+  const minZ = -6.5;
+  const maxZ = 6.5;
+  const FLOOR_H = 3.6;
+  const walls: InteriorWallBox[] = [];
+  const floorSlabs: InteriorFloorSlab[] = [];
+  const staircases: InteriorStaircase[] = [];
+  const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 2.4, 2.6, maxZ, 'glass', accentColor)];
+  const furniture: InteriorFurnitureProp[] = [
+    { id: 'uni_rec', kind: 'reception_desk', x: -2.5, y: 0, z: -2.2, rotY: 0, width: 3.6, height: 1.08, depth: 0.95, primaryColor: 0x1e3a8a, accentColor: 0xf8fafc },
+    { id: 'uni_lec1', kind: 'conference_table', x: -4.2, y: 0, z: 1.8, rotY: 0, width: 3.8, height: 0.82, depth: 1.4, primaryColor: 0x5c3e2a },
+    { id: 'uni_pl1', kind: 'plant', x: -7.2, y: 0, z: 5.2, rotY: 0, width: 0.7, height: 1.6, depth: 0.7, primaryColor: 0x2f7d44, blocksCamera: false },
+  ];
+  const lights: InteriorLightSpec[] = [
+    { x: -1.8, y: 3.25, z: 0.4, color: 0xf8fafc, intensity: 2.5, distance: 16 },
+  ];
+
+  for (let f = 1; f <= 3; f++) {
+    const fy = Number(((f - 1) * FLOOR_H).toFixed(2));
+    const ceilY = Number((fy + FLOOR_H).toFixed(2));
+    addPerimeterBox(walls, `uni_f${f}`, minX, maxX, minZ, maxZ, fy, ceilY, 0xeef2f7, f === 1 ? 2.4 : 0, 2.6, true, true);
+    floorSlabs.push({
+      id: `uni_fl_${f}`,
+      floorNumber: f,
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      y: fy,
+      ceilingY: ceilY,
+      surface: f === 1 ? 'marble' : f === 3 ? 'wood' : 'carpet',
+    });
+    if (f >= 2) {
+      carveFloorSlabsHole(floorSlabs, f, 4.4, 7.6, -3.3, 3.3);
+      walls.push(
+        { id: `uni_rail_w_${f}`, minX: 4.32, maxX: 4.46, minY: fy, maxY: fy + 1.05, minZ: -3.3, maxZ: 3.3, color: 0x1d4ed8, kind: 'railing', blocksCamera: false },
+        { id: `uni_rail_s_${f}`, minX: 4.4, maxX: 7.6, minY: fy, maxY: fy + 1.05, minZ: 3.24, maxZ: 3.38, color: 0x1d4ed8, kind: 'railing', blocksCamera: false },
+      );
+      lights.push({ x: -2.0, y: fy + 3.25, z: 0, color: 0xf0f9ff, intensity: 2.4, distance: 15 });
+    }
+    if (f === 2) {
+      // Science Research Lab & Study Library
+      furniture.push(
+        { id: 'uni_lab_wb', kind: 'workbench', x: -4.2, y: fy, z: -2.4, rotY: 0, width: 3.8, height: 0.96, depth: 1.05, primaryColor: 0x0f172a, accentColor: 0x38bdf8 },
+        { id: 'uni_lib_rk1', kind: 'shelf_rack', x: -6.8, y: fy, z: 1.6, rotY: Math.PI * 0.5, width: 1.0, height: 2.1, depth: 3.4, primaryColor: 0x5c3e2a, accentColor: 0x0284c7 },
+        { id: 'uni_stu_d1', kind: 'desk', x: -2.4, y: fy, z: 1.8, rotY: Math.PI, width: 2.2, height: 0.82, depth: 0.9, primaryColor: 0xe2e8f0 },
+      );
+    } else if (f === 3) {
+      // Chancellor Senate Chamber & Honors Library
+      furniture.push(
+        { id: 'uni_senate', kind: 'conference_table', x: -3.6, y: fy, z: -0.6, rotY: 0, width: 4.0, height: 0.84, depth: 1.75, primaryColor: 0x452b19, accentColor: 0xfbbf24 },
+        { id: 'uni_ch_desk', kind: 'desk', x: -5.4, y: fy, z: -4.4, rotY: 0, width: 2.4, height: 0.85, depth: 0.95, primaryColor: 0x3f2a1d },
+        { id: 'uni_ch_sofa', kind: 'sofa', x: -2.2, y: fy, z: 2.6, rotY: Math.PI, width: 2.5, height: 0.9, depth: 0.95, primaryColor: 0x1e3a8a },
+      );
+    }
+    if (f < 3) {
+      staircases.push({
+        id: `uni_st_${f}`,
+        fromFloor: f,
+        toFloor: f + 1,
+        minX: 4.5,
+        maxX: 7.5,
+        minZ: -3.2,
+        maxZ: 3.2,
+        yStart: fy,
+        yEnd: ceilY,
+        axis: 'z',
+        direction: -1,
+      });
+    }
+  }
+
+  return {
+    id: `int_${buildingId}`,
+    buildingId,
+    name,
+    category: 'business',
+    subtype: 'university',
+    floorsCount: 3,
+    bounds: { minX, maxX, minZ, maxZ },
+    spawn: { x: 0, y: 0, z: maxZ - 2.05, yaw: 0 },
+    floorSlabs,
+    staircases,
+    elevators: [],
+    walls,
+    doors,
+    furniture,
+    lights,
+    ambientColor: 0xf4f8ff,
+    wallColor: 0xeef2f7,
+    ceilingColor: 0xf8fafc,
+    accentColor,
+  };
+}
+
 interface BasementAndElevLayout {
   baseMinX: number;
   baseMaxX: number;
@@ -3421,6 +3746,18 @@ function getBasementAndElevLayout(bp: InteriorBlueprint): BasementAndElevLayout 
         stairLaneA: { minX: 6.4, maxX: 10.4, minZ: 5.4, maxZ: 7.1 },
         stairLaneB: { minX: 6.4, maxX: 10.4, minZ: 3.8, maxZ: 5.25 },
       };
+    case 'military_hq':
+    case 'school_campus':
+    case 'university':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: 2.0, z: -4.8, width: 2.1, depth: 2.0, exitZ: -2.8, exitYaw: Math.PI },
+        stairLaneA: { minX: 2.8, maxX: 6.5, minZ: 4.2, maxZ: 5.6 },
+        stairLaneB: { minX: 2.8, maxX: 6.5, minZ: 2.6, maxZ: 4.0 },
+      };
   }
 }
 
@@ -3509,6 +3846,70 @@ function attachBasementsAndUniversalElevator(bp: InteriorBlueprint): InteriorBlu
   const refExitZ = elev.floors[0]?.exitZ ?? elev.z + elev.depth * 0.5 + 0.9;
   const refExitYaw = elev.floors[0]?.exitYaw ?? Math.PI;
 
+  // Guarantee West Driveable Ramp Wing (x in [-20.2, -10.4]) & wide North/South turnaround aprons
+  const baseMinX = Math.min(cfg.baseMinX, -20.2);
+  const baseMaxX = Math.max(cfg.baseMaxX, 11.5);
+  const baseMinZ = Math.min(cfg.baseMinZ, -10.8);
+  const baseMaxZ = Math.max(cfg.baseMaxZ, 10.8);
+  bp.basementBounds = {
+    minX: baseMinX,
+    maxX: baseMaxX,
+    minZ: baseMinZ,
+    maxZ: baseMaxZ,
+  };
+
+  // Continuous 3-level Underground Parking Vehicle Ramps (Street Gate <-> B1 <-> B2 <-> B3)
+  const gateCenterX = -17.5;
+  const gateWidth = 4.6;
+  const rampMinZ = -4.4;
+  const rampMaxZ = 4.9;
+  const lane1MinX = -19.6;
+  const lane1MaxX = -15.4;
+  const lane2MinX = -15.0;
+  const lane2MaxX = -10.8;
+
+  bp.garageGate = {
+    id: `garage_gate_${bp.buildingId}`,
+    x: gateCenterX,
+    y: -BASEMENT_FLOOR_H,
+    z: baseMaxZ,
+    yaw: Math.PI,
+    width: gateWidth,
+    spawnX: gateCenterX,
+    spawnY: -BASEMENT_FLOOR_H,
+    spawnZ: Number((baseMaxZ - 2.3).toFixed(2)),
+    spawnYaw: 0,
+  };
+
+  bp.vehicleRamps = [
+    {
+      id: `vramp_${bp.buildingId}_b1_b2`,
+      fromFloor: -2,
+      toFloor: -1,
+      minX: lane1MinX,
+      maxX: lane1MaxX,
+      minZ: rampMinZ,
+      maxZ: rampMaxZ,
+      yStart: -BASEMENT_FLOOR_H * 2,
+      yEnd: -BASEMENT_FLOOR_H,
+      axis: 'z',
+      direction: 1,
+    },
+    {
+      id: `vramp_${bp.buildingId}_b2_b3`,
+      fromFloor: -3,
+      toFloor: -2,
+      minX: lane2MinX,
+      maxX: lane2MaxX,
+      minZ: rampMinZ,
+      maxZ: rampMaxZ,
+      yStart: -BASEMENT_FLOOR_H * 3,
+      yEnd: -BASEMENT_FLOOR_H * 2,
+      axis: 'z',
+      direction: -1,
+    },
+  ];
+
   // 2. Build 3 Underground Basement Parking Levels (B1 = -1, B2 = -2, B3 = -3)
   const basementFloorsMeta: Array<{ num: -1 | -2 | -3; label: string; floorColor: number }> = [
     { num: -1, label: 'B1 · Parking Basement 1', floorColor: 0x64748b },
@@ -3592,13 +3993,17 @@ function attachBasementsAndUniversalElevator(bp: InteriorBlueprint): InteriorBlu
   ];
 
   const isSpotClearOnBasement = (cx: number, cz: number, hw: number, hd: number): boolean => {
-    const wallMargin = 0.32;
+    const wallMargin = 0.35;
     if (
-      cx + hw + wallMargin > cfg.baseMaxX ||
-      cx - hw - wallMargin < cfg.baseMinX ||
-      cz + hd + wallMargin > cfg.baseMaxZ ||
-      cz - hd - wallMargin < cfg.baseMinZ
+      cx + hw + wallMargin > baseMaxX ||
+      cx - hw - wallMargin < baseMinX ||
+      cz + hd + wallMargin > baseMaxZ ||
+      cz - hd - wallMargin < baseMinZ
     ) {
+      return false;
+    }
+    // Keep entire West Ramp Wing (x <= -9.75) 100% open for driving & switchbacks
+    if (cx - hw - 0.55 < -9.75) {
       return false;
     }
     const clearPad = 0.48;
@@ -3635,14 +4040,13 @@ function attachBasementsAndUniversalElevator(bp: InteriorBlueprint): InteriorBlu
     const ceilY = Number((by + BASEMENT_FLOOR_H).toFixed(2));
     const tag = `b${Math.abs(bm.num)}`;
 
-    // Slab (carve elevator shaft on B1 & B2, and respective stair hole leading down)
     bp.floorSlabs.push({
       id: `${bp.buildingId}_${tag}_slab`,
       floorNumber: bm.num,
-      minX: cfg.baseMinX,
-      maxX: cfg.baseMaxX,
-      minZ: cfg.baseMinZ,
-      maxZ: cfg.baseMaxZ,
+      minX: baseMinX,
+      maxX: baseMaxX,
+      minZ: baseMinZ,
+      maxZ: baseMaxZ,
       y: by,
       ceilingY: ceilY,
       surface: 'concrete',
@@ -3660,26 +4064,82 @@ function attachBasementsAndUniversalElevator(bp: InteriorBlueprint): InteriorBlu
     }
     if (bm.num === -1) {
       carveFloorSlabsHole(bp.floorSlabs, -1, laneB.minX, laneB.maxX, laneB.minZ, laneB.maxZ);
+      // Carve B1 ramp pit for B1 <-> B2 driving ramp (Lane 1)
+      carveFloorSlabsHole(bp.floorSlabs, -1, lane1MinX - 0.12, lane1MaxX + 0.12, rampMinZ - 0.08, rampMaxZ + 0.08);
     } else if (bm.num === -2) {
       carveFloorSlabsHole(bp.floorSlabs, -2, laneA.minX, laneA.maxX, laneA.minZ, laneA.maxZ);
+      // Carve B2 ramp pit for B2 <-> B3 driving ramp (Lane 2)
+      carveFloorSlabsHole(bp.floorSlabs, -2, lane2MinX - 0.12, lane2MaxX + 0.12, rampMinZ - 0.08, rampMaxZ + 0.08);
     }
 
-    // Solid retaining walls (no windows underground) + elevator shaft enclosure
-    addPerimeterBox(
-      bp.walls,
-      `${bp.buildingId}_${tag}_perim`,
-      cfg.baseMinX,
-      cfg.baseMaxX,
-      cfg.baseMinZ,
-      cfg.baseMaxZ,
-      by,
-      ceilY,
-      bm.floorColor,
-      0,
-      2.6,
-      false,
-      false,
-    );
+    // Perimeter retaining walls; B1 leaves a 4.6m wide x 3.25m high driveway archway at gateCenterX
+    if (bm.num === -1) {
+      addWallWithDoorGap(
+        bp.walls,
+        `${bp.buildingId}_${tag}_perim_south`,
+        'z',
+        baseMaxZ,
+        baseMinX,
+        baseMaxX,
+        by,
+        ceilY,
+        bm.floorColor,
+        'wall',
+        gateCenterX,
+        gateWidth,
+        by + 3.25,
+      );
+      addWallWithDoorGap(bp.walls, `${bp.buildingId}_${tag}_perim_north`, 'z', baseMinZ, baseMinX, baseMaxX, by, ceilY, bm.floorColor, 'wall');
+      addWallWithDoorGap(bp.walls, `${bp.buildingId}_${tag}_perim_west`, 'x', baseMinX, baseMinZ, baseMaxZ, by, ceilY, bm.floorColor, 'wall');
+      addWallWithDoorGap(bp.walls, `${bp.buildingId}_${tag}_perim_east`, 'x', baseMaxX, baseMinZ, baseMaxZ, by, ceilY, bm.floorColor, 'wall');
+    } else {
+      addPerimeterBox(
+        bp.walls,
+        `${bp.buildingId}_${tag}_perim`,
+        baseMinX,
+        baseMaxX,
+        baseMinZ,
+        baseMaxZ,
+        by,
+        ceilY,
+        bm.floorColor,
+        0,
+        2.6,
+        false,
+        false,
+      );
+    }
+
+    // Ramp divider & east pit safety railings on B1 & B2 (open at North z < rampMinZ and South z > rampMaxZ)
+    if (bm.num === -1 || bm.num === -2) {
+      bp.walls.push(
+        {
+          id: `${bp.buildingId}_${tag}_ramp_div`,
+          minX: -15.32,
+          maxX: -15.08,
+          minY: by,
+          maxY: by + 1.0,
+          minZ: rampMinZ,
+          maxZ: rampMaxZ,
+          color: 0xf59e0b,
+          kind: 'railing',
+          blocksCamera: false,
+        },
+        {
+          id: `${bp.buildingId}_${tag}_ramp_east_rail`,
+          minX: -10.72,
+          maxX: -10.48,
+          minY: by,
+          maxY: by + 1.0,
+          minZ: rampMinZ,
+          maxZ: rampMaxZ,
+          color: 0xf59e0b,
+          kind: 'railing',
+          blocksCamera: false,
+        },
+      );
+    }
+
     addShaftWallsForLevel(
       bp.walls,
       `${bp.buildingId}_${tag}_elev_shaft`,
@@ -3691,46 +4151,42 @@ function attachBasementsAndUniversalElevator(bp: InteriorBlueprint): InteriorBlu
       ceilY,
     );
 
-    // Concrete parking garage support columns on wider footprints
-    const spanX = cfg.baseMaxX - cfg.baseMinX;
-    const spanZ = cfg.baseMaxZ - cfg.baseMinZ;
-    if (spanX >= 14 && spanZ >= 12) {
-      const colCandidates: Array<[number, number]> = [
-        [cfg.baseMinX + 4.3, 0],
-        [0, 0.8],
-      ];
-      colCandidates.forEach(([px, pz], ci) => {
-        if (isSpotClearOnBasement(px, pz, 0.35, 0.35)) {
-          bp.walls.push({
-            id: `${bp.buildingId}_${tag}_col_${ci}`,
-            minX: px - 0.28,
-            maxX: px + 0.28,
-            minY: by,
-            maxY: ceilY,
-            minZ: pz - 0.28,
-            maxZ: pz + 0.28,
-            color: 0xf59e0b,
-            kind: 'pillar',
-            blocksCamera: false,
-          });
-        }
-      });
-    }
+    // Concrete parking garage support columns outside drive aisles & ramp wing
+    const spanX = baseMaxX - baseMinX;
+    const spanZ = baseMaxZ - baseMinZ;
+    const colCandidates: Array<[number, number]> = [
+      [-6.5, 0],
+      [0.0, 0.8],
+    ];
+    colCandidates.forEach(([px, pz], ci) => {
+      if (isSpotClearOnBasement(px, pz, 0.35, 0.35)) {
+        bp.walls.push({
+          id: `${bp.buildingId}_${tag}_col_${ci}`,
+          minX: px - 0.28,
+          maxX: px + 0.28,
+          minY: by,
+          maxY: ceilY,
+          minZ: pz - 0.28,
+          maxZ: pz + 0.28,
+          color: 0xf59e0b,
+          kind: 'pillar',
+          blocksCamera: false,
+        });
+      }
+    });
 
-    // Candidate parking stalls along West, East, North & South walls
+    // Candidate parking stalls cleanly located East of the ramp wing (x >= -9.0)
     const candidateStalls: Array<{ x: number; z: number; rotY: number }> = [
-      { x: cfg.baseMinX + 1.45, z: cfg.baseMinZ + 2.25, rotY: 0 },
-      { x: cfg.baseMinX + 3.95, z: cfg.baseMinZ + 2.25, rotY: 0 },
-      { x: cfg.baseMinX + 1.45, z: cfg.baseMaxZ - 2.25, rotY: Math.PI },
-      { x: cfg.baseMinX + 3.95, z: cfg.baseMaxZ - 2.25, rotY: Math.PI },
-      { x: cfg.baseMaxX - 1.45, z: cfg.baseMinZ + 2.25, rotY: 0 },
-      { x: cfg.baseMaxX - 3.95, z: cfg.baseMinZ + 2.25, rotY: 0 },
-      { x: cfg.baseMaxX - 1.45, z: cfg.baseMaxZ - 2.25, rotY: Math.PI },
-      { x: cfg.baseMaxX - 3.95, z: cfg.baseMaxZ - 2.25, rotY: Math.PI },
-      { x: cfg.baseMaxX - 2.25, z: 0.0, rotY: -Math.PI * 0.5 },
-      { x: cfg.baseMinX + 2.25, z: 0.0, rotY: Math.PI * 0.5 },
-      { x: cfg.baseMaxX - 2.25, z: -2.2, rotY: -Math.PI * 0.5 },
-      { x: cfg.baseMinX + 2.25, z: 2.2, rotY: Math.PI * 0.5 },
+      { x: baseMaxX - 1.45, z: baseMinZ + 2.25, rotY: 0 },
+      { x: baseMaxX - 3.95, z: baseMinZ + 2.25, rotY: 0 },
+      { x: baseMaxX - 6.45, z: baseMinZ + 2.25, rotY: 0 },
+      { x: baseMaxX - 1.45, z: baseMaxZ - 2.25, rotY: Math.PI },
+      { x: baseMaxX - 3.95, z: baseMaxZ - 2.25, rotY: Math.PI },
+      { x: -7.2, z: baseMinZ + 2.25, rotY: 0 },
+      { x: -4.4, z: baseMinZ + 2.25, rotY: 0 },
+      { x: -7.2, z: baseMaxZ - 2.25, rotY: Math.PI },
+      { x: baseMaxX - 2.25, z: 0.0, rotY: -Math.PI * 0.5 },
+      { x: baseMaxX - 2.25, z: -2.4, rotY: -Math.PI * 0.5 },
     ];
 
     const placedCars: Array<{ x: number; z: number; hw: number; hd: number }> = [];
@@ -3738,7 +4194,7 @@ function attachBasementsAndUniversalElevator(bp: InteriorBlueprint): InteriorBlu
     let carCount = 0;
 
     for (const stall of candidateStalls) {
-      if (carCount >= (spanX >= 18 ? 6 : spanX >= 14 ? 4 : 3)) break;
+      if (carCount >= (spanX >= 26 ? 6 : 5)) break;
       const rot90 = Math.abs(Math.sin(stall.rotY)) > 0.7;
       const carW = 1.82;
       const carD = 3.55;
@@ -3769,7 +4225,7 @@ function attachBasementsAndUniversalElevator(bp: InteriorBlueprint): InteriorBlu
     }
 
     // Add parking attendant / EV charging security desk in B1/B2/B3 if space permits
-    const deskSpotX = cfg.baseMaxX - 2.2;
+    const deskSpotX = baseMaxX - 2.2;
     const deskSpotZ = 0.0;
     const deskNearCar = placedCars.some((pc) => Math.abs(pc.x - deskSpotX) < 1.8 && Math.abs(pc.z - deskSpotZ) < 1.8);
     if (!deskNearCar && isSpotClearOnBasement(deskSpotX, deskSpotZ, 0.9, 0.6)) {
@@ -3788,10 +4244,11 @@ function attachBasementsAndUniversalElevator(bp: InteriorBlueprint): InteriorBlu
       });
     }
 
-    // Crisp underground LED ceiling light bars
+    // Crisp underground LED ceiling light bars (including ramp wing illumination)
     bp.lights.push(
-      { x: -spanX * 0.22, y: by + BASEMENT_FLOOR_H - 0.35, z: -spanZ * 0.15, color: 0xe0f2fe, intensity: 2.4, distance: 15 },
-      { x: spanX * 0.22, y: by + BASEMENT_FLOOR_H - 0.35, z: spanZ * 0.15, color: 0xfef3c7, intensity: 2.2, distance: 15 },
+      { x: -15.2, y: by + BASEMENT_FLOOR_H - 0.35, z: 0, color: 0xe0f2fe, intensity: 2.5, distance: 18 },
+      { x: -spanX * 0.1, y: by + BASEMENT_FLOOR_H - 0.35, z: -spanZ * 0.15, color: 0xe0f2fe, intensity: 2.3, distance: 16 },
+      { x: spanX * 0.25, y: by + BASEMENT_FLOOR_H - 0.35, z: spanZ * 0.15, color: 0xfef3c7, intensity: 2.2, distance: 16 },
     );
   }
 
@@ -3846,6 +4303,15 @@ export function createInteriorBlueprintForEntrance(
     case 'airport_terminal':
       bp = buildAirportTerminal(buildingId, name, accentColor);
       break;
+    case 'military_hq':
+      bp = buildMilitaryHq(buildingId, name, accentColor);
+      break;
+    case 'school_campus':
+      bp = buildSchoolCampus(buildingId, name, accentColor);
+      break;
+    case 'university':
+      bp = buildUniversity(buildingId, name, accentColor);
+      break;
   }
   return attachBasementsAndUniversalElevator(bp);
 }
@@ -3865,4 +4331,7 @@ export const ALL_BUILDING_SUBTYPES: BuildingSubtype[] = [
   'warehouse',
   'factory',
   'airport_terminal',
+  'military_hq',
+  'school_campus',
+  'university',
 ];

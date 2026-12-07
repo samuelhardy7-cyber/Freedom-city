@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createAircraftAssetLibrary } from './aircraftMesh';
+import { buildMilitaryHelicopterVisuals } from './vehicleMesh';
 
 export interface SkyBirdActor {
   id: string;
@@ -351,35 +352,41 @@ export function buildSkyLifeVisuals(state: SkyLifeState, maxAnisotropy = 4): Sky
       aGroup.add(rig.root);
       rotors.push(...rig.propellers);
     } else {
-      // Helicopter
-      const hull = new THREE.Mesh(tg(new THREE.CapsuleGeometry(0.76, 2.2, 8, 12)), stripeAirMat);
-      hull.rotation.x = Math.PI * 0.5;
-      aGroup.add(hull);
-
-      const cockpit = new THREE.Mesh(tg(new THREE.SphereGeometry(0.72, 10, 8)), canopyGlassMat);
-      cockpit.position.set(0, 0.08, -1.05);
-      aGroup.add(cockpit);
-
-      const tailBoom = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.14, 0.22, 3.2, 8)), whiteAirMat);
-      tailBoom.rotation.x = Math.PI * 0.5;
-      tailBoom.position.set(0, 0.18, 2.4);
-      aGroup.add(tailBoom);
-
-      const skidGeo = tg(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6));
-      for (const sx of [-0.65, 0.65]) {
-        const skid = new THREE.Mesh(skidGeo, darkRotorMat);
-        skid.rotation.x = Math.PI * 0.5;
-        skid.position.set(sx, -0.95, -0.1);
-        aGroup.add(skid);
-      }
-
-      const mainRotor = new THREE.Group();
-      mainRotor.position.set(0, 0.95, 0);
-      const b1 = new THREE.Mesh(tg(new THREE.BoxGeometry(5.8, 0.05, 0.22)), darkRotorMat);
-      const b2 = new THREE.Mesh(tg(new THREE.BoxGeometry(0.22, 0.05, 5.8)), darkRotorMat);
-      mainRotor.add(b1, b2);
-      aGroup.add(mainRotor);
-      rotors.push(mainRotor);
+      // Tactical Military Attack Helicopter (shared UHD military builder)
+      const heliPaintMat = tm(
+        new THREE.MeshStandardMaterial({ color: 0x3b4834, roughness: 0.56, metalness: 0.25 }),
+      );
+      const heliArmorMat = tm(
+        new THREE.MeshStandardMaterial({ color: 0x1f2622, roughness: 0.54, metalness: 0.45 }),
+      );
+      const heliAlloyMat = tm(
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.8 }),
+      );
+      const heliStrobeMat = tm(
+        new THREE.MeshStandardMaterial({
+          color: 0xff3b30,
+          emissive: 0xff3b30,
+          emissiveIntensity: 1.6,
+          roughness: 0.15,
+        }),
+      );
+      const heliBuilt = buildMilitaryHelicopterVisuals(aGroup, {
+        paintMat: heliPaintMat,
+        armorMat: heliArmorMat,
+        alloyMat: heliAlloyMat,
+        trimMat: darkRotorMat,
+        carbonMat: darkRotorMat,
+        canopyGlassMat: canopyGlassMat,
+        headLightMat: propYellowMat,
+        tailLightMat: navRedMat,
+        amberMat: propYellowMat,
+        strobeMat: heliStrobeMat,
+        enableShadows: false,
+        trackGeo: tg,
+        trackMat: tm,
+        trackTex: (t) => t,
+      });
+      rotors.push(heliBuilt.mainRotor);
     }
 
     group.add(aGroup);

@@ -19,6 +19,8 @@ export type DistrictId =
   | 'minang_raya'
   | 'zoo_park'
   | 'island_expansion'
+  | 'new_island_military'
+  | 'new_island_campus'
   | 'airport'
   | 'bridge';
 
@@ -37,7 +39,17 @@ export type VehicleKind =
   | 'bus'
   | 'vespa'
   | 'yacht'
-  | 'helicopter';
+  | 'helicopter'
+  | 'firetruck'
+  | 'ambulance'
+  | 'taxi'
+  | 'box_truck'
+  | 'muscle'
+  | 'military_tank'
+  | 'military_humvee'
+  | 'military_truck'
+  | 'prop_plane'
+  | 'fighter_jet';
 
 export type PlayerControlMode = 'on_foot' | 'entering' | 'driving' | 'exiting' | 'flying';
 
@@ -96,7 +108,10 @@ export type BuildingSubtype =
   | 'workshop'
   | 'warehouse'
   | 'factory'
-  | 'airport_terminal';
+  | 'airport_terminal'
+  | 'military_hq'
+  | 'school_campus'
+  | 'university';
 
 export interface BuildingEntranceSpec {
   id: string;
@@ -137,7 +152,10 @@ export interface BuildingSpec {
     | 'workshop'
     | 'store'
     | 'restaurant'
-    | 'airport_terminal';
+    | 'airport_terminal'
+    | 'military_hq'
+    | 'school_campus'
+    | 'university';
   primaryColor: number;
   accentColor: number;
   hasAwning?: boolean;
@@ -183,7 +201,10 @@ export interface TrafficSignSpec {
   y: number;
   z: number;
   rotY: number;
-  kind: 'stop' | 'crosswalk' | 'speed';
+  kind: 'stop' | 'crosswalk' | 'speed' | 'school_zone' | 'military_zone' | 'highway_dir';
+  speedLimit?: number;
+  label?: string;
+  sublabel?: string;
 }
 
 export interface TreeSpec {
@@ -408,6 +429,7 @@ export interface VehicleSpec {
   kind: VehicleKind;
   label: string;
   domain?: 'land' | 'water' | 'submersible' | 'air';
+  airSubtype?: 'helicopter' | 'airplane';
   draftDepth?: number;
   maxSpeed: number;
   reverseSpeed: number;
@@ -438,6 +460,7 @@ export interface VehicleState {
   pitch?: number;
   verticalSpeed?: number;
   rotorSpin?: number;
+  airborne?: boolean;
   speed: number;
   steerAngle: number;
   wheelSpin: number;
@@ -445,6 +468,7 @@ export interface VehicleState {
   color: number;
   isPolice: boolean;
   occupant: 'none' | 'player' | 'traffic' | 'police';
+  parkedInteriorBuildingId?: string;
   sirenPhase: number;
   isBraking: boolean;
   // AI fields for traffic & police
@@ -740,6 +764,12 @@ export interface InteriorDoorSpec {
     z: number;
     yaw: number;
   };
+  undergroundTarget?: {
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+  };
   color: number;
   style: 'wood' | 'glass' | 'metal';
 }
@@ -800,6 +830,34 @@ export interface InteriorLightSpec {
   distance: number;
 }
 
+export interface InteriorVehicleRamp {
+  id: string;
+  fromFloor: number;
+  toFloor: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  yStart: number;
+  yEnd: number;
+  axis: 'x' | 'z';
+  direction: 1 | -1;
+}
+
+export interface InteriorGarageGate {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  width: number;
+  spawnX: number;
+  spawnY: number;
+  spawnZ: number;
+  spawnYaw: number;
+  label?: string;
+}
+
 export interface InteriorBlueprint {
   id: string;
   buildingId: string;
@@ -808,10 +866,13 @@ export interface InteriorBlueprint {
   subtype: BuildingSubtype;
   floorsCount: number;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  basementBounds?: { minX: number; maxX: number; minZ: number; maxZ: number };
   spawn: { x: number; y: number; z: number; yaw: number };
   floorSlabs: InteriorFloorSlab[];
   staircases: InteriorStaircase[];
   elevators: InteriorElevator[];
+  vehicleRamps?: InteriorVehicleRamp[];
+  garageGate?: InteriorGarageGate;
   walls: InteriorWallBox[];
   doors: InteriorDoorSpec[];
   furniture: InteriorFurnitureProp[];
@@ -909,6 +970,21 @@ export interface AirportSpec {
   connectorRects: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }>;
 }
 
+export interface GaragePortalSpec {
+  id: string;
+  cityId: CityId;
+  buildingId: string;
+  name: string;
+  gateX: number;
+  gateY: number;
+  gateZ: number;
+  apronX: number;
+  apronY: number;
+  apronZ: number;
+  yaw: number;
+  accentColor: number;
+}
+
 export interface CityLayout {
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   spawn: { x: number; y: number; z: number; yaw: number };
@@ -923,6 +999,7 @@ export interface CityLayout {
   buildings: BuildingSpec[];
   houses: HouseSpec[];
   entrances: BuildingEntranceSpec[];
+  garagePortals: GaragePortalSpec[];
   parkedVehicles: ParkedVehicleSpec[];
   containers: ContainerSpec[];
   trafficSigns: TrafficSignSpec[];
@@ -1040,7 +1117,10 @@ export interface HudSnapshot {
       | 'npc_talk'
       | 'transit_station'
       | 'transit_board'
-      | 'billboard';
+      | 'mall_portal'
+      | 'billboard'
+      | 'garage_enter'
+      | 'garage_exit';
     label: string;
   } | null;
   activeTransitRide?: {

@@ -222,6 +222,7 @@ import {
   type RailTrainState,
 } from './transitNetwork';
 import { buildTransitWorld, type TransitWorldRig } from './transitMesh';
+import { findNearestMallTransitPortal, UNDERGROUND_MALL_BOUNDS } from './undergroundMall';
 import type {
   AccessoryId,
   AirportSpec,
@@ -232,6 +233,7 @@ import type {
   ExteriorLadderSpec,
   GamePhase,
   GameSettings,
+  GaragePortalSpec,
   GraphicsQuality,
   HudSnapshot,
   InputState,
@@ -265,15 +267,19 @@ import {
 import {
   computeVehicleSeatWorldPos,
   createEmptyDrivingInput,
+  findNearestGaragePortal,
   findNearestInteractableVehicle,
+  findSafeInteriorVehicleExitPos,
   findSafeVehicleExitPos,
   getHelicopterSurfaceHeightAt,
   resolveVehiclesPairwise,
+  stepInteriorVehiclePhysics,
   stepPlayerVehiclePhysics,
   VEHICLE_INTERACT_RANGE,
 } from './vehiclePhysics';
 import {
   CITY_LAYOUT,
+  findNearestOffRoadParkingPos,
   getCityAt,
   getDistrictAt,
   getGroundHeightAt,
@@ -417,6 +423,7 @@ export class UrbanWorldEngine {
   private activeElevatorState: ElevatorRuntimeState | null = null;
   private currentInteriorFloor = 1;
   private prevInteriorFloor = 1;
+  private activeGaragePortal: GaragePortalSpec | null = null;
   private outdoorReturnState: {
     x: number;
     y: number;
@@ -432,6 +439,9 @@ export class UrbanWorldEngine {
     entrance?: BuildingEntranceSpec;
     targetFloor?: number;
     rooftopTarget?: { x: number; y: number; z: number; yaw: number };
+    undergroundTarget?: { x: number; y: number; z: number; yaw: number };
+    garagePortal?: GaragePortalSpec;
+    garageDrivenVehicle?: VehicleState;
   } | null = null;
   private transitionFade = 0;
 
@@ -994,6 +1004,15 @@ export class UrbanWorldEngine {
         this.playerState.cameraPitch = 0.06;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'underground_mall') {
+        this.playerState.x = 4.6;
+        this.playerState.z = -2.2;
+        this.playerState.y = UNDERGROUND_MALL_BOUNDS.floorY;
+        this.playerState.yaw = Math.PI * 0.5;
+        this.playerState.cameraYaw = Math.PI * 0.5;
+        this.playerState.cameraPitch = 0.08;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'lrt') {
         this.playerState.x = 7.5;
         this.playerState.z = 39.5;
@@ -1022,12 +1041,12 @@ export class UrbanWorldEngine {
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'airport') {
-        this.playerState.x = -172.0;
-        this.playerState.z = -134.0;
-        this.playerState.y = getGroundHeightAt(-172.0, -134.0, CITY_LAYOUT);
-        this.playerState.yaw = -1.06;
-        this.playerState.cameraYaw = -1.06;
-        this.playerState.cameraPitch = 0.16;
+        this.playerState.x = -187.5;
+        this.playerState.z = -136.4;
+        this.playerState.y = getGroundHeightAt(-187.5, -136.4, CITY_LAYOUT);
+        this.playerState.yaw = -Math.PI * 0.42;
+        this.playerState.cameraYaw = -Math.PI * 0.42;
+        this.playerState.cameraPitch = 0.14;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'airport_lby_west') {
@@ -1102,6 +1121,52 @@ export class UrbanWorldEngine {
         this.playerState.cameraPitch = 0.16;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'garage') {
+        this.playerState.x = 37.8;
+        this.playerState.z = -25.0;
+        this.playerState.y = getGroundHeightAt(37.8, -25.0, CITY_LAYOUT);
+        this.playerState.yaw = Math.PI * 0.5;
+        this.playerState.cameraYaw = Math.PI * 0.5;
+        this.playerState.cameraPitch = 0.14;
+        this.syncGarageVehicleInWorld(true);
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'military') {
+        this.playerState.x = -357.5;
+        this.playerState.z = 197.0;
+        this.playerState.y = getGroundHeightAt(-357.5, 197.0, CITY_LAYOUT);
+        this.playerState.yaw = -0.42;
+        this.playerState.cameraYaw = -0.42;
+        this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'military_motorpool') {
+        this.playerState.x = -362.0;
+        this.playerState.z = 185.0;
+        this.playerState.y = getGroundHeightAt(-362.0, 185.0, CITY_LAYOUT);
+        this.playerState.yaw = Math.PI * 0.5;
+        this.playerState.cameraYaw = Math.PI * 0.5;
+        this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'school') {
+        this.playerState.x = -298.0;
+        this.playerState.z = 172.0;
+        this.playerState.y = getGroundHeightAt(-298.0, 172.0, CITY_LAYOUT);
+        this.playerState.yaw = 0;
+        this.playerState.cameraYaw = 0;
+        this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'university') {
+        this.playerState.x = -298.0;
+        this.playerState.z = 207.0;
+        this.playerState.y = getGroundHeightAt(-298.0, 207.0, CITY_LAYOUT);
+        this.playerState.yaw = 0;
+        this.playerState.cameraYaw = 0;
+        this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
       } else {
         this.snapCameraBehindPlayer();
       }
@@ -1113,6 +1178,7 @@ export class UrbanWorldEngine {
       this.showActivityToast(this.offlineConstructionSummary, 5.0);
     }
 
+    this.transitRig.updateTrains(this.trains, 0, this.playerState.y);
     this.renderer.render(this.scene, this.camera);
     this.lastTickTime = performance.now();
     this.startLoop();
@@ -2771,8 +2837,12 @@ export class UrbanWorldEngine {
     const spawnDraft = spec.draftDepth ?? 0.35;
 
     if (idx === -1) {
-      const sx = isMarine ? 120 : isAir ? 9.5 : 3.1;
-      const sz = isMarine ? 48 : isAir ? 24.5 : 21.5;
+      const initLandPos =
+        !isMarine && !isAir
+          ? findNearestOffRoadParkingPos(11.5, 22.0, CITY_LAYOUT, spec.width * 0.5 + 0.35, 1.45)
+          : null;
+      const sx = isMarine ? 120 : isAir ? 9.5 : (initLandPos?.x ?? 11.5);
+      const sz = isMarine ? 48 : isAir ? 24.5 : (initLandPos?.z ?? 22.0);
       const personal: VehicleState = {
         id: 'veh_player_garage',
         kind,
@@ -2831,6 +2901,7 @@ export class UrbanWorldEngine {
     }
 
     if (repositionNearPlayer) {
+      veh.parkedInteriorBuildingId = undefined;
       const fwdX = -Math.sin(this.playerState.yaw);
       const fwdZ = -Math.cos(this.playerState.yaw);
       const rightX = Math.cos(this.playerState.yaw);
@@ -2872,9 +2943,9 @@ export class UrbanWorldEngine {
       } else {
         const tx = this.playerState.x + rightX * 3.4 + fwdX * 1.5;
         const tz = this.playerState.z + rightZ * 3.4 + fwdZ * 1.5;
-        const resolved = resolveCircleAABBCollision(tx, tz, 2.2, 0, 1.8, CITY_LAYOUT);
-        veh.x = resolved.x;
-        veh.z = resolved.z;
+        const safePark = findNearestOffRoadParkingPos(tx, tz, CITY_LAYOUT, spec.width * 0.5 + 0.35, 1.45);
+        veh.x = safePark.x;
+        veh.z = safePark.z;
         veh.y = getGroundHeightAt(veh.x, veh.z, CITY_LAYOUT);
         veh.yaw = this.playerState.yaw;
         veh.pitch = 0;
@@ -3272,7 +3343,7 @@ export class UrbanWorldEngine {
     this.playerState.y = tr.y + 0.45;
     this.playerState.z = tr.z;
     this.playerState.yaw = tr.yaw;
-    this.transitRig.updateTrains(this.trains, this.worldElapsed);
+    this.transitRig.updateTrains(this.trains, this.worldElapsed, this.playerState.y);
     this.camInitialized = false;
     this.audio.playCheckpoint();
     this.showActivityToast(`Tiba di ${st.name}!`);
@@ -3335,8 +3406,57 @@ export class UrbanWorldEngine {
       return;
     }
 
-    // Indoor interactions: exit door, interior partition doors, elevator call/panel, seats, or collectibles
+    // Indoor interactions: exit door, underground garage gate, parked cars, partition doors, elevator call/panel, seats, or collectibles
     if (this.activeBlueprint) {
+      if (this.playerMode === 'driving') {
+        const activeV = this.getActiveVehicle();
+        if (!activeV) return;
+        const gate = this.activeBlueprint.garageGate;
+        const portal =
+          this.activeGaragePortal ??
+          CITY_LAYOUT.garagePortals.find((gp) => gp.buildingId === this.activeBlueprint!.buildingId);
+        if (
+          gate &&
+          portal &&
+          Math.abs(activeV.y - gate.y) < 2.2 &&
+          Math.hypot(activeV.x - gate.x, activeV.z - (gate.z - 1.2)) <= 3.8
+        ) {
+          this.exitBasementWithVehicle(portal, activeV);
+          return;
+        }
+        const spec = VEHICLE_SPECS[activeV.kind];
+        activeV.occupant = 'none';
+        activeV.isBraking = true;
+        const openRider = Boolean(spec.openRider || spec.isMotorcycle);
+        const seat = computeVehicleSeatWorldPos(activeV);
+        const exit = findSafeInteriorVehicleExitPos(
+          activeV,
+          this.activeBlueprint,
+          this.activeInteriorDoors,
+          this.activeElevatorState,
+        );
+        this.transitionStartPos = {
+          x: seat.x,
+          y: activeV.y + (openRider ? 0.14 : 0.04),
+          z: seat.z,
+          yaw: activeV.yaw,
+        };
+        this.transitionEndPos = { x: exit.x, y: exit.y, z: exit.z, yaw: activeV.yaw };
+        this.transitionTimer = 0;
+        this.transitionDuration = 0.22;
+        this.playerMode = 'exiting';
+        this.playerRig.root.visible = true;
+        this.playerState.cameraYaw = activeV.yaw + this.drivingCamOrbitYaw;
+        this.drivingCamOrbitYaw = 0;
+        document.body.dataset.mode = this.playerMode;
+        this.audio.playDoorClunk(false);
+        this.audio.updateEngineSound(false, 0, 1);
+        this.pushHudSnapshot(true);
+        return;
+      }
+
+      if (this.playerMode !== 'on_foot') return;
+
       const nearInt = findNearestInteriorInteractable(
         this.playerState.x,
         this.playerState.y,
@@ -3345,6 +3465,14 @@ export class UrbanWorldEngine {
         this.activeInteriorDoors,
         this.currentInteriorFloor,
         this.activeElevatorState,
+      );
+      const nearIntVehicle = findNearestInteractableVehicle(
+        this.playerState.x,
+        this.playerState.z,
+        this.vehicles,
+        VEHICLE_INTERACT_RANGE,
+        this.playerState.y,
+        this.activeBlueprint.buildingId,
       );
       const nearQuiz = findNearestQuizKiosk(
         this.playerState.x,
@@ -3370,8 +3498,19 @@ export class UrbanWorldEngine {
         return;
       }
 
+      if (
+        nearIntVehicle &&
+        (!nearInt ||
+          Math.hypot(nearIntVehicle.x - this.playerState.x, nearIntVehicle.z - this.playerState.z) <
+            nearInt.distance)
+      ) {
+        this.enterVehicle(nearIntVehicle);
+        return;
+      }
+
       if (!nearInt) {
-        if (nearQuiz) this.openQuizForKiosk(nearQuiz);
+        if (nearIntVehicle) this.enterVehicle(nearIntVehicle);
+        else if (nearQuiz) this.openQuizForKiosk(nearQuiz);
         else if (nearNpc) this.openNpcChat(nearNpc.npc);
         return;
       }
@@ -3380,15 +3519,25 @@ export class UrbanWorldEngine {
         this.activeSitSpot = null;
         const door = this.activeInteriorDoors.find((d) => d.id === nearInt.id);
         if (door) door.isOpen = true;
+        const isGarageGate = nearInt.id === this.activeBlueprint.garageGate?.id;
+        const exitPortal = isGarageGate
+          ? (this.activeGaragePortal ??
+            CITY_LAYOUT.garagePortals.find((gp) => gp.buildingId === this.activeBlueprint!.buildingId))
+          : undefined;
         triggerCharacterAction(this.playerAnimRuntime, 'open_door', 0.85, false);
         this.clearHeldInputs();
         this.audio.playDoorLatch(false);
-        this.buildingTransition = { kind: 'exit', timer: 0, swapped: false };
+        this.buildingTransition = {
+          kind: 'exit',
+          timer: 0,
+          swapped: false,
+          garagePortal: exitPortal,
+        };
         this.pushHudSnapshot(true);
         return;
       }
 
-      if (nearInt.kind === 'rooftop_exit') {
+      if (nearInt.kind === 'rooftop_exit' || nearInt.kind === 'underground_exit') {
         this.activeSitSpot = null;
         const door = this.activeInteriorDoors.find((d) => d.id === nearInt.id);
         if (door) door.isOpen = true;
@@ -3400,6 +3549,7 @@ export class UrbanWorldEngine {
           timer: 0,
           swapped: false,
           rooftopTarget: door?.rooftopTarget,
+          undergroundTarget: door?.undergroundTarget,
         };
         this.pushHudSnapshot(true);
         return;
@@ -3497,11 +3647,18 @@ export class UrbanWorldEngine {
       return;
     }
 
-    // Exit active vehicle
+    // Enter underground garage while driving or exit active vehicle
     if (this.playerMode === 'driving') {
       const vehicle = this.getActiveVehicle();
       if (!vehicle) return;
       const spec = VEHICLE_SPECS[vehicle.kind];
+      if (spec.domain === 'land') {
+        const nearPortal = findNearestGaragePortal(vehicle.x, vehicle.y, vehicle.z, CITY_LAYOUT, 6.2);
+        if (nearPortal) {
+          this.enterGaragePortal(nearPortal, vehicle);
+          return;
+        }
+      }
       if (spec.domain === 'air') {
         const surfY = getHelicopterSurfaceHeightAt(vehicle.x, vehicle.z, vehicle.y, CITY_LAYOUT);
         if (vehicle.y - surfY > 3.5) {
@@ -3626,15 +3783,35 @@ export class UrbanWorldEngine {
       this.playerState.z,
       5.2,
     );
+    const nearGaragePortal = findNearestGaragePortal(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      CITY_LAYOUT,
+      5.6,
+    );
+
+    const nearMallPortal = findNearestMallTransitPortal(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      1.95,
+    );
 
     const candidates: Array<{
-      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station' | 'billboard';
+      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'garage_enter' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station' | 'mall_portal' | 'billboard';
       dist: number;
     }> = [];
     if (nearTrain) {
       candidates.push({
         kind: 'transit_board',
         dist: Math.hypot(nearTrain.x - this.playerState.x, nearTrain.z - this.playerState.z) * 0.45,
+      });
+    }
+    if (nearMallPortal) {
+      candidates.push({
+        kind: 'mall_portal',
+        dist: nearMallPortal.distance * 0.85,
       });
     }
     if (nearStation) {
@@ -3654,6 +3831,12 @@ export class UrbanWorldEngine {
     }
     if (nearLadder) {
       candidates.push({ kind: 'climb_ladder', dist: nearLadder.distance });
+    }
+    if (nearGaragePortal) {
+      candidates.push({
+        kind: 'garage_enter',
+        dist: Math.hypot(nearGaragePortal.apronX - this.playerState.x, nearGaragePortal.apronZ - this.playerState.z) * 0.9,
+      });
     }
     if (nearEntrance && Math.abs(this.playerState.y - CITY_LAYOUT.sidewalkHeight) < 2.2) {
       candidates.push({
@@ -3702,6 +3885,42 @@ export class UrbanWorldEngine {
       this.audio.playDoorLatch(true);
       this.showActivityToast(`Naik ${nearTrain.label} → ${nearTrain.nextStationName}`);
       this.recordDailyProgress('city_travel', 50);
+      this.pushHudSnapshot(true);
+    } else if (chosen === 'mall_portal' && nearMallPortal) {
+      this.activeSitSpot = null;
+      if (nearMallPortal.kind === 'mall_to_freedom_up') {
+        const freedomMall = CITY_LAYOUT.entrances.find((e) => e.buildingId === nearMallPortal.escalator.buildingId);
+        if (freedomMall) {
+          this.beginEnterBuilding(freedomMall, 1);
+        }
+        return;
+      }
+      if (nearMallPortal.kind === 'mall_to_station') {
+        const g = nearMallPortal.gate;
+        this.playerState.x = g.platformSpawnX;
+        this.playerState.y = g.platformKioskY;
+        this.playerState.z = g.platformSpawnZ;
+        this.playerState.yaw = g.platformSpawnYaw;
+        this.playerState.cameraYaw = g.platformSpawnYaw;
+        this.showActivityToast(`Tiba di Peron ${g.stationName} (${g.stationCode})`);
+      } else {
+        const g = nearMallPortal.gate;
+        this.playerState.x = g.mallSpawnX;
+        this.playerState.y = UNDERGROUND_MALL_BOUNDS.floorY;
+        this.playerState.z = g.mallSpawnZ;
+        this.playerState.yaw = g.mallSpawnYaw;
+        this.playerState.cameraYaw = g.mallSpawnYaw;
+        this.showActivityToast('Masuk Grand Mall Bawah Tanah Nusantara!');
+      }
+      this.playerState.vx = 0;
+      this.playerState.vy = 0;
+      this.playerState.vz = 0;
+      this.playerState.grounded = true;
+      this.playerState.inWater = false;
+      this.playerState.isUnderwater = false;
+      this.camInitialized = false;
+      this.snapCameraBehindPlayer();
+      this.audio.playDoorLatch(true);
       this.pushHudSnapshot(true);
     } else if (chosen === 'transit_station' && nearStation) {
       const st = nearStation.station;
@@ -3758,6 +3977,8 @@ export class UrbanWorldEngine {
       this.audio.playUiClick();
       this.showActivityToast('Climbing ladder (W/S to climb · Space/E to let go)');
       this.pushHudSnapshot(true);
+    } else if (chosen === 'garage_enter' && nearGaragePortal) {
+      this.enterGaragePortal(nearGaragePortal);
     } else if (chosen === 'entrance' && nearEntrance) {
       this.beginEnterBuilding(nearEntrance);
     } else if (chosen === 'vehicle' && nearVehicle) {
@@ -3920,7 +4141,160 @@ export class UrbanWorldEngine {
     this.pushHudSnapshot(true);
   }
 
-  private swapToInterior(entrance: BuildingEntranceSpec, targetFloor?: number): void {
+  private enterGaragePortal(portal: GaragePortalSpec, drivenVehicle?: VehicleState): void {
+    if (drivenVehicle && VEHICLE_SPECS[drivenVehicle.kind].domain !== 'land') {
+      this.showActivityToast('Kendaraan laut/udara tidak bisa masuk ke parkiran bawah tanah!');
+      return;
+    }
+    const entrance = CITY_LAYOUT.entrances.find((e) => e.buildingId === portal.buildingId);
+    if (!entrance) return;
+    this.clearHeldInputs();
+    this.activeLadder = null;
+    this.playerState.activeLadderId = null;
+    this.activeSitSpot = null;
+    this.outdoorReturnState = {
+      x: this.playerState.x,
+      y: this.playerState.y,
+      z: this.playerState.z,
+      yaw: this.playerState.yaw,
+      cameraYaw: this.playerState.cameraYaw,
+      cameraPitch: this.playerState.cameraPitch,
+    };
+    if (drivenVehicle) {
+      drivenVehicle.speed = 0;
+      drivenVehicle.pitch = 0;
+    }
+    this.audio.playDoorLatch(true);
+    this.buildingTransition = {
+      kind: 'enter',
+      timer: 0,
+      swapped: false,
+      entrance,
+      targetFloor: -1,
+      garagePortal: portal,
+      garageDrivenVehicle: drivenVehicle,
+    };
+    this.pushHudSnapshot(true);
+  }
+
+  private exitBasementWithVehicle(portal: GaragePortalSpec, vehicle: VehicleState): void {
+    this.disposeInteriorNpcs();
+    this.disposeKioskRigs(this.interiorKioskRigs);
+    this.interiorKiosks = [];
+    if (this.activeBuiltInterior) {
+      this.scene.remove(this.activeBuiltInterior.group);
+      this.activeBuiltInterior.dispose();
+      this.activeBuiltInterior = null;
+    }
+    this.activeBlueprint = null;
+    this.activeEntrance = null;
+    this.activeGaragePortal = null;
+    this.activeInteriorDoors = [];
+    this.activeElevatorState = null;
+    this.activeSitSpot = null;
+    this.prevOnStairs = false;
+    this.currentInteriorFloor = 1;
+    this.prevInteriorFloor = 1;
+    this.outdoorReturnState = null;
+
+    this.builtCity.group.visible = true;
+    this.skyLifeRig.group.visible = true;
+    this.constructionWorldRig.group.visible = true;
+    this.constructionWorldRig.update(this.cityConstructionState, this.worldElapsed);
+    this.outdoorKioskRigs.forEach((kr) => {
+      kr.group.visible = true;
+    });
+    this.builtCity.exteriorDoors.forEach((rig) => {
+      rig.targetOpen = false;
+      rig.setOpenProgress(0);
+    });
+    this.applyTimeOfDayImmediate(this.timeOfDay);
+
+    const exitYaw = portal.yaw + Math.PI;
+    vehicle.parkedInteriorBuildingId = undefined;
+    vehicle.x = portal.apronX;
+    vehicle.y = portal.apronY;
+    vehicle.z = portal.apronZ;
+    vehicle.yaw = exitYaw;
+    vehicle.speed = 0;
+    vehicle.pitch = 0;
+    vehicle.occupant = 'player';
+    vehicle.isBraking = false;
+
+    this.activeVehicleId = vehicle.id;
+    this.playerMode = 'driving';
+    document.body.dataset.mode = 'driving';
+    delete document.body.dataset.interior;
+
+    this.playerState.x = vehicle.x;
+    this.playerState.y = vehicle.y;
+    this.playerState.z = vehicle.z;
+    this.playerState.yaw = vehicle.yaw;
+    this.playerState.cameraYaw = vehicle.yaw;
+    this.playerState.cameraPitch = 0.24;
+    this.playerState.speed = 0;
+    this.drivingCamOrbitYaw = 0;
+
+    const spec = VEHICLE_SPECS[vehicle.kind];
+    this.playerRig.root.visible = Boolean(spec.openRider || spec.isMotorcycle);
+
+    const isNightOrDusk = this.timeOfDay === 'malam' || this.timeOfDay === 'sore';
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      const rig = this.vehicleRigs[i];
+      if (v.parkedInteriorBuildingId) {
+        rig.root.visible = false;
+        continue;
+      }
+      const dx = v.x - this.playerState.x;
+      const dz = v.z - this.playerState.z;
+      const isImportant =
+        v.occupant === 'player' ||
+        v.id === 'veh_player_garage' ||
+        v.kind === 'helicopter' ||
+        v.kind === 'prop_plane' ||
+        v.kind === 'fighter_jet' ||
+        (v.isPolice && this.missionRuntime.wantedLevel > 0);
+      const visible = isImportant || dx * dx + dz * dz <= 185 * 185;
+      rig.root.visible = visible;
+      if (visible) {
+        animateVehicleRig(rig, v, this.missionRuntime.wantedLevel, isNightOrDusk);
+      }
+    }
+    for (let i = 0; i < this.npcs.length; i++) {
+      const npc = this.npcs[i];
+      const rig = this.npcRigs[i];
+      const distSq = (npc.x - this.playerState.x) ** 2 + (npc.z - this.playerState.z) ** 2;
+      const visible = distSq <= 135 * 135;
+      rig.root.visible = visible;
+      if (visible) {
+        animateNpcRig(rig, npc, this.worldElapsed, distSq <= 100);
+      }
+    }
+
+    this.audio.playDoorLatch(false);
+    this.applyStableCameraFov('driving');
+    this.camInitialized = false;
+    const camHoriz = 7.4 * Math.cos(0.24);
+    this.camPos.set(
+      vehicle.x + Math.sin(vehicle.yaw) * camHoriz,
+      vehicle.y + 2.0 + 7.4 * Math.sin(0.24),
+      vehicle.z + Math.cos(vehicle.yaw) * camHoriz,
+    );
+    this.camTarget.set(vehicle.x, vehicle.y + 1.55, vehicle.z);
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camTarget);
+    this.camInitialized = true;
+    this.showActivityToast(`Keluar dari ${portal.name} ke Jalan Raya!`);
+    this.renderer.render(this.scene, this.camera);
+    this.pushHudSnapshot(true);
+  }
+
+  private swapToInterior(
+    entrance: BuildingEntranceSpec,
+    targetFloor?: number,
+    garageOpts?: { portal?: GaragePortalSpec; drivenVehicle?: VehicleState },
+  ): void {
     if (this.activeBuiltInterior) {
       this.scene.remove(this.activeBuiltInterior.group);
       this.activeBuiltInterior.dispose();
@@ -3928,12 +4302,16 @@ export class UrbanWorldEngine {
     const blueprint = createInteriorBlueprintForEntrance(entrance);
     const doors = createInteriorDoorStates(blueprint);
     const built = buildInteriorScene(blueprint, this.textures, !this.isSoftwareGl);
-    const startFloor = targetFloor ?? 1;
+    const startFloor = garageOpts?.portal || garageOpts?.drivenVehicle ? -1 : (targetFloor ?? 1);
     const elevState =
       blueprint.elevators.length > 0 ? createElevatorRuntimeState(blueprint.elevators[0], startFloor) : null;
 
     this.activeEntrance = entrance;
     this.activeBlueprint = blueprint;
+    this.activeGaragePortal =
+      garageOpts?.portal ??
+      CITY_LAYOUT.garagePortals.find((gp) => gp.buildingId === entrance.buildingId) ??
+      null;
     this.activeInteriorDoors = doors;
     this.activeElevatorState = elevState;
     this.activeBuiltInterior = built;
@@ -3954,6 +4332,7 @@ export class UrbanWorldEngine {
 
     // Hide exterior city & world entities
     this.builtCity.group.visible = false;
+    this.transitRig.group.visible = false;
     if (this.weatherEffectsGroup) {
       this.weatherEffectsGroup.visible = false;
     }
@@ -3965,9 +4344,18 @@ export class UrbanWorldEngine {
     this.npcRigs.forEach((nr) => {
       nr.root.visible = false;
     });
-    this.vehicleRigs.forEach((vr) => {
-      vr.root.visible = false;
-    });
+
+    const isNightOrDuskInt = this.timeOfDay === 'malam' || this.timeOfDay === 'sore';
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      const rig = this.vehicleRigs[i];
+      const inHere = v.parkedInteriorBuildingId === blueprint.buildingId;
+      rig.root.visible = inHere;
+      if (inHere) {
+        animateVehicleRig(rig, v, this.missionRuntime.wantedLevel, isNightOrDuskInt);
+      }
+    }
+
     this.missionBeacons.forEach((mb) => {
       mb.group.visible = false;
     });
@@ -3989,10 +4377,65 @@ export class UrbanWorldEngine {
     this.scene.environmentIntensity = 0.55;
     this.renderer.toneMappingExposure = 1.12;
 
+    const drivenVehicle = garageOpts?.drivenVehicle;
+    const garageGate = blueprint.garageGate;
+    if (drivenVehicle && garageGate) {
+      drivenVehicle.parkedInteriorBuildingId = blueprint.buildingId;
+      drivenVehicle.x = garageGate.spawnX;
+      drivenVehicle.y = garageGate.spawnY;
+      drivenVehicle.z = garageGate.spawnZ;
+      drivenVehicle.yaw = garageGate.spawnYaw;
+      drivenVehicle.speed = 0;
+      drivenVehicle.pitch = 0;
+      drivenVehicle.occupant = 'player';
+      drivenVehicle.isBraking = false;
+      const vIdx = this.vehicles.indexOf(drivenVehicle);
+      if (vIdx >= 0) {
+        this.vehicleRigs[vIdx].root.visible = true;
+        animateVehicleRig(
+          this.vehicleRigs[vIdx],
+          drivenVehicle,
+          this.missionRuntime.wantedLevel,
+          isNightOrDuskInt,
+        );
+      }
+      this.activeVehicleId = drivenVehicle.id;
+      this.playerMode = 'driving';
+      document.body.dataset.mode = 'driving';
+      this.playerState.x = drivenVehicle.x;
+      this.playerState.y = drivenVehicle.y;
+      this.playerState.z = drivenVehicle.z;
+      this.playerState.yaw = drivenVehicle.yaw;
+      this.playerState.cameraYaw = drivenVehicle.yaw;
+      this.playerState.cameraPitch = 0.18;
+      this.playerState.speed = 0;
+      this.drivingCamOrbitYaw = 0;
+      const spec = VEHICLE_SPECS[drivenVehicle.kind];
+      this.playerRig.root.visible = Boolean(spec.openRider || spec.isMotorcycle);
+      this.camInitialized = false;
+      const dist = spec.isMotorcycle ? 3.8 : 4.9;
+      this.camPos.set(
+        drivenVehicle.x + Math.sin(drivenVehicle.yaw) * dist,
+        drivenVehicle.y + 1.8,
+        drivenVehicle.z + Math.cos(drivenVehicle.yaw) * dist,
+      );
+      this.camTarget.set(drivenVehicle.x, drivenVehicle.y + 1.25, drivenVehicle.z);
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camTarget);
+      this.applyStableCameraFov('driving');
+      this.camInitialized = true;
+      this.showActivityToast(`Masuk Parkiran B1–B3 ${entrance.name} (Ramp B2–B3 di sisi kiri)`);
+      document.body.dataset.interior = entrance.buildingId;
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
     const spawnPos =
-      targetFloor !== undefined && targetFloor !== 1
-        ? findInteriorRooftopEntrySpawn(blueprint, targetFloor)
-        : blueprint.spawn;
+      garageOpts?.portal && garageGate
+        ? { x: garageGate.spawnX, y: garageGate.spawnY, z: garageGate.spawnZ, yaw: garageGate.spawnYaw }
+        : targetFloor !== undefined && targetFloor !== 1
+          ? findInteriorRooftopEntrySpawn(blueprint, targetFloor)
+          : blueprint.spawn;
 
     this.playerState.x = spawnPos.x;
     this.playerState.y = spawnPos.y;
@@ -4024,7 +4467,11 @@ export class UrbanWorldEngine {
     this.renderer.render(this.scene, this.camera);
   }
 
-  private exitInteriorToCity(rooftopTarget?: { x: number; y: number; z: number; yaw: number }): void {
+  private exitInteriorToCity(
+    rooftopTarget?: { x: number; y: number; z: number; yaw: number },
+    exitPortal?: GaragePortalSpec,
+    undergroundTarget?: { x: number; y: number; z: number; yaw: number },
+  ): void {
     const entrance = this.activeEntrance;
     const savedReturn = this.outdoorReturnState;
 
@@ -4038,6 +4485,7 @@ export class UrbanWorldEngine {
     }
     this.activeBlueprint = null;
     this.activeEntrance = null;
+    this.activeGaragePortal = null;
     this.activeInteriorDoors = [];
     this.activeElevatorState = null;
     this.activeSitSpot = null;
@@ -4047,6 +4495,7 @@ export class UrbanWorldEngine {
     this.outdoorReturnState = null;
 
     this.builtCity.group.visible = true;
+    this.transitRig.group.visible = true;
     this.skyLifeRig.group.visible = true;
     this.constructionWorldRig.group.visible = true;
     this.constructionWorldRig.update(this.cityConstructionState, this.worldElapsed);
@@ -4059,7 +4508,17 @@ export class UrbanWorldEngine {
     });
     this.applyTimeOfDayImmediate(this.timeOfDay);
 
-    if (rooftopTarget) {
+    if (undergroundTarget) {
+      this.playerState.x = undergroundTarget.x;
+      this.playerState.y = undergroundTarget.y;
+      this.playerState.z = undergroundTarget.z;
+      this.playerState.yaw = undergroundTarget.yaw;
+      this.playerState.cameraYaw = undergroundTarget.yaw;
+      this.playerState.cameraPitch = 0.08;
+      this.playerState.inWater = false;
+      this.playerState.isUnderwater = false;
+      this.showActivityToast('Tiba di Grand Mall Bawah Tanah Nusantara!');
+    } else if (rooftopTarget) {
       this.playerState.x = rooftopTarget.x;
       this.playerState.y = rooftopTarget.y;
       this.playerState.z = rooftopTarget.z;
@@ -4080,6 +4539,14 @@ export class UrbanWorldEngine {
           this.recordDailyProgress('building_explore', 1);
         }
       }
+    } else if (exitPortal) {
+      const outYaw = exitPortal.yaw + Math.PI;
+      this.playerState.x = exitPortal.apronX;
+      this.playerState.y = exitPortal.apronY;
+      this.playerState.z = exitPortal.apronZ;
+      this.playerState.yaw = outYaw;
+      this.playerState.cameraYaw = outYaw;
+      this.playerState.cameraPitch = 0.24;
     } else if (entrance) {
       const safeOut = findSafeOutdoorExitPos(entrance, CITY_LAYOUT);
       this.playerState.x = safeOut.x;
@@ -4109,12 +4576,18 @@ export class UrbanWorldEngine {
     for (let i = 0; i < this.vehicles.length; i++) {
       const v = this.vehicles[i];
       const rig = this.vehicleRigs[i];
+      if (v.parkedInteriorBuildingId) {
+        rig.root.visible = false;
+        continue;
+      }
       const dx = v.x - this.playerState.x;
       const dz = v.z - this.playerState.z;
       const isImportant =
         v.occupant === 'player' ||
         v.id === 'veh_player_garage' ||
         v.kind === 'helicopter' ||
+        v.kind === 'prop_plane' ||
+        v.kind === 'fighter_jet' ||
         (v.isPolice && this.missionRuntime.wantedLevel > 0);
       const visible = isImportant || dx * dx + dz * dz <= 185 * 185;
       rig.root.visible = visible;
@@ -4482,33 +4955,77 @@ export class UrbanWorldEngine {
     const isSmallRider = spec.isMotorcycle || vehicle.kind === 'jetski';
     const isLargeVessel = vehicle.kind === 'bus' || vehicle.kind === 'yacht' || vehicle.kind === 'submarine';
     const camYaw = vehicle.yaw + this.drivingCamOrbitYaw;
-    const pitch = isMarine || isAir
-      ? Math.max(-0.38, Math.min(0.90, this.playerState.cameraPitch))
-      : Math.max(0.14, Math.min(0.68, this.playerState.cameraPitch));
-    const dist = isAir ? 10.8 : isSmallRider ? 5.6 : isLargeVessel ? 9.2 : 7.4;
+    const inBasement = Boolean(
+      this.activeBlueprint && vehicle.parkedInteriorBuildingId === this.activeBlueprint.buildingId,
+    );
+    const pitch = inBasement
+      ? Math.max(0.06, Math.min(0.36, this.playerState.cameraPitch))
+      : isMarine || isAir
+        ? Math.max(-0.38, Math.min(0.90, this.playerState.cameraPitch))
+        : Math.max(0.14, Math.min(0.68, this.playerState.cameraPitch));
+    const dist = inBasement
+      ? isSmallRider
+        ? 3.8
+        : 4.9
+      : isAir
+        ? vehicle.kind === 'fighter_jet'
+          ? 12.2
+          : vehicle.kind === 'prop_plane'
+            ? 11.2
+            : 10.8
+        : isSmallRider
+          ? 5.6
+          : isLargeVessel
+            ? 9.2
+            : 7.4;
     const horizDist = dist * Math.cos(pitch);
-    const heightOffset =
-      (isAir ? 2.85 : isSmallRider ? 1.55 : isLargeVessel ? 2.45 : 2.0) + dist * Math.sin(pitch);
+    const heightOffset = inBasement
+      ? (isSmallRider ? 1.08 : 1.25) + dist * Math.sin(pitch)
+      : (isAir ? 2.85 : isSmallRider ? 1.55 : isLargeVessel ? 2.45 : 2.0) + dist * Math.sin(pitch);
 
     const originX = vehicle.x;
-    const originY = vehicle.y + (isAir ? 1.65 : isSmallRider ? 1.3 : isLargeVessel ? 1.95 : 1.55);
+    const originY = vehicle.y + (inBasement ? 1.15 : isAir ? 1.65 : isSmallRider ? 1.3 : isLargeVessel ? 1.95 : 1.55);
     const originZ = vehicle.z;
 
     const desiredX = originX + Math.sin(camYaw) * horizDist;
-    const desiredY = vehicle.y + heightOffset;
+    let desiredY = vehicle.y + heightOffset;
     const desiredZ = originZ + Math.cos(camYaw) * horizDist;
 
-    const safe = raycastCameraCollision(
-      originX,
-      originY,
-      originZ,
-      desiredX,
-      desiredY,
-      desiredZ,
-      CITY_LAYOUT.colliders,
-    );
-    const camWater = getWaterInfoAt(safe.x, safe.z, safe.y, CITY_LAYOUT);
-    const safeY = camWater.inWater ? Math.max(camWater.seabedY + 0.45, safe.y) : safe.y;
+    let safe: { x: number; y: number; z: number; clipped: boolean };
+    let safeY: number;
+    if (inBasement && this.activeBlueprint) {
+      const floorInfo = getInteriorFloorAndCeilingAt(
+        vehicle.x,
+        vehicle.y,
+        vehicle.z,
+        this.activeBlueprint,
+        this.activeElevatorState,
+      );
+      desiredY = Math.min(floorInfo.ceilingY - 0.35, desiredY);
+      safe = raycastInteriorCamera(
+        originX,
+        originY,
+        originZ,
+        desiredX,
+        desiredY,
+        desiredZ,
+        this.activeBlueprint,
+        floorInfo,
+      );
+      safeY = safe.y;
+    } else {
+      safe = raycastCameraCollision(
+        originX,
+        originY,
+        originZ,
+        desiredX,
+        desiredY,
+        desiredZ,
+        CITY_LAYOUT.colliders,
+      );
+      const camWater = getWaterInfoAt(safe.x, safe.z, safe.y, CITY_LAYOUT);
+      safeY = camWater.inWater ? Math.max(camWater.seabedY + 0.45, safe.y) : safe.y;
+    }
 
     const posLambda = safe.clipped ? 26 : 11;
     this.camPos.x = dampValue(this.camPos.x, safe.x, posLambda, dt);
@@ -4764,51 +5281,94 @@ export class UrbanWorldEngine {
 
     if (this.activeBlueprint) {
       if (!this.buildingTransition) {
-        const nearInt = findNearestInteriorInteractable(
-          this.playerState.x,
-          this.playerState.y,
-          this.playerState.z,
-          this.activeBlueprint,
-          this.activeInteriorDoors,
-          this.currentInteriorFloor,
-          this.activeElevatorState,
-        );
-        const nearQuiz = findNearestQuizKiosk(
-          this.playerState.x,
-          this.playerState.y,
-          this.playerState.z,
-          this.interiorKiosks,
-        );
-        const nearNpc = findNearestTalkableNpc(
-          this.playerState.x,
-          this.playerState.y,
-          this.playerState.z,
-          this.interiorNpcs,
-          2.75,
-        );
-        if (
-          nearQuiz &&
-          (!nearInt ||
-            Math.hypot(nearQuiz.x - this.playerState.x, nearQuiz.z - this.playerState.z) < 2.2)
-        ) {
-          interactPrompt = {
-            kind: 'quiz_kiosk',
-            label: nearQuiz.allCompleted
-              ? `Review ${nearQuiz.label}`
-              : `${nearQuiz.label} (${nearQuiz.nextSubjectName})`,
-          };
-        } else if (nearNpc && (!nearInt || nearNpc.distance < 1.9)) {
-          interactPrompt = {
-            kind: 'npc_talk',
-            label: `Ngobrol dengan ${nearNpc.npc.name || 'Warga'} (${nearNpc.npc.role || 'Warga'})`,
-          };
-        } else if (nearInt) {
-          interactPrompt = { kind: nearInt.kind, label: nearInt.label };
-        } else if (nearNpc) {
-          interactPrompt = {
-            kind: 'npc_talk',
-            label: `Ngobrol dengan ${nearNpc.npc.name || 'Warga'} (${nearNpc.npc.role || 'Warga'})`,
-          };
+        if (this.playerMode === 'driving') {
+          const gate = this.activeBlueprint.garageGate;
+          if (
+            gate &&
+            activeVehicle &&
+            Math.abs(activeVehicle.y - gate.y) < 2.2 &&
+            Math.hypot(activeVehicle.x - gate.x, activeVehicle.z - (gate.z - 1.2)) <= 3.8
+          ) {
+            interactPrompt = { kind: 'garage_exit', label: 'Keluar Parkiran ke Jalan [E]' };
+          }
+        } else if (this.playerMode === 'on_foot') {
+          const nearInt = findNearestInteriorInteractable(
+            this.playerState.x,
+            this.playerState.y,
+            this.playerState.z,
+            this.activeBlueprint,
+            this.activeInteriorDoors,
+            this.currentInteriorFloor,
+            this.activeElevatorState,
+          );
+          const nearIntVehicle = findNearestInteractableVehicle(
+            this.playerState.x,
+            this.playerState.z,
+            this.vehicles,
+            VEHICLE_INTERACT_RANGE,
+            this.playerState.y,
+            this.activeBlueprint.buildingId,
+          );
+          const nearQuiz = findNearestQuizKiosk(
+            this.playerState.x,
+            this.playerState.y,
+            this.playerState.z,
+            this.interiorKiosks,
+          );
+          const nearNpc = findNearestTalkableNpc(
+            this.playerState.x,
+            this.playerState.y,
+            this.playerState.z,
+            this.interiorNpcs,
+            2.75,
+          );
+          if (
+            nearQuiz &&
+            (!nearInt ||
+              Math.hypot(nearQuiz.x - this.playerState.x, nearQuiz.z - this.playerState.z) < 2.2)
+          ) {
+            interactPrompt = {
+              kind: 'quiz_kiosk',
+              label: nearQuiz.allCompleted
+                ? `Review ${nearQuiz.label}`
+                : `${nearQuiz.label} (${nearQuiz.nextSubjectName})`,
+            };
+          } else if (nearNpc && (!nearInt || nearNpc.distance < 1.9)) {
+            interactPrompt = {
+              kind: 'npc_talk',
+              label: `Ngobrol dengan ${nearNpc.npc.name || 'Warga'} (${nearNpc.npc.role || 'Warga'})`,
+            };
+          } else if (
+            nearIntVehicle &&
+            (!nearInt ||
+              Math.hypot(nearIntVehicle.x - this.playerState.x, nearIntVehicle.z - this.playerState.z) <
+                nearInt.distance)
+          ) {
+            interactPrompt = {
+              kind: 'vehicle',
+              label: `Drive ${nearIntVehicle.label}`,
+            };
+          } else if (nearInt) {
+            const isGarageGate = nearInt.id === this.activeBlueprint.garageGate?.id;
+            interactPrompt = {
+              kind: isGarageGate
+                ? 'garage_exit'
+                : nearInt.kind === 'underground_exit'
+                  ? 'mall_portal'
+                  : nearInt.kind,
+              label: isGarageGate ? 'Keluar Parkiran B1–B3 ke Jalan' : nearInt.label,
+            };
+          } else if (nearIntVehicle) {
+            interactPrompt = {
+              kind: 'vehicle',
+              label: `Drive ${nearIntVehicle.label}`,
+            };
+          } else if (nearNpc) {
+            interactPrompt = {
+              kind: 'npc_talk',
+              label: `Ngobrol dengan ${nearNpc.npc.name || 'Warga'} (${nearNpc.npc.role || 'Warga'})`,
+            };
+          }
         }
       }
     } else if (this.activeTransitTrainId) {
@@ -4872,6 +5432,12 @@ export class UrbanWorldEngine {
           this.playerState.z,
           3.6,
         );
+        const nearMallPortal = findNearestMallTransitPortal(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          1.95,
+        );
         const nearNpc = findNearestTalkableNpc(
           this.playerState.x,
           this.playerState.y,
@@ -4890,6 +5456,18 @@ export class UrbanWorldEngine {
             kind: 'transit_board',
             label: `Naik ${nearTrain.label} (${nearTrain.nextStationName})`,
             dist: Math.hypot(nearTrain.x - this.playerState.x, nearTrain.z - this.playerState.z) * 0.45,
+          });
+        }
+        if (nearMallPortal) {
+          prompts.push({
+            kind: 'mall_portal',
+            label:
+              nearMallPortal.kind === 'mall_to_freedom_up'
+                ? nearMallPortal.escalator.label
+                : nearMallPortal.kind === 'mall_to_station'
+                  ? `Ke Peron ${nearMallPortal.gate.stationName} (${nearMallPortal.gate.stationCode})`
+                  : 'Masuk Grand Mall Bawah Tanah (6 Toko & 7 MRT)',
+            dist: nearMallPortal.distance * 0.85,
           });
         }
         if (nearStation) {
@@ -4943,8 +5521,10 @@ export class UrbanWorldEngine {
           prompts.push({
             kind: 'vehicle',
             label:
-              nearVehicle.kind === 'helicopter'
-                ? `Fly ${nearVehicle.label}`
+              nearVehicle.kind === 'helicopter' ||
+              nearVehicle.kind === 'prop_plane' ||
+              nearVehicle.kind === 'fighter_jet'
+                ? `Terbang ${nearVehicle.label}`
                 : `Drive ${nearVehicle.label}`,
             dist: Math.hypot(nearVehicle.x - this.playerState.x, nearVehicle.z - this.playerState.z),
           });
@@ -4963,6 +5543,20 @@ export class UrbanWorldEngine {
             kind: 'npc_talk',
             label: `Ngobrol dengan ${nearNpc.npc.name || 'Warga'} (${nearNpc.npc.role || 'Warga'})`,
             dist: nearNpc.distance,
+          });
+        }
+        const nearGaragePortal = findNearestGaragePortal(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          CITY_LAYOUT,
+          5.6,
+        );
+        if (nearGaragePortal) {
+          prompts.push({
+            kind: 'garage_enter',
+            label: 'Masuk Parkiran B1–B3',
+            dist: Math.hypot(nearGaragePortal.apronX - this.playerState.x, nearGaragePortal.apronZ - this.playerState.z) * 0.9,
           });
         }
         const nearBillboard = findNearestBillboard(
@@ -4984,14 +5578,25 @@ export class UrbanWorldEngine {
         }
       }
     } else if (this.playerMode === 'driving') {
-      const nearMission = findNearestMissionStart(
-        this.playerState.x,
-        this.playerState.z,
-        this.missionRuntime,
-        5.0,
-      );
-      if (nearMission) {
-        interactPrompt = { kind: 'mission', label: `Start ${nearMission.title}` };
+      const nearPortal =
+        activeVehicle && VEHICLE_SPECS[activeVehicle.kind].domain === 'land'
+          ? findNearestGaragePortal(activeVehicle.x, activeVehicle.y, activeVehicle.z, CITY_LAYOUT, 6.2)
+          : null;
+      if (nearPortal) {
+        interactPrompt = {
+          kind: 'garage_enter',
+          label: 'Masuk Parkiran B1–B3 (Bawa Mobil)',
+        };
+      } else {
+        const nearMission = findNearestMissionStart(
+          this.playerState.x,
+          this.playerState.z,
+          this.missionRuntime,
+          5.0,
+        );
+        if (nearMission) {
+          interactPrompt = { kind: 'mission', label: `Start ${nearMission.title}` };
+        }
       }
     }
 
@@ -5786,7 +6391,10 @@ export class UrbanWorldEngine {
               if (bt.timer >= 0.38 && bt.entrance) {
                 bt.swapped = true;
                 this.transitionFade = 1;
-                this.swapToInterior(bt.entrance, bt.targetFloor);
+                this.swapToInterior(bt.entrance, bt.targetFloor, {
+                  portal: bt.garagePortal,
+                  drivenVehicle: bt.garageDrivenVehicle,
+                });
               }
             } else {
               this.transitionFade = Math.max(0, 1 - (bt.timer - 0.38) / 0.22);
@@ -5802,7 +6410,7 @@ export class UrbanWorldEngine {
               if (bt.timer >= 0.34) {
                 bt.swapped = true;
                 this.transitionFade = 1;
-                this.exitInteriorToCity(bt.rooftopTarget);
+                this.exitInteriorToCity(bt.rooftopTarget, bt.garagePortal, bt.undergroundTarget);
               }
             } else {
               this.transitionFade = Math.max(0, 1 - (bt.timer - 0.34) / 0.22);
@@ -5820,235 +6428,420 @@ export class UrbanWorldEngine {
           stepInteriorDoors(this.activeInteriorDoors, dt);
           this.activeBuiltInterior.syncDoors(this.activeInteriorDoors);
 
-          // Step physically animated 3D Elevator + carry cabin passengers smoothly
-          let ridingInElevator = false;
           const elevBlueprint = this.activeBlueprint.elevators[0];
-          if (this.activeElevatorState && elevBlueprint) {
-            const wasInCabin = isPointInElevatorCabin(
+          const isNightOrDuskInt = this.timeOfDay === 'malam' || this.timeOfDay === 'sore';
+
+          if (this.playerMode === 'driving') {
+            if (this.activeElevatorState && elevBlueprint) {
+              stepElevatorRuntime(this.activeElevatorState, dt, elevBlueprint.floors);
+              this.activeBuiltInterior.syncElevator(this.activeElevatorState);
+            }
+            this.playerState.elapsedTime += dt;
+            const activeV = this.getActiveVehicle();
+            if (activeV && activeV.parkedInteriorBuildingId === this.activeBlueprint.buildingId) {
+              const upgrades = this.progression.vehicleUpgrades[activeV.kind];
+              const spec = getUpgradedVehicleSpec(activeV.kind, upgrades);
+              const prevX = activeV.x;
+              const prevZ = activeV.z;
+              const col = stepInteriorVehiclePhysics(
+                activeV,
+                this.drivingInput,
+                dt,
+                this.activeBlueprint,
+                this.activeInteriorDoors,
+                this.activeElevatorState,
+                upgrades,
+              );
+              resolveVehiclesPairwise(this.vehicles);
+              if (col.collided && col.impactSpeed > 4.5) {
+                this.cameraTrauma = Math.min(1, this.cameraTrauma + Math.min(0.45, col.impactSpeed / 22));
+                this.audio.playCollision(col.impactSpeed / 22);
+                this.spawnImpactParticles(activeV.x, activeV.y + 0.3, activeV.z, 4);
+              }
+              this.playerState.x = activeV.x;
+              this.playerState.y = activeV.y;
+              this.playerState.z = activeV.z;
+              this.playerState.yaw = activeV.yaw;
+              this.playerState.speed = Math.abs(activeV.speed);
+              const stepDist = Math.hypot(activeV.x - prevX, activeV.z - prevZ);
+              this.playerState.distanceWalked += stepDist;
+              this.progression.totalDistance += stepDist;
+              this.currentInteriorFloor = col.floorInfo.currentFloor;
+              if (this.currentInteriorFloor !== this.prevInteriorFloor) {
+                this.prevInteriorFloor = this.currentInteriorFloor;
+                this.activeBuiltInterior.syncVisibleFloorWindow(this.currentInteriorFloor);
+                recordVisitedBuilding(
+                  this.explorationTracker,
+                  this.activeBlueprint.buildingId,
+                  this.currentInteriorFloor,
+                );
+                this.showActivityToast(`${formatFloorLabel(this.currentInteriorFloor)} · Parkiran Bawah Tanah`);
+              }
+
+              const openRider = Boolean(spec.openRider || spec.isMotorcycle);
+              if (openRider) {
+                const seat = computeVehicleSeatWorldPos(activeV);
+                stepCharacterAnimRuntime(
+                  this.playerAnimRuntime,
+                  {
+                    speed: Math.abs(activeV.speed),
+                    vy: 0,
+                    grounded: true,
+                    isSprinting: false,
+                    isMoving: Math.abs(activeV.speed) > 0.4,
+                    isDriving: true,
+                    isMotorcycle: Boolean(spec.isMotorcycle),
+                    onStairs: false,
+                    elapsedTime: this.playerState.elapsedTime,
+                  },
+                  dt,
+                );
+                applyArticulatedPoseToRig(
+                  this.playerRig,
+                  this.playerAnimRuntime.pose,
+                  seat.x,
+                  seat.y - 0.55,
+                  seat.z,
+                  activeV.yaw,
+                  seat.y - 0.55,
+                  1,
+                );
+                this.playerRig.root.visible = true;
+                this.playerRig.root.rotation.z = activeV.leanAngle;
+              } else {
+                this.playerRig.root.visible = false;
+              }
+
+              this.audio.updateEngineSound(true, Math.abs(activeV.speed), spec.maxSpeed);
+              this.updateDrivingCamera(activeV, dt);
+            } else {
+              this.playerMode = 'on_foot';
+              this.activeVehicleId = null;
+              this.playerRig.root.visible = true;
+              document.body.dataset.mode = 'on_foot';
+            }
+          } else if (this.playerMode === 'entering') {
+            if (this.activeElevatorState && elevBlueprint) {
+              stepElevatorRuntime(this.activeElevatorState, dt, elevBlueprint.floors);
+              this.activeBuiltInterior.syncElevator(this.activeElevatorState);
+            }
+            this.playerState.elapsedTime += dt;
+            this.transitionTimer += transitionDt;
+            const t = Math.min(1, this.transitionTimer / this.transitionDuration);
+            const ease = 1 - Math.pow(1 - t, 3);
+            const hop = Math.sin(t * Math.PI) * 0.22;
+            this.playerState.x =
+              this.transitionStartPos.x + (this.transitionEndPos.x - this.transitionStartPos.x) * ease;
+            this.playerState.z =
+              this.transitionStartPos.z + (this.transitionEndPos.z - this.transitionStartPos.z) * ease;
+            this.playerState.y =
+              this.transitionStartPos.y +
+              (this.transitionEndPos.y - this.transitionStartPos.y) * ease +
+              hop;
+            this.playerState.yaw =
+              this.transitionStartPos.yaw +
+              shortestAngleDelta(this.transitionStartPos.yaw, this.transitionEndPos.yaw) * ease;
+
+            this.playerRig.root.position.set(this.playerState.x, this.playerState.y, this.playerState.z);
+            this.playerRig.root.rotation.y = this.playerState.yaw;
+
+            const activeV = this.getActiveVehicle();
+            if (activeV) {
+              const vSpec = VEHICLE_SPECS[activeV.kind];
+              const openRider = Boolean(vSpec.openRider || vSpec.isMotorcycle);
+              if (t >= 0.72 && !openRider) {
+                this.playerRig.root.visible = false;
+              }
+              this.updateDrivingCamera(activeV, dt);
+            }
+            if (t >= 1) {
+              this.playerMode = 'driving';
+              document.body.dataset.mode = 'driving';
+              this.pushHudSnapshot(true);
+            }
+          } else if (this.playerMode === 'exiting') {
+            if (this.activeElevatorState && elevBlueprint) {
+              stepElevatorRuntime(this.activeElevatorState, dt, elevBlueprint.floors);
+              this.activeBuiltInterior.syncElevator(this.activeElevatorState);
+            }
+            this.playerState.elapsedTime += dt;
+            this.transitionTimer += transitionDt;
+            const t = Math.min(1, this.transitionTimer / this.transitionDuration);
+            const ease = 1 - Math.pow(1 - t, 3);
+            const hop = Math.sin(t * Math.PI) * 0.28;
+            this.playerState.x =
+              this.transitionStartPos.x + (this.transitionEndPos.x - this.transitionStartPos.x) * ease;
+            this.playerState.z =
+              this.transitionStartPos.z + (this.transitionEndPos.z - this.transitionStartPos.z) * ease;
+            this.playerState.y =
+              this.transitionStartPos.y +
+              (this.transitionEndPos.y - this.transitionStartPos.y) * ease +
+              hop;
+            this.playerState.yaw = this.transitionEndPos.yaw;
+            this.playerRig.root.visible = true;
+            this.playerRig.root.position.set(this.playerState.x, this.playerState.y, this.playerState.z);
+            this.playerRig.root.rotation.set(0, this.playerState.yaw, 0);
+            const floorInfo = getInteriorFloorAndCeilingAt(
               this.playerState.x,
               this.playerState.y,
               this.playerState.z,
-              elevBlueprint,
-              this.activeElevatorState.currentY,
-              0.2,
+              this.activeBlueprint,
+              this.activeElevatorState,
             );
-            const elevEvents = stepElevatorRuntime(this.activeElevatorState, dt, elevBlueprint.floors);
-            this.activeBuiltInterior.syncElevator(this.activeElevatorState);
-            if (elevEvents.arrivedFloor !== null) {
-              this.audio.playElevatorChime();
-              if (wasInCabin) {
-                const arrived = elevEvents.arrivedFloor;
-                const arrivedSlab = this.activeBlueprint.floorSlabs.find(
-                  (s) => s.floorNumber === arrived,
-                );
-                if (arrived < 0) {
-                  this.showActivityToast(`Arrived: ${formatFloorLabel(arrived)} · Parking`);
-                } else if (arrived === this.activeBlueprint.floorsCount && arrivedSlab?.hasOpenSky) {
-                  this.showActivityToast(`Arrived: Floor ${arrived} · Open-Air Skydeck`);
-                } else {
-                  this.showActivityToast(`Arrived: ${formatFloorLabel(arrived)}`);
-                }
-              }
-            }
-            if (wasInCabin) {
-              ridingInElevator = true;
-              this.playerState.y = this.activeElevatorState.currentY;
-              this.playerState.vy = 0;
+            this.updateInteriorCamera(dt, floorInfo);
+            if (t >= 1) {
+              this.playerMode = 'on_foot';
+              this.activeVehicleId = null;
+              this.playerState.speed = 0;
+              this.playerState.vx = 0;
+              this.playerState.vz = 0;
+              this.playerState.y = floorInfo.floorY;
               this.playerState.grounded = true;
+              this.currentInteriorFloor = floorInfo.currentFloor;
+              document.body.dataset.mode = 'on_foot';
+              this.pushHudSnapshot(true);
             }
-          }
-
-          const prevX = this.playerState.x;
-          const prevZ = this.playerState.z;
-          const prevY = this.playerState.y;
-          const prevYaw = this.playerState.yaw;
-
-          let res: ReturnType<typeof stepInteriorPlayerPhysics>;
-          if (this.activeSitSpot) {
-            this.input.jumpJustPressed = false;
-            this.playerState.elapsedTime += dt;
-            this.playerState.speed = 0;
-            this.playerState.isMoving = false;
-            res = {
-              jumped: false,
-              landed: false,
-              floorInfo: getInteriorFloorAndCeilingAt(
+          } else {
+            // Step physically animated 3D Elevator + carry cabin passengers smoothly
+            let ridingInElevator = false;
+            if (this.activeElevatorState && elevBlueprint) {
+              const wasInCabin = isPointInElevatorCabin(
                 this.playerState.x,
                 this.playerState.y,
                 this.playerState.z,
+                elevBlueprint,
+                this.activeElevatorState.currentY,
+                0.2,
+              );
+              const elevEvents = stepElevatorRuntime(this.activeElevatorState, dt, elevBlueprint.floors);
+              this.activeBuiltInterior.syncElevator(this.activeElevatorState);
+              if (elevEvents.arrivedFloor !== null) {
+                this.audio.playElevatorChime();
+                if (wasInCabin) {
+                  const arrived = elevEvents.arrivedFloor;
+                  const arrivedSlab = this.activeBlueprint.floorSlabs.find(
+                    (s) => s.floorNumber === arrived,
+                  );
+                  if (arrived < 0) {
+                    this.showActivityToast(`Arrived: ${formatFloorLabel(arrived)} · Parking`);
+                  } else if (arrived === this.activeBlueprint.floorsCount && arrivedSlab?.hasOpenSky) {
+                    this.showActivityToast(`Arrived: Floor ${arrived} · Open-Air Skydeck`);
+                  } else {
+                    this.showActivityToast(`Arrived: ${formatFloorLabel(arrived)}`);
+                  }
+                }
+              }
+              if (wasInCabin) {
+                ridingInElevator = true;
+                this.playerState.y = this.activeElevatorState.currentY;
+                this.playerState.vy = 0;
+                this.playerState.grounded = true;
+              }
+            }
+
+            const prevX = this.playerState.x;
+            const prevZ = this.playerState.z;
+            const prevY = this.playerState.y;
+            const prevYaw = this.playerState.yaw;
+
+            let res: ReturnType<typeof stepInteriorPlayerPhysics>;
+            if (this.activeSitSpot) {
+              this.input.jumpJustPressed = false;
+              this.playerState.elapsedTime += dt;
+              this.playerState.speed = 0;
+              this.playerState.isMoving = false;
+              res = {
+                jumped: false,
+                landed: false,
+                floorInfo: getInteriorFloorAndCeilingAt(
+                  this.playerState.x,
+                  this.playerState.y,
+                  this.playerState.z,
+                  this.activeBlueprint,
+                  this.activeElevatorState,
+                ),
+              };
+            } else {
+              res = stepInteriorPlayerPhysics(
+                this.playerState,
+                this.input,
+                dt,
                 this.activeBlueprint,
+                this.activeInteriorDoors,
                 this.activeElevatorState,
-              ),
-            };
-          } else {
-            res = stepInteriorPlayerPhysics(
-              this.playerState,
-              this.input,
-              dt,
-              this.activeBlueprint,
-              this.activeInteriorDoors,
-              this.activeElevatorState,
-            );
-          }
-
-          if (ridingInElevator && this.activeElevatorState) {
-            this.playerState.y = this.activeElevatorState.currentY;
-            this.playerState.grounded = true;
-            res.floorInfo.currentFloor = this.activeElevatorState.currentFloor;
-            res.floorInfo.floorY = this.activeElevatorState.currentY;
-            res.floorInfo.ceilingY = this.activeElevatorState.currentY + 3.4;
-          }
-
-          this.input.jumpJustPressed = false;
-          this.currentInteriorFloor = res.floorInfo.currentFloor;
-          this.prevOnStairs = res.floorInfo.onStairs;
-
-          const intCity = this.activeEntrance
-            ? getCityAt(this.activeEntrance.doorX, this.activeEntrance.doorZ, CITY_LAYOUT)
-            : getCityAt(this.playerState.x, this.playerState.z, CITY_LAYOUT);
-          stepInteriorNpcs(
-            this.interiorNpcs,
-            dt,
-            this.playerState.x,
-            this.playerState.y,
-            this.playerState.z,
-            this.activeBlueprint,
-            this.activeInteriorDoors,
-            this.interiorKiosks,
-            {
-              cityName: intCity.name,
-              districtName: this.activeBlueprint.name,
-              buildingName: this.activeBlueprint.name,
-              weather: this.weather,
-              timeOfDay: this.timeOfDay,
-            },
-          );
-          if (!this.activeSitSpot && !ridingInElevator) {
-            resolvePlayerVsNpcs(this.playerState, this.interiorNpcs, NPC_RADIUS, {
-              playerYieldWeight: 0.15,
-            });
-          }
-          const distinctFloorCount = new Set(
-            this.activeBlueprint.floorSlabs.map((s) => s.floorNumber),
-          ).size;
-          const cullIntNpcByFloor = distinctFloorCount > 4;
-          for (let i = 0; i < this.interiorNpcs.length; i++) {
-            const npc = this.interiorNpcs[i];
-            const rig = this.interiorNpcRigs[i];
-            const fl = npc.floorNumber ?? 1;
-            const visible =
-              !cullIntNpcByFloor ||
-              areInteriorFloorsAdjacentOrSame(this.activeBlueprint, fl, this.currentInteriorFloor);
-            rig.root.visible = visible;
-            if (visible) {
-              const distSq = (npc.x - this.playerState.x) ** 2 + (npc.z - this.playerState.z) ** 2;
-              animateNpcRig(
-                rig,
-                npc,
-                this.worldElapsed,
-                Boolean(npc.isTalkingToPlayer || (Math.abs(npc.y - this.playerState.y) < 1.6 && distSq < 81)),
               );
             }
-          }
-          this.progression.totalDistance += Math.hypot(
-            this.playerState.x - prevX,
-            this.playerState.z - prevZ,
-          );
 
-          if (this.currentInteriorFloor !== this.prevInteriorFloor) {
-            this.prevInteriorFloor = this.currentInteriorFloor;
-            this.activeBuiltInterior.syncVisibleFloorWindow(this.currentInteriorFloor);
-            recordVisitedBuilding(
-              this.explorationTracker,
-              this.activeBlueprint.buildingId,
-              this.currentInteriorFloor,
-            );
-            if (res.floorInfo.hasOpenSky) {
-              this.showActivityToast(`Floor ${this.currentInteriorFloor} · Open-Air Skydeck!`);
+            if (ridingInElevator && this.activeElevatorState) {
+              this.playerState.y = this.activeElevatorState.currentY;
+              this.playerState.grounded = true;
+              res.floorInfo.currentFloor = this.activeElevatorState.currentFloor;
+              res.floorInfo.floorY = this.activeElevatorState.currentY;
+              res.floorInfo.ceilingY = this.activeElevatorState.currentY + 3.4;
             }
-          }
 
-          // Open-Air Rooftop Skyline visibility: reveal city skyline, sky life & time-of-day sky on highest Skydeck
-          if (res.floorInfo.hasOpenSky) {
-            if (!this.builtCity.group.visible) {
-              this.builtCity.group.visible = true;
-            }
-            this.skyLifeRig.group.visible = true;
-            stepSkyLifeState(this.skyLifeState, dt);
-            this.skyLifeRig.update(this.skyLifeState);
-            this.builtCity.updateEnvironment(
-              this.worldElapsed,
+            this.input.jumpJustPressed = false;
+            this.currentInteriorFloor = res.floorInfo.currentFloor;
+            this.prevOnStairs = res.floorInfo.onStairs;
+
+            const intCity = this.activeEntrance
+              ? getCityAt(this.activeEntrance.doorX, this.activeEntrance.doorZ, CITY_LAYOUT)
+              : getCityAt(this.playerState.x, this.playerState.z, CITY_LAYOUT);
+            stepInteriorNpcs(
+              this.interiorNpcs,
+              dt,
               this.playerState.x,
+              this.playerState.y,
               this.playerState.z,
+              this.activeBlueprint,
+              this.activeInteriorDoors,
+              this.interiorKiosks,
+              {
+                cityName: intCity.name,
+                districtName: this.activeBlueprint.name,
+                buildingName: this.activeBlueprint.name,
+                weather: this.weather,
+                timeOfDay: this.timeOfDay,
+              },
             );
-            this.updateTimeOfDayLighting(dt);
-          } else {
-            this.skyLifeRig.group.visible = false;
-            if (this.builtCity.group.visible) {
-              this.builtCity.group.visible = false;
-              (this.scene.background as THREE.Color).setHex(0x131822);
-              const fog = this.scene.fog as THREE.FogExp2;
-              fog.color.setHex(0x131822);
-              fog.density = 0;
-              this.sunLight.intensity = 0.22;
-              this.hemiLight.color.setHex(this.activeBlueprint.ambientColor);
-              this.hemiLight.groundColor.setHex(0x475569);
-              this.hemiLight.intensity = 0.92;
-              this.scene.environmentIntensity = 0.55;
-              this.renderer.toneMappingExposure = 1.12;
+            if (!this.activeSitSpot && !ridingInElevator) {
+              resolvePlayerVsNpcs(this.playerState, this.interiorNpcs, NPC_RADIUS, {
+                playerYieldWeight: 0.15,
+              });
+            }
+            const distinctFloorCount = new Set(
+              this.activeBlueprint.floorSlabs.map((s) => s.floorNumber),
+            ).size;
+            const cullIntNpcByFloor = distinctFloorCount > 4;
+            for (let i = 0; i < this.interiorNpcs.length; i++) {
+              const npc = this.interiorNpcs[i];
+              const rig = this.interiorNpcRigs[i];
+              const fl = npc.floorNumber ?? 1;
+              const visible =
+                !cullIntNpcByFloor ||
+                areInteriorFloorsAdjacentOrSame(this.activeBlueprint, fl, this.currentInteriorFloor);
+              rig.root.visible = visible;
+              if (visible) {
+                const distSq = (npc.x - this.playerState.x) ** 2 + (npc.z - this.playerState.z) ** 2;
+                animateNpcRig(
+                  rig,
+                  npc,
+                  this.worldElapsed,
+                  Boolean(npc.isTalkingToPlayer || (Math.abs(npc.y - this.playerState.y) < 1.6 && distSq < 81)),
+                );
+              }
+            }
+            this.progression.totalDistance += Math.hypot(
+              this.playerState.x - prevX,
+              this.playerState.z - prevZ,
+            );
+
+            if (this.currentInteriorFloor !== this.prevInteriorFloor) {
+              this.prevInteriorFloor = this.currentInteriorFloor;
+              this.activeBuiltInterior.syncVisibleFloorWindow(this.currentInteriorFloor);
+              recordVisitedBuilding(
+                this.explorationTracker,
+                this.activeBlueprint.buildingId,
+                this.currentInteriorFloor,
+              );
+              if (res.floorInfo.hasOpenSky) {
+                this.showActivityToast(`Floor ${this.currentInteriorFloor} · Open-Air Skydeck!`);
+              }
+            }
+
+            // Open-Air Rooftop Skyline visibility: reveal city skyline, sky life & time-of-day sky on highest Skydeck
+            if (res.floorInfo.hasOpenSky) {
+              if (!this.builtCity.group.visible) {
+                this.builtCity.group.visible = true;
+              }
+              this.skyLifeRig.group.visible = true;
+              stepSkyLifeState(this.skyLifeState, dt);
+              this.skyLifeRig.update(this.skyLifeState);
+              this.builtCity.updateEnvironment(
+                this.worldElapsed,
+                this.playerState.x,
+                this.playerState.z,
+              );
+              this.updateTimeOfDayLighting(dt);
+            } else {
+              this.skyLifeRig.group.visible = false;
+              if (this.builtCity.group.visible) {
+                this.builtCity.group.visible = false;
+                (this.scene.background as THREE.Color).setHex(0x131822);
+                const fog = this.scene.fog as THREE.FogExp2;
+                fog.color.setHex(0x131822);
+                fog.density = 0;
+                this.sunLight.intensity = 0.22;
+                this.hemiLight.color.setHex(this.activeBlueprint.ambientColor);
+                this.hemiLight.groundColor.setHex(0x475569);
+                this.hemiLight.intensity = 0.92;
+                this.scene.environmentIntensity = 0.55;
+                this.renderer.toneMappingExposure = 1.12;
+              }
+            }
+
+            if (res.jumped) this.audio.playJump();
+            if (res.landed) this.audio.playLand();
+            this.audio.updateFootsteps(
+              this.playerState.gaitPhase,
+              this.playerState.grounded,
+              this.playerState.isMoving,
+              this.playerState.isSprinting,
+            );
+            this.audio.updateEngineSound(false, 0, 1);
+
+            const dy = this.playerState.y - prevY;
+            const stairDir: 'up' | 'down' | 'none' =
+              !res.floorInfo.onStairs ? 'none' : dy > 0.008 ? 'up' : dy < -0.008 ? 'down' : 'none';
+            const turnDeltaYaw = shortestAngleDelta(prevYaw, this.playerState.yaw) / Math.max(0.001, dt);
+            stepCharacterAnimRuntime(
+              this.playerAnimRuntime,
+              {
+                speed: this.playerState.speed,
+                vy: this.playerState.vy,
+                grounded: this.playerState.grounded,
+                isSprinting: this.playerState.isSprinting,
+                isMoving: this.playerState.isMoving,
+                isDriving: false,
+                onStairs: res.floorInfo.onStairs,
+                stairDirection: stairDir,
+                turnDeltaYaw,
+                inElevator: ridingInElevator,
+                sitting: Boolean(this.activeSitSpot),
+                elapsedTime: this.playerState.elapsedTime,
+              },
+              dt,
+            );
+            applyArticulatedPoseToRig(
+              this.playerRig,
+              this.playerAnimRuntime.pose,
+              this.playerState.x,
+              this.playerState.y,
+              this.playerState.z,
+              this.playerState.yaw,
+              res.floorInfo.floorY,
+              this.playerState.squashY,
+            );
+            this.prevPlayerY = this.playerState.y;
+            this.prevPlayerYaw = this.playerState.yaw;
+
+            if (this.previewMode === 'customize') {
+              this.updateCustomizePreviewCamera(dt);
+            } else {
+              this.updateInteriorCamera(dt, res.floorInfo);
             }
           }
 
-          if (res.jumped) this.audio.playJump();
-          if (res.landed) this.audio.playLand();
-          this.audio.updateFootsteps(
-            this.playerState.gaitPhase,
-            this.playerState.grounded,
-            this.playerState.isMoving,
-            this.playerState.isSprinting,
-          );
-          this.audio.updateEngineSound(false, 0, 1);
-
-          const dy = this.playerState.y - prevY;
-          const stairDir: 'up' | 'down' | 'none' =
-            !res.floorInfo.onStairs ? 'none' : dy > 0.008 ? 'up' : dy < -0.008 ? 'down' : 'none';
-          const turnDeltaYaw = shortestAngleDelta(prevYaw, this.playerState.yaw) / Math.max(0.001, dt);
-          stepCharacterAnimRuntime(
-            this.playerAnimRuntime,
-            {
-              speed: this.playerState.speed,
-              vy: this.playerState.vy,
-              grounded: this.playerState.grounded,
-              isSprinting: this.playerState.isSprinting,
-              isMoving: this.playerState.isMoving,
-              isDriving: false,
-              onStairs: res.floorInfo.onStairs,
-              stairDirection: stairDir,
-              turnDeltaYaw,
-              inElevator: ridingInElevator,
-              sitting: Boolean(this.activeSitSpot),
-              elapsedTime: this.playerState.elapsedTime,
-            },
-            dt,
-          );
-          applyArticulatedPoseToRig(
-            this.playerRig,
-            this.playerAnimRuntime.pose,
-            this.playerState.x,
-            this.playerState.y,
-            this.playerState.z,
-            this.playerState.yaw,
-            res.floorInfo.floorY,
-            this.playerState.squashY,
-          );
-          this.prevPlayerY = this.playerState.y;
-          this.prevPlayerYaw = this.playerState.yaw;
-
-          if (this.previewMode === 'customize') {
-            this.updateCustomizePreviewCamera(dt);
-          } else {
-            this.updateInteriorCamera(dt, res.floorInfo);
+          for (let i = 0; i < this.vehicles.length; i++) {
+            const v = this.vehicles[i];
+            const rig = this.vehicleRigs[i];
+            const inHere = v.parkedInteriorBuildingId === this.activeBlueprint.buildingId;
+            rig.root.visible = inHere;
+            if (inHere) {
+              animateVehicleRig(rig, v, this.missionRuntime.wantedLevel, isNightOrDuskInt);
+            }
           }
+
           this.pushHudSnapshot(false);
         } else {
           // Outdoor City Gameplay
@@ -6069,7 +6862,7 @@ export class UrbanWorldEngine {
             this.playerState.z,
           );
           stepTrains(this.trains, dt);
-          this.transitRig.updateTrains(this.trains, this.worldElapsed);
+          this.transitRig.updateTrains(this.trains, this.worldElapsed, this.playerState.y);
 
           if (this.activeTransitTrainId) {
             const ridingTrain = this.trains.find((t) => t.id === this.activeTransitTrainId);
@@ -6731,12 +7524,18 @@ export class UrbanWorldEngine {
           for (let i = 0; i < this.vehicles.length; i++) {
             const v = this.vehicles[i];
             const rig = this.vehicleRigs[i];
+            if (v.parkedInteriorBuildingId) {
+              rig.root.visible = false;
+              continue;
+            }
             const dx = v.x - this.playerState.x;
             const dz = v.z - this.playerState.z;
             const isImportant =
               v.occupant === 'player' ||
               v.id === 'veh_player_garage' ||
               v.kind === 'helicopter' ||
+              v.kind === 'prop_plane' ||
+              v.kind === 'fighter_jet' ||
               (v.isPolice && this.missionRuntime.wantedLevel > 0);
             const visible = isImportant || dx * dx + dz * dz <= vehCullDistSq;
             rig.root.visible = visible;

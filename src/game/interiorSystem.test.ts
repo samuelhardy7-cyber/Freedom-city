@@ -532,4 +532,42 @@ test('ALL 191 buildings feature working universal elevators (B3..Top) and 3 base
   assert.equal(areInteriorFloorsAdjacentOrSame(mallBp, -3, -2), true);
 });
 
+import { buildInteriorScene } from './interiorBuilder.ts';
+
+test('Zoo Oceanarium (zoo_oceanarium) builds a walkable 360° underwater glass tunnel, 2F pelagic gallery, B1-B3 parking, and animated marine scene', () => {
+  const ocnEnt = CITY_LAYOUT.entrances.find((e) => e.buildingId === 'zoo_oceanarium');
+  assert.ok(ocnEnt, 'Expected zoo_oceanarium entrance in CITY_LAYOUT.entrances');
+  const bp = createInteriorBlueprintForEntrance(ocnEnt);
+  const doors = createInteriorDoorStates(bp);
+
+  assert.equal(bp.floorsCount, 2);
+  assert.equal(bp.elevators[0]?.floors.length, 5); // B3, B2, B1, 1F, 2F
+
+  // Dry central tunnel along z = -6..7.6 is cleanly walkable on Floor 1
+  for (const tz of [-6.0, -3.5, 0.5, 4.0, 7.6]) {
+    const col = resolveInteriorCollision(0, tz, PLAYER_RADIUS, 0, PLAYER_HEIGHT, bp, doors);
+    assert.equal(col.collided, false, `Oceanarium central tunnel z=${tz} must be walkable`);
+  }
+
+  // East & West panoramic glass walls allow indoor camera unobstructed sightlines
+  const tankGlass = bp.walls.filter((w) => w.id.startsWith('ocn_tank_') && w.kind === 'glass');
+  assert.equal(tankGlass.length, 6);
+  assert.ok(tankGlass.every((w) => w.blocksCamera === false));
+
+  // Floor 2 mezzanine leaves tank wells open downward while supporting visitor promenade
+  const f2Center = getInteriorFloorAndCeilingAt(0, 4.2, 5.6, bp);
+  assert.equal(f2Center.currentFloor, 2);
+
+  // Build full 3D scene in Node and tick aquarium update loop cleanly
+  const built = buildInteriorScene(bp, null, false);
+  try {
+    assert.equal(typeof built.update, 'function', 'zoo_oceanarium must provide animated aquarium update hook');
+    built.update?.(1.5);
+    assert.ok(built.floorGroups.has(1));
+    assert.ok(built.floorGroups.has(2));
+  } finally {
+    built.dispose();
+  }
+});
+
 

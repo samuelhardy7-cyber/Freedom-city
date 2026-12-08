@@ -1,6 +1,8 @@
 import type { CityId, CityZoneSpec, ColliderBox } from './types.ts';
 import {
   clampUndergroundMallCamera,
+  getMallFloorIndexAtY,
+  getMallZoneForFloor,
   isInsideUndergroundMall3D,
   isPassingUndergroundMallArchway,
   isPointInUndergroundMall,
@@ -1453,7 +1455,7 @@ export function resolveTunnelWallCollision(
 
     // Keep player inside MRT underground platform bounds when walking on MRT station platform
     // (leaving walk-through archways between MRT-LB, Grand Mall Bawah Tanah, and MRT-BM wide open!)
-    const inMallArch = isPassingUndergroundMallArchway(nx, nz, radius);
+    const inMallArch = isPassingUndergroundMallArchway(nx, nz, radius, y);
     const inMallBody = isPointInUndergroundMall(nx, nz);
     for (let i = 0; i < RAIL_STATIONS.length; i++) {
       const st = RAIL_STATIONS[i];
@@ -1577,10 +1579,12 @@ export function getTransitZoneAt(
   z: number,
 ): { kind: 'road_tunnel' | 'mrt_station' | 'mrt_tunnel' | 'lrt_station' | 'ka_tunnel' | 'underground_mall'; label: string } | null {
   if (y < -0.8) {
-    if (isInsideUndergroundMall3D(x, y, z) && !isPassingUndergroundMallArchway(x, z, 0.05)) {
+    if (isInsideUndergroundMall3D(x, y, z) && !isPassingUndergroundMallArchway(x, z, 0.05, y)) {
+      const floorNum = getMallFloorIndexAtY(y);
+      const zone = getMallZoneForFloor(floorNum);
       return {
         kind: 'underground_mall',
-        label: 'Grand Mall Bawah Tanah · Hub 7 MRT',
+        label: `Grand Mall Chengdu · B${floorNum} (${zone.shortLabel})`,
       };
     }
     for (const t of ROAD_TUNNELS) {
@@ -1592,14 +1596,21 @@ export function getTransitZoneAt(
     }
     for (const st of RAIL_STATIONS) {
       if (st.mode !== 'mrt') continue;
-      if (Math.abs(x - st.platformX) <= 17 && Math.abs(z - st.platformZ) <= 17 && y <= MRT_CEILING_Y + 1) {
+      if (
+        Math.abs(x - st.platformX) <= 17 &&
+        Math.abs(z - st.platformZ) <= 17 &&
+        y >= MRT_TRACK_Y - 1.5 &&
+        y <= MRT_CEILING_Y + 1
+      ) {
         return { kind: 'mrt_station', label: `${st.name} (Bawah Tanah)` };
       }
     }
     if (isInsideUndergroundMall3D(x, y, z)) {
+      const floorNum = getMallFloorIndexAtY(y);
+      const zone = getMallZoneForFloor(floorNum);
       return {
         kind: 'underground_mall',
-        label: 'Grand Mall Bawah Tanah · Hub 7 MRT',
+        label: `Grand Mall Chengdu · B${floorNum} (${zone.shortLabel})`,
       };
     }
     if (y <= MRT_CEILING_Y + 0.5) {

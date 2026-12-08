@@ -74,6 +74,7 @@ interface GameHudProps {
   onOpenEmotes: () => void;
   onOpenSocial: () => void;
   onOpenSessionModal: () => void;
+  onOpenWorldMap?: () => void;
   onInteract: () => void;
   onMissionAction: () => void;
   onTriggerEmote: (emote: EmoteKind) => void;
@@ -147,6 +148,7 @@ export const GameHud: FC<GameHudProps> = ({
   onOpenEmotes,
   onOpenSocial,
   onOpenSessionModal,
+  onOpenWorldMap,
   onInteract,
   onMissionAction,
   onTriggerEmote,
@@ -1181,9 +1183,11 @@ export const GameHud: FC<GameHudProps> = ({
           <div className="flex flex-col items-end gap-1.5">
             <CityMinimap
               playerX={snapshot.playerX}
+              playerY={snapshot.playerY}
               playerZ={snapshot.playerZ}
               cameraYaw={snapshot.cameraYaw}
               wantedLevel={snapshot.wantedLevel}
+              districtName={snapshot.districtName}
               activeMission={snapshot.activeMission}
               availableMissions={snapshot.availableMissions}
               trafficMarkers={snapshot.trafficMarkers}
@@ -1191,6 +1195,7 @@ export const GameHud: FC<GameHudProps> = ({
               selfGroupId={selfGroupId}
               showGroupMarkers={showGroupMarkers}
               compact={joyMetrics.compactLandscape}
+              onOpenAtlas={onOpenWorldMap}
             />
 
             {/* Garage, Style, Reward Shop, Social & Classroom Session Quick Buttons */}
@@ -1292,8 +1297,8 @@ export const GameHud: FC<GameHudProps> = ({
         >
           <div
             data-testid="activity-toast"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/45 px-3 py-1 text-[11px] sm:text-xs font-semibold text-emerald-300 shadow-lg backdrop-blur-sm"
-            style={{ backgroundColor: 'rgba(15, 23, 42, 0.92)' }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/45 px-3 py-1 text-[11px] sm:text-xs font-semibold text-emerald-300 shadow-lg"
+            style={{ backgroundColor: 'rgba(15, 23, 42, 0.94)' }}
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             <span className="truncate max-w-[75vw] sm:max-w-md">{snapshot.activityToast}</span>

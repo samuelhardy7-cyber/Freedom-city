@@ -41,6 +41,7 @@ import {
   isOnZooDryLand,
   isPointOverExpandedDryLand,
   NEW_CIVIC_MILITARY_ISLAND,
+  ZOO_OCEANARIUM_PLAZA,
 } from './islandExpansion.ts';
 import { getZooEnclosureColliders } from './zooSystem.ts';
 
@@ -1234,6 +1235,23 @@ function createCityLayout(): CityLayout {
     { x: -320.2, z: 149.2, rotY: Math.PI, kind: 'crosswalk', label: 'ZEBRA CROSS' },
     { x: -293.8, z: 184.2, rotY: -Math.PI * 0.5, kind: 'stop', label: 'STOP' },
     { x: -358.2, z: 219.2, rotY: Math.PI * 0.5, kind: 'stop', label: 'STOP' },
+    // Liberty SW & Pulau Cendekia Directional Gantries guiding to Zoo & Underwater Oceanarium
+    {
+      x: -84,
+      z: 66.0,
+      rotY: 0,
+      kind: 'highway_dir',
+      label: '↓ KEBUN BINATANG & OSEANARIUM BAWAH LAUT',
+      sublabel: 'AKSES OVERPASS SATWA DI BELOKAN KANAN (Z=82)',
+    },
+    {
+      x: -288,
+      z: 147.0,
+      rotY: 0,
+      kind: 'highway_dir',
+      label: '↑ KEBUN BINATANG & OSEANARIUM →',
+      sublabel: 'JEMBATAN PEJALAN KAKI TIMUR KE TAMAN MARGASATWA',
+    },
   ];
   signSpots.forEach((sp, i) => {
     const sy = isOnNewCivicMilitaryIsland(sp.x, sp.z) ? NEW_CIVIC_MILITARY_ISLAND.groundY : SIDEWALK_HEIGHT;
@@ -4595,9 +4613,10 @@ function createCityLayout(): CityLayout {
   pushCollider(colliders, 'sea_c1_n_e', 51.0, -95.2, 87.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_n_w1', -43.0, -95.2, 71.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_n_w2', -92.0, -95.2, 6.0, 0.8, 0, 4, 'barrier', false);
-  // City 1 West & South coast (West split around z=-7..7 for West Nusantara Bridge; South split around x=-7..7)
+  // City 1 West & South coast (West split around z=-7..7 for Bridge and z=78.5..85.5 for Zoo Overpass; South split around x=-7..7)
   pushCollider(colliders, 'sea_c1_w_n', -95.5, -51.25, 0.8, 88.5, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c1_w_s', -95.5, 51.25, 0.8, 88.5, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c1_w_s1', -95.5, 42.75, 0.8, 71.5, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c1_w_s2', -95.5, 90.5, 0.8, 10.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_s_w', -51.25, 95.2, 88.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_s_e', 57.5, 95.2, 101.0, 0.8, 0, 4, 'barrier', false);
 
@@ -4804,6 +4823,7 @@ function createCityLayout(): CityLayout {
     { id: 'lm_c8_gadang', label: 'Rumah Gadang & Jam Gadang', shortCode: 'RG', district: 'minang_raya', x: -21, z: 543, color: '#f97316' },
     { id: 'lm_c8_airport', label: 'Bandara Minang (MNG)', shortCode: 'AP', district: 'airport', x: -152, z: 540, color: '#a78bfa' },
     { id: 'lm_city_zoo', label: 'Taman Margasatwa Kota (Zoo)', shortCode: 'ZOO', district: 'zoo_park', x: -192, z: 140, color: '#22c55e' },
+    { id: 'lm_zoo_oceanarium', label: 'Oseanarium Bawah Laut (Zoo)', shortCode: 'OCN', district: 'zoo_park', x: -189, z: 183, color: '#0ea5e9' },
     { id: 'lm_island_karang', label: 'Pulau Landmark Nusantara', shortCode: 'ISL', district: 'island_expansion', x: 168, z: 140, color: '#10b981' },
     { id: 'lm_taipei_101', label: 'Gedung Taipei 101 (168m)', shortCode: 'T101', district: 'island_expansion', x: 153, z: 123, color: '#14b8a6' },
     { id: 'lm_petronas', label: 'Menara Kembar Petronas (154m)', shortCode: 'PET', district: 'island_expansion', x: 185, z: 123, color: '#38bdf8' },
@@ -5130,14 +5150,62 @@ function createCityLayout(): CityLayout {
   );
 
   // =========================================================================
+  // OSEANARIUM & KOLEKSI BAWAH LAUT (SOUTH ZOO OCEANARIUM PLAZA)
+  // =========================================================================
+  {
+    const ocSpec: BuildingSpec = {
+      id: 'zoo_oceanarium',
+      x: -189,
+      z: 183,
+      width: 22,
+      depth: 14,
+      height: 10.5,
+      style: 'zoo_oceanarium',
+      primaryColor: 0x0c4a6e,
+      accentColor: 0x38bdf8,
+      hasSetback: true,
+      hasAwning: true,
+    };
+    const ocGroundY = ZOO_OCEANARIUM_PLAZA.groundY;
+    buildings.push(ocSpec);
+    pushCollider(
+      colliders,
+      ocSpec.id,
+      ocSpec.x,
+      ocSpec.z,
+      ocSpec.width,
+      ocSpec.depth,
+      ocGroundY,
+      ocGroundY + ocSpec.height,
+      'building',
+      true,
+    );
+    entrances.push({
+      id: `ent_${ocSpec.id}`,
+      buildingId: ocSpec.id,
+      name: 'Oseanarium & Koleksi Bawah Laut (2F)',
+      category: 'business',
+      subtype: 'zoo_oceanarium',
+      doorX: ocSpec.x,
+      doorY: ocGroundY,
+      doorZ: ocSpec.z - ocSpec.depth * 0.5,
+      yaw: Math.PI,
+      width: 2.6,
+      height: 2.9,
+      doorStyle: 'glass_double',
+      accentColor: ocSpec.accentColor,
+    });
+  }
+
+  // =========================================================================
   // PULAU CENDEKIA & PERTAHANAN (MILITARY BASE + SD/SMP/SMA + UNIVERSITAS)
   // =========================================================================
-  // Perimeter seawalls (North opens at x=-333..-319 for Jembatan Jayakarta-Cendekia)
+  // Perimeter seawalls (North opens at x=-333..-319 for Jembatan Jayakarta-Cendekia; East opens at z=135.5..142.5 for West Zoo Bridge)
   pushCollider(colliders, 'sea_ncm_n_w', -362.5, 135.0, 59.0, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_ncm_n_e', -296.5, 135.0, 45.0, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_ncm_s', -333.0, 245.0, 118.0, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_ncm_w', -392.0, 190.0, 0.8, 110.0, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_ncm_e', -274.0, 190.0, 0.8, 110.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_ncm_e', -274.0, 193.75, 0.8, 102.5, 0, 4, 'barrier', false);
 
   // West Sector: Pangkalan Militer Garuda (x: -359 .. -331)
   addCityBuilding(

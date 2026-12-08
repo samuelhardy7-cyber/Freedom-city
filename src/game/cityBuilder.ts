@@ -1894,7 +1894,8 @@ export function buildCityScene(
       b.style === 'megatall_taipei101' ||
       b.style === 'temple_borobudur';
     const bGroup = new THREE.Group();
-    bGroup.position.set(b.x, isIslandLandmark ? 0.28 : layout.sidewalkHeight, b.z);
+    const groundOffsetY = b.style === 'zoo_oceanarium' ? 0.2 : isIslandLandmark ? 0.28 : layout.sidewalkHeight;
+    bGroup.position.set(b.x, groundOffsetY, b.z);
 
     if (b.style === 'store') {
       const wallMat = trackMat(
@@ -3507,6 +3508,117 @@ export function buildCityScene(
         uSign.position.set(0, 4.5, -b.depth * 0.5 - 0.52);
       }
       bGroup.add(uSign);
+
+      group.add(bGroup);
+      return;
+    }
+
+    if (b.style === 'zoo_oceanarium') {
+      const ocBaseMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.36, metalness: 0.45 }),
+      );
+      const ocGlassMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0x0284c7,
+          emissive: 0x0ea5e9,
+          emissiveIntensity: 0.34,
+          roughness: 0.12,
+          metalness: 0.62,
+          transparent: true,
+          opacity: 0.86,
+        }),
+      );
+      const ocWaveMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.35 }),
+      );
+
+      // Lower stone-and-glass marine exhibition hall
+      const lowerHull = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width, 5.4, b.depth)),
+        ocGlassMat,
+      );
+      lowerHull.position.y = 2.7;
+      lowerHull.castShadow = enableShadows;
+      lowerHull.receiveShadow = enableShadows;
+      bGroup.add(lowerHull);
+
+      const plinthTrim = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width + 0.6, 0.75, b.depth + 0.6)),
+        ocBaseMat,
+      );
+      plinthTrim.position.y = 0.38;
+      bGroup.add(plinthTrim);
+
+      const midBelt = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(b.width + 0.75, 0.48, b.depth + 0.75)),
+        ocWaveMat,
+      );
+      midBelt.position.y = 5.45;
+      bGroup.add(midBelt);
+
+      // Panoramic curved Ocean Bio-Dome rising cleanly above Level 2 mezzanine
+      const dome = new THREE.Mesh(
+        trackGeo(new THREE.SphereGeometry(6.8, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)),
+        ocGlassMat,
+      );
+      dome.scale.set(1.38, 0.78, 0.92);
+      dome.position.y = 5.5;
+      dome.castShadow = enableShadows;
+      bGroup.add(dome);
+
+      // Sculpted white architectural wave ribs flanking facade
+      const ribGeo = trackGeo(new THREE.BoxGeometry(0.42, 6.1, 0.55));
+      for (const rx of [-b.width * 0.44, -b.width * 0.22, b.width * 0.22, b.width * 0.44]) {
+        const rN = new THREE.Mesh(ribGeo, ocWaveMat);
+        rN.position.set(rx, 3.05, -b.depth * 0.5 - 0.14);
+        const rS = new THREE.Mesh(ribGeo, ocWaveMat);
+        rS.position.set(rx, 3.05, b.depth * 0.5 + 0.14);
+        bGroup.add(rN, rS);
+      }
+
+      // North Entrance Canopy facing Taman Margasatwa promenade
+      const canopy = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(8.2, 0.24, 2.4)),
+        ocWaveMat,
+      );
+      canopy.position.set(0, 3.5, -b.depth * 0.5 - 1.15);
+      bGroup.add(canopy);
+
+      const oCanvas = document.createElement('canvas');
+      oCanvas.width = 768;
+      oCanvas.height = 160;
+      const oCtx = oCanvas.getContext('2d');
+      if (oCtx) {
+        oCtx.fillStyle = '#082f49';
+        oCtx.fillRect(0, 0, 768, 160);
+        oCtx.strokeStyle = '#38bdf8';
+        oCtx.lineWidth = 7;
+        oCtx.strokeRect(8, 8, 752, 144);
+        oCtx.fillStyle = '#e0f2fe';
+        oCtx.font = 'bold 42px Inter, system-ui, sans-serif';
+        oCtx.textAlign = 'center';
+        oCtx.textBaseline = 'middle';
+        oCtx.fillText('OSEANARIUM & BAWAH LAUT', 384, 58);
+        oCtx.fillStyle = '#7dd3fc';
+        oCtx.font = 'bold 23px Inter, system-ui, sans-serif';
+        oCtx.fillText('TEROWONGAN AKUARIUM 360° · KOLEKSI SATWA LAUT', 384, 114);
+      }
+      const oTex = trackTex(new THREE.CanvasTexture(oCanvas));
+      oTex.colorSpace = THREE.SRGBColorSpace;
+      const oSign = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(8.6, 1.48, 0.24)),
+        trackMat(
+          new THREE.MeshStandardMaterial({
+            map: oTex,
+            emissive: 0xbae6fd,
+            emissiveMap: oTex,
+            emissiveIntensity: 0.65,
+          }),
+        ),
+      );
+      oSign.rotation.y = Math.PI;
+      oSign.position.set(0, 4.48, -b.depth * 0.5 - 0.25);
+      bGroup.add(oSign);
 
       group.add(bGroup);
       return;

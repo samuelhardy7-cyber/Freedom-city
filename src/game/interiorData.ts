@@ -3545,6 +3545,238 @@ function buildUniversity(
   };
 }
 
+function buildZooOceanarium(
+  buildingId: string,
+  name: string,
+  accentColor: number,
+): InteriorBlueprint {
+  const minX = -12.0;
+  const maxX = 12.0;
+  const minZ = -10.5;
+  const maxZ = 10.5;
+  const FLOOR_1_H = 4.2;
+  const FLOOR_2_H = 3.8;
+  const walls: InteriorWallBox[] = [];
+  const floorSlabs: InteriorFloorSlab[] = [];
+  const staircases: InteriorStaircase[] = [];
+  const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 2.6, 2.7, maxZ, 'glass', accentColor)];
+  const furniture: InteriorFurnitureProp[] = [
+    // Floor 1 Concourse: Reception Desk & Illuminated Marine Specimen Vitrines
+    {
+      id: 'ocn_rec',
+      kind: 'reception_desk',
+      x: -4.2,
+      y: 0,
+      z: 7.4,
+      rotY: 0,
+      width: 3.4,
+      height: 1.08,
+      depth: 0.95,
+      primaryColor: 0x0c4a6e,
+      accentColor: 0x38bdf8,
+    },
+    {
+      id: 'ocn_disp_w',
+      kind: 'display_case',
+      x: -5.4,
+      y: 0,
+      z: 5.5,
+      rotY: 0,
+      width: 2.4,
+      height: 1.35,
+      depth: 0.8,
+      primaryColor: 0x0f172a,
+      accentColor: 0x38bdf8,
+    },
+    {
+      id: 'ocn_disp_e',
+      kind: 'display_case',
+      x: 4.8,
+      y: 0,
+      z: 5.5,
+      rotY: 0,
+      width: 2.4,
+      height: 1.35,
+      depth: 0.8,
+      primaryColor: 0x0f172a,
+      accentColor: 0x2dd4bf,
+    },
+    {
+      id: 'ocn_bench_1',
+      kind: 'sofa',
+      x: 0,
+      y: 0,
+      z: -1.4,
+      rotY: Math.PI * 0.5,
+      width: 2.0,
+      height: 0.78,
+      depth: 0.72,
+      primaryColor: 0x0284c7,
+    },
+    {
+      id: 'ocn_plant_nw',
+      kind: 'plant',
+      x: -10.5,
+      y: 0,
+      z: -9.2,
+      rotY: 0,
+      width: 0.75,
+      height: 1.7,
+      depth: 0.75,
+      primaryColor: 0x10b981,
+      blocksCamera: false,
+    },
+    {
+      id: 'ocn_plant_ne',
+      kind: 'plant',
+      x: 10.5,
+      y: 0,
+      z: -9.2,
+      rotY: 0,
+      width: 0.75,
+      height: 1.7,
+      depth: 0.75,
+      primaryColor: 0x10b981,
+      blocksCamera: false,
+    },
+    // Floor 2 Pelagic Skywalk Mezzanine Vitrines & Observation Benches
+    {
+      id: 'ocn_f2_disp1',
+      kind: 'display_case',
+      x: -4.8,
+      y: FLOOR_1_H,
+      z: -9.1,
+      rotY: 0,
+      width: 2.6,
+      height: 1.35,
+      depth: 0.8,
+      primaryColor: 0x0f172a,
+      accentColor: 0x38bdf8,
+    },
+    {
+      id: 'ocn_f2_disp2',
+      kind: 'display_case',
+      x: 4.8,
+      y: FLOOR_1_H,
+      z: -9.1,
+      rotY: 0,
+      width: 2.6,
+      height: 1.35,
+      depth: 0.8,
+      primaryColor: 0x0f172a,
+      accentColor: 0x2dd4bf,
+    },
+    {
+      id: 'ocn_f2_sofa',
+      kind: 'sofa',
+      x: 0,
+      y: FLOOR_1_H,
+      z: 6.4,
+      rotY: Math.PI,
+      width: 2.8,
+      height: 0.9,
+      depth: 0.95,
+      primaryColor: 0x0284c7,
+    },
+  ];
+  const lights: InteriorLightSpec[] = [
+    { x: 0, y: 3.7, z: 7.4, color: 0xbae6fd, intensity: 2.7, distance: 18 },
+    { x: 0, y: 3.7, z: -1.5, color: 0x38bdf8, intensity: 3.0, distance: 20 },
+    { x: 0, y: 3.7, z: -8.6, color: 0x7dd3fc, intensity: 2.6, distance: 16 },
+    { x: 0, y: FLOOR_1_H + 3.3, z: -1.0, color: 0xbae6fd, intensity: 2.8, distance: 22 },
+  ];
+
+  // Floor 1 & Floor 2 Exterior Enclosure Walls + Panoramic Aquarium Tank Glass Walls
+  addPerimeterBox(walls, 'ocn_f1', minX, maxX, minZ, maxZ, 0, FLOOR_1_H, 0x0c243a, 2.6, 2.7, true, true);
+  addPerimeterBox(walls, 'ocn_f2', minX, maxX, minZ, maxZ, FLOOR_1_H, FLOOR_1_H + FLOOR_2_H, 0x0c243a, 0, 2.7, true, true);
+
+  floorSlabs.push(
+    {
+      id: 'ocn_fl_1',
+      floorNumber: 1,
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      y: 0,
+      ceilingY: FLOOR_1_H,
+      surface: 'tile',
+    },
+    {
+      id: 'ocn_fl_2',
+      floorNumber: 2,
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      y: FLOOR_1_H,
+      ceilingY: FLOOR_1_H + FLOOR_2_H,
+      surface: 'tile',
+    },
+  );
+
+  // Carve Stairwell Opening (1F <-> 2F) on Floor 2 East South Corner (7.3..10.9, 4.5..9.3)
+  carveFloorSlabsHole(floorSlabs, 2, 7.3, 10.9, 4.5, 9.3);
+  // Carve West & East Open Aquarium Tank Wells on Floor 2 so visitors on Floor 2 overlook swimming marine animals below!
+  carveFloorSlabsHole(floorSlabs, 2, -11.6, -3.3, -7.4, 4.4);
+  carveFloorSlabsHole(floorSlabs, 2, 3.3, 11.6, -7.4, 4.4);
+
+  // Panoramic Transparent Aquarium Tank Walls (Floor 1 West & East flanks along dry center tunnel x=-3.2..3.2, z=-7.4..4.4)
+  walls.push(
+    { id: 'ocn_tank_w_glass', minX: -3.28, maxX: -3.1, minY: 0, maxY: FLOOR_1_H, minZ: -7.4, maxZ: 4.4, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_tank_e_glass', minX: 3.1, maxX: 3.28, minY: 0, maxY: FLOOR_1_H, minZ: -7.4, maxZ: 4.4, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_tank_wn_glass', minX: -12.0, maxX: -3.1, minY: 0, maxY: FLOOR_1_H, minZ: -7.48, maxZ: -7.3, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_tank_ws_glass', minX: -12.0, maxX: -3.1, minY: 0, maxY: FLOOR_1_H, minZ: 4.3, maxZ: 4.48, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_tank_en_glass', minX: 3.1, maxX: 12.0, minY: 0, maxY: FLOOR_1_H, minZ: -7.48, maxZ: -7.3, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_tank_es_glass', minX: 3.1, maxX: 12.0, minY: 0, maxY: FLOOR_1_H, minZ: 4.3, maxZ: 4.48, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
+    // Floor 2 Safety Glass Balustrades around tank wells and staircase opening
+    { id: 'ocn_f2_rail_w', minX: -3.3, maxX: -3.12, minY: FLOOR_1_H, maxY: FLOOR_1_H + 1.12, minZ: -7.4, maxZ: 4.4, color: 0x7dd3fc, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_f2_rail_e', minX: 3.12, maxX: 3.3, minY: FLOOR_1_H, maxY: FLOOR_1_H + 1.12, minZ: -7.4, maxZ: 4.4, color: 0x7dd3fc, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_f2_rail_wn', minX: -11.6, maxX: -3.2, minY: FLOOR_1_H, maxY: FLOOR_1_H + 1.12, minZ: -7.48, maxZ: -7.3, color: 0x7dd3fc, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_f2_rail_ws', minX: -11.6, maxX: -3.2, minY: FLOOR_1_H, maxY: FLOOR_1_H + 1.12, minZ: 4.3, maxZ: 4.48, color: 0x7dd3fc, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_f2_rail_en', minX: 3.2, maxX: 11.6, minY: FLOOR_1_H, maxY: FLOOR_1_H + 1.12, minZ: -7.48, maxZ: -7.3, color: 0x7dd3fc, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_f2_rail_es', minX: 3.2, maxX: 11.6, minY: FLOOR_1_H, maxY: FLOOR_1_H + 1.12, minZ: 4.3, maxZ: 4.48, color: 0x7dd3fc, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_f2_st_rail_w', minX: 7.22, maxX: 7.38, minY: FLOOR_1_H, maxY: FLOOR_1_H + 1.05, minZ: 4.5, maxZ: 9.3, color: 0x38bdf8, kind: 'railing', blocksCamera: false },
+    { id: 'ocn_f2_st_rail_s', minX: 7.3, maxX: 10.9, minY: FLOOR_1_H, maxY: FLOOR_1_H + 1.05, minZ: 9.22, maxZ: 9.38, color: 0x38bdf8, kind: 'railing', blocksCamera: false },
+  );
+
+  staircases.push({
+    id: 'ocn_st_1_2',
+    fromFloor: 1,
+    toFloor: 2,
+    minX: 7.4,
+    maxX: 10.8,
+    minZ: 4.6,
+    maxZ: 9.2,
+    yStart: 0,
+    yEnd: FLOOR_1_H,
+    axis: 'z',
+    direction: -1,
+  });
+
+  return {
+    id: `int_${buildingId}`,
+    buildingId,
+    name,
+    category: 'business',
+    subtype: 'zoo_oceanarium',
+    floorsCount: 2,
+    bounds: { minX, maxX, minZ, maxZ },
+    spawn: { x: 0, y: 0, z: 7.6, yaw: 0 },
+    floorSlabs,
+    staircases,
+    elevators: [],
+    walls,
+    doors,
+    furniture,
+    lights,
+    ambientColor: 0xbae6fd,
+    wallColor: 0x0c243a,
+    ceilingColor: 0x075985,
+    accentColor,
+  };
+}
+
 interface BasementAndElevLayout {
   baseMinX: number;
   baseMaxX: number;
@@ -3757,6 +3989,16 @@ function getBasementAndElevLayout(bp: InteriorBlueprint): BasementAndElevLayout 
         elev: { x: 2.0, z: -4.8, width: 2.1, depth: 2.0, exitZ: -2.8, exitYaw: Math.PI },
         stairLaneA: { minX: 2.8, maxX: 6.5, minZ: 4.2, maxZ: 5.6 },
         stairLaneB: { minX: 2.8, maxX: 6.5, minZ: 2.6, maxZ: 4.0 },
+      };
+    case 'zoo_oceanarium':
+      return {
+        baseMinX: bounds.minX,
+        baseMaxX: bounds.maxX,
+        baseMinZ: bounds.minZ,
+        baseMaxZ: bounds.maxZ,
+        elev: { x: -8.2, z: 5.4, width: 2.1, depth: 2.0, exitZ: 7.6, exitYaw: Math.PI },
+        stairLaneA: { minX: 3.4, maxX: 7.0, minZ: 8.0, maxZ: 9.5 },
+        stairLaneB: { minX: 3.4, maxX: 7.0, minZ: 6.4, maxZ: 7.85 },
       };
   }
 }
@@ -4312,6 +4554,9 @@ export function createInteriorBlueprintForEntrance(
     case 'university':
       bp = buildUniversity(buildingId, name, accentColor);
       break;
+    case 'zoo_oceanarium':
+      bp = buildZooOceanarium(buildingId, name, accentColor);
+      break;
   }
   return attachBasementsAndUniversalElevator(bp);
 }
@@ -4334,4 +4579,5 @@ export const ALL_BUILDING_SUBTYPES: BuildingSubtype[] = [
   'military_hq',
   'school_campus',
   'university',
+  'zoo_oceanarium',
 ];

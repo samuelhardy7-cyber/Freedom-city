@@ -18,7 +18,7 @@ import { buildUndergroundMallMeshes } from './undergroundMallMesh';
 
 export interface TransitWorldRig {
   group: THREE.Group;
-  updateTrains: (trains: RailTrainState[], elapsedTime: number, playerY?: number) => void;
+  updateTrains: (trains: RailTrainState[], elapsedTime: number, playerY?: number, dt?: number) => void;
   dispose: () => void;
 }
 
@@ -3062,8 +3062,8 @@ export function buildTransitWorld(
     return built;
   };
 
-  const updateTrains = (trains: RailTrainState[], elapsedTime: number, playerY = 0) => {
-    ugMallRig.update(elapsedTime, playerY);
+  const updateTrains = (trains: RailTrainState[], elapsedTime: number, playerY = 0, dt?: number) => {
+    ugMallRig.update(elapsedTime, playerY, dt);
 
     // 1. Update animated rail trains
     for (let i = 0; i < trains.length; i++) {

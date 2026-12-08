@@ -18,6 +18,7 @@ import { StudentSessionModal } from './components/StudentSessionModal';
 import { TeacherDashboardModal } from './components/TeacherDashboardModal';
 import { TeacherPinGateModal } from './components/TeacherPinGateModal';
 import { TitleOverlay } from './components/TitleOverlay';
+import { WorldAtlasModal } from './components/WorldAtlasModal';
 import {
   registerWithEmailPassword,
   resendVerificationEmail,
@@ -196,7 +197,8 @@ type ActiveModalKind =
   | 'photo'
   | 'flight'
   | 'npc_chat'
-  | 'billboard';
+  | 'billboard'
+  | 'world_map';
 
 const INITIAL_PHOTO_STATE: PhotoModeState = {
   active: false,
@@ -665,6 +667,13 @@ export default function App() {
         } else {
           setModal('photo');
         }
+      } else if (
+        e.code === 'KeyN' &&
+        !e.repeat &&
+        (activeModal === 'none' || activeModal === 'world_map')
+      ) {
+        e.preventDefault();
+        setModal(activeModal === 'world_map' ? 'none' : 'world_map');
       } else if (e.code === 'KeyH' && !e.repeat && activeModal === 'photo') {
         e.preventDefault();
         engineRef.current?.updatePhotoModeState({ hideUi: !photoState.hideUi });
@@ -1148,10 +1157,15 @@ export default function App() {
 
   const handleSelectElevatorFloor = useCallback(
     (floorNumber: number) => {
+      if (elevatorPanelState?.elevatorId === 'ug_mall_express_30') {
+        engineRef.current?.selectMallElevatorFloor(-floorNumber);
+        setModal('none');
+        return;
+      }
       engineRef.current?.selectElevatorFloorFromUi(floorNumber);
       setModal('none');
     },
-    [setModal],
+    [elevatorPanelState?.elevatorId, setModal],
   );
 
   const handleOpenPhotoMode = useCallback(() => {
@@ -1685,6 +1699,7 @@ export default function App() {
           onOpenEmotes={() => setModal('emotes')}
           onOpenSocial={() => setModal('social')}
           onOpenSessionModal={() => setModal('session')}
+          onOpenWorldMap={() => setModal('world_map')}
           onInteract={handleInteract}
           onMissionAction={handleMissionAction}
           onTriggerEmote={handleTriggerEmote}
@@ -1854,6 +1869,13 @@ export default function App() {
           onApply={(billboardId, patch) => {
             engineRef.current?.updateBillboardEntry(billboardId, patch);
           }}
+          onClose={() => setModal('none')}
+        />
+      )}
+
+      {phase === 'playing' && activeModal === 'world_map' && (
+        <WorldAtlasModal
+          snapshot={snapshot}
           onClose={() => setModal('none')}
         />
       )}

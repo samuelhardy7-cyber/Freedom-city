@@ -133,6 +133,31 @@ export const ZOO_RESERVE_BOUNDS = {
 };
 
 /**
+ * South Oceanarium Plaza Wing extending south of the Zoo central promenade (walkNS x = -186).
+ * Clear of bay_zoo_lagoon marine center (-158, 205).
+ */
+export const ZOO_OCEANARIUM_PLAZA = {
+  id: 'zoo_oceanarium_plaza',
+  minX: -204,
+  maxX: -174,
+  minZ: 172,
+  maxZ: 193,
+  groundY: 0.2,
+};
+
+/**
+ * Pedestrian/Cycling Timber Bridge connecting Pulau Cendekia east shore (-274)
+ * directly to Taman Margasatwa Kota main promenade walkEW (-268, z = 139).
+ */
+export const WEST_ZOO_BRIDGE_BOUNDS = {
+  minX: -274.2,
+  maxX: -267.8,
+  minZ: 135.5,
+  maxZ: 142.5,
+  y: 0.2,
+};
+
+/**
  * Pulau Cendekia & Pertahanan (Southwest Civic, Military & Campus Island)
  * Connected to Kota Jayakarta via Jembatan Jayakarta–Cendekia at x = -326.
  * West sector: Pangkalan Militer Garuda; East sector: Sekolah SD-SMP-SMA & Universitas Cendekia.
@@ -197,11 +222,11 @@ export function getZooOverpassHeightAt(
   if (typeof referenceY === 'number' && referenceY < 0.05) {
     return { onOverpass: false, y: 0 };
   }
-  // Segment A: East-West pedestrian/shuttle overpass from Liberty SW sidewalk (-90, 82)
+  // Segment A: East-West pedestrian/shuttle overpass from Liberty SW sidewalk (-87, 82)
   // over KA_NS railway (x = -98) at y = 4.95m to (-111, 82).
-  if (z >= 79.2 && z <= 84.8 && x >= -113.8 && x <= -90) {
-    const startX = -90;
-    const crestX = -96.5;
+  if (z >= 79.2 && z <= 84.8 && x >= -113.8 && x <= -87) {
+    const startX = -87;
+    const crestX = -95.5;
     if (x >= crestX) {
       const t = Math.max(0, Math.min(1, (startX - x) / (startX - crestX)));
       const smooth = t * t * (3 - 2 * t);
@@ -234,6 +259,18 @@ export function isOnZooDryLand(x: number, z: number, referenceY?: number): boole
   if (ov.onOverpass) return true;
   const zb = ZOO_RESERVE_BOUNDS;
   if (x >= zb.minX && x <= zb.maxX && z >= zb.minZ && z <= zb.maxZ) return true;
+  const op = ZOO_OCEANARIUM_PLAZA;
+  if (x >= op.minX && x <= op.maxX && z >= op.minZ && z <= op.maxZ) return true;
+  const wb = WEST_ZOO_BRIDGE_BOUNDS;
+  if (
+    x >= wb.minX &&
+    x <= wb.maxX &&
+    z >= wb.minZ &&
+    z <= wb.maxZ &&
+    (referenceY === undefined || referenceY >= -0.25)
+  ) {
+    return true;
+  }
   if (
     x >= zb.pier.minX &&
     x <= zb.pier.maxX &&
@@ -321,6 +358,20 @@ export function getExpandedLandGroundHeight(
   const zb = ZOO_RESERVE_BOUNDS;
   if (x >= zb.minX && x <= zb.maxX && z >= zb.minZ && z <= zb.maxZ) {
     return { matched: true, y: zb.groundY };
+  }
+  const op = ZOO_OCEANARIUM_PLAZA;
+  if (x >= op.minX && x <= op.maxX && z >= op.minZ && z <= op.maxZ) {
+    return { matched: true, y: op.groundY };
+  }
+  const wb = WEST_ZOO_BRIDGE_BOUNDS;
+  if (
+    x >= wb.minX &&
+    x <= wb.maxX &&
+    z >= wb.minZ &&
+    z <= wb.maxZ &&
+    (referenceY === undefined || referenceY >= -0.25)
+  ) {
+    return { matched: true, y: wb.y };
   }
   if (
     x >= zb.pier.minX &&

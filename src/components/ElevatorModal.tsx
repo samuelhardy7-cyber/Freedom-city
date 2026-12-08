@@ -22,6 +22,7 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
   onSelectFloor,
   onClose,
 }) => {
+  const allSubterranean = floors.length > 0 && floors.every((f) => f.floorNumber < 0);
   const orderedFloors = [...floors].sort((a, b) => b.floorNumber - a.floorNumber);
   const topFloorNumber = orderedFloors[0]?.floorNumber ?? 1;
   const aboveGroundCount = orderedFloors.filter((f) => f.floorNumber > 0).length;
@@ -36,7 +37,7 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
       data-testid="elevator-modal"
     >
       <div
-        className="w-full max-w-md max-h-[88vh] overflow-y-auto rounded-xl border border-white/15 p-5 shadow-2xl space-y-4"
+        className="w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-xl border border-white/15 p-5 shadow-2xl space-y-4"
         style={{ backgroundColor: 'rgba(15, 23, 42, 0.97)' }}
       >
         {/* Header */}
@@ -76,7 +77,7 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
             <span className="text-slate-300">Cabin Floor:</span>
             <span
               data-testid="elevator-current-floor"
-              className="font-mono-hud font-bold text-white"
+              className="font-mono-hud font-bold text-white tabular-nums"
             >
               {formatFloorLabel(currentFloor)}
             </span>
@@ -90,17 +91,20 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
           </span>
         </div>
 
-        {/* Floor Grid (Highest at top, Floor 1 Lobby, then B1–B3 Parking at bottom) */}
+        {/* Floor Grid (Highest at top, Floor 1 Lobby, then B1–B30 at bottom) */}
         <div
           className={`grid gap-2 ${
-            orderedFloors.length > 6 ? 'grid-cols-4 sm:grid-cols-4' : 'grid-cols-3'
+            orderedFloors.length > 6 ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-3'
           }`}
         >
           {orderedFloors.map((fl) => {
             const isCurrent = fl.floorNumber === currentFloor;
             const isTarget = fl.floorNumber === targetFloor && moving;
             const isBasement = fl.floorNumber < 0;
-            const isRooftop = fl.floorNumber === topFloorNumber && aboveGroundCount >= 10;
+            const isRooftop = !allSubterranean && fl.floorNumber === topFloorNumber && aboveGroundCount >= 10;
+            const hasMallStoreLabel =
+              allSubterranean ||
+              (Boolean(fl.label) && !/^basement\b/i.test(fl.label) && !/^b\d+\s*·\s*parking/i.test(fl.label));
 
             return (
               <button
@@ -108,20 +112,20 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
                 type="button"
                 data-testid={`elevator-floor-btn-${fl.floorNumber}`}
                 onClick={() => onSelectFloor(fl.floorNumber)}
-                className={`relative rounded-lg border px-2.5 py-2.5 text-left transition-colors ${
+                className={`relative rounded-lg border px-2.5 py-2 text-left transition-colors ${
                   isCurrent
                     ? 'border-emerald-400 bg-emerald-500/20 text-white'
                     : isTarget
                       ? 'border-amber-400 bg-amber-500/20 text-amber-200'
                       : isRooftop
                         ? 'border-sky-400/50 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25'
-                        : isBasement
+                        : isBasement && !allSubterranean
                           ? 'border-amber-500/35 bg-slate-900/95 text-amber-100 hover:border-amber-400/70 hover:bg-slate-800'
                           : 'border-white/15 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:bg-slate-800'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="font-mono-hud text-sm font-bold">
+                  <span className="font-mono-hud text-sm font-bold tabular-nums">
                     {fl.floorNumber === 1
                       ? 'L / 1'
                       : isBasement
@@ -129,12 +133,12 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
                         : fl.floorNumber}
                   </span>
                   {isRooftop && <Compass className="w-3.5 h-3.5 text-sky-300 shrink-0" />}
-                  {isBasement && <Car className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
+                  {isBasement && !allSubterranean && <Car className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
                 </div>
                 <div className="text-[10px] text-slate-400 truncate mt-0.5">
                   {isRooftop
                     ? 'Rooftop'
-                    : isBasement
+                    : isBasement && !hasMallStoreLabel
                       ? 'Parking'
                       : fl.label.replace(/^Floor \d+\s*[·-]?\s*/i, '') || `Floor ${fl.floorNumber}`}
                 </div>

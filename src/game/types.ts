@@ -111,7 +111,8 @@ export type BuildingSubtype =
   | 'airport_terminal'
   | 'military_hq'
   | 'school_campus'
-  | 'university';
+  | 'university'
+  | 'zoo_oceanarium';
 
 export interface BuildingEntranceSpec {
   id: string;
@@ -155,7 +156,8 @@ export interface BuildingSpec {
     | 'airport_terminal'
     | 'military_hq'
     | 'school_campus'
-    | 'university';
+    | 'university'
+    | 'zoo_oceanarium';
   primaryColor: number;
   accentColor: number;
   hasAwning?: boolean;

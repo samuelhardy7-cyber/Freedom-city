@@ -1,5 +1,11 @@
 import * as THREE from 'three';
+import { buildCurvedTubePart, buildOrganicLatheDome } from './animalAnatomy';
 import type { ElevatorRuntimeState } from './elevatorSystem';
+import {
+  createMarineRigFactory,
+  type MarineSpecies,
+  type SculptedMarineRig,
+} from './marineLifeSystem';
 import type { CityTextures } from './textures';
 import type {
   BuildingEntranceSpec,
@@ -45,6 +51,7 @@ export interface BuiltInterior {
   syncVisibleFloorWindow: (currentFloor: number) => void;
   syncDoors: (doors: InteriorDoorState[]) => void;
   syncElevator: (elevState: ElevatorRuntimeState | null) => void;
+  update?: (elapsedTime: number) => void;
   dispose: () => void;
 }
 
@@ -225,7 +232,7 @@ export function buildExteriorEntranceDoor(
 
 export function buildInteriorScene(
   blueprint: InteriorBlueprint,
-  textures: CityTextures,
+  textures: CityTextures | null,
   enableShadows: boolean,
 ): BuiltInterior {
   const group = new THREE.Group();
@@ -280,8 +287,8 @@ export function buildInteriorScene(
     switch (surface) {
       case 'wood':
         mat = new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          map: textures.woodFloorMap,
+          color: textures?.woodFloorMap ? 0xffffff : 0x9c6e44,
+          map: textures?.woodFloorMap ?? null,
           roughness: 0.68,
           metalness: 0.04,
         });
@@ -289,7 +296,7 @@ export function buildInteriorScene(
       case 'tile':
         mat = new THREE.MeshStandardMaterial({
           color: 0xd9e1e8,
-          map: textures.tileFloorMap,
+          map: textures?.tileFloorMap ?? null,
           roughness: 0.44,
           metalness: 0.08,
         });
@@ -297,7 +304,7 @@ export function buildInteriorScene(
       case 'marble':
         mat = new THREE.MeshStandardMaterial({
           color: 0xe6dfd4,
-          map: textures.tileFloorMap,
+          map: textures?.tileFloorMap ?? null,
           roughness: 0.25,
           metalness: 0.14,
         });
@@ -686,36 +693,46 @@ export function buildInteriorScene(
       boomBar.position.set((g.width - 0.65) * 0.5, 0, 0);
       boomPivot.add(boomBar);
 
-      const signCanvas = document.createElement('canvas');
-      signCanvas.width = 512;
-      signCanvas.height = 112;
-      const sCtx = signCanvas.getContext('2d');
-      if (sCtx) {
-        sCtx.fillStyle = '#064e3b';
-        sCtx.fillRect(0, 0, 512, 112);
-        sCtx.strokeStyle = '#34d399';
-        sCtx.lineWidth = 6;
-        sCtx.strokeRect(5, 5, 502, 102);
-        sCtx.fillStyle = '#ecfdf5';
-        sCtx.font = 'bold 34px Inter, system-ui, sans-serif';
-        sCtx.textAlign = 'center';
-        sCtx.textBaseline = 'middle';
-        sCtx.fillText('KELUAR ↑  ·  EXIT', 256, 40);
-        sCtx.fillStyle = '#a7f3d0';
-        sCtx.font = 'bold 20px Inter, system-ui, sans-serif';
-        sCtx.fillText('JALUR KENDARAAN KE JALAN RAYA [E]', 256, 82);
+      let gTex: THREE.CanvasTexture | null = null;
+      if (typeof document !== 'undefined') {
+        const signCanvas = document.createElement('canvas');
+        signCanvas.width = 512;
+        signCanvas.height = 112;
+        const sCtx = signCanvas.getContext('2d');
+        if (sCtx) {
+          sCtx.fillStyle = '#064e3b';
+          sCtx.fillRect(0, 0, 512, 112);
+          sCtx.strokeStyle = '#34d399';
+          sCtx.lineWidth = 6;
+          sCtx.strokeRect(5, 5, 502, 102);
+          sCtx.fillStyle = '#ecfdf5';
+          sCtx.font = 'bold 34px Inter, system-ui, sans-serif';
+          sCtx.textAlign = 'center';
+          sCtx.textBaseline = 'middle';
+          sCtx.fillText('KELUAR ↑  ·  EXIT', 256, 40);
+          sCtx.fillStyle = '#a7f3d0';
+          sCtx.font = 'bold 20px Inter, system-ui, sans-serif';
+          sCtx.fillText('JALUR KENDARAAN KE JALAN RAYA [E]', 256, 82);
+        }
+        gTex = new THREE.CanvasTexture(signCanvas);
+        gTex.colorSpace = THREE.SRGBColorSpace;
+        texturesToDispose.push(gTex);
       }
-      const gTex = new THREE.CanvasTexture(signCanvas);
-      gTex.colorSpace = THREE.SRGBColorSpace;
-      texturesToDispose.push(gTex);
       const signMat = tMat(
-        new THREE.MeshStandardMaterial({
-          map: gTex,
-          emissive: 0xd1fae5,
-          emissiveMap: gTex,
-          emissiveIntensity: 0.72,
-          roughness: 0.35,
-        }),
+        gTex
+          ? new THREE.MeshStandardMaterial({
+              map: gTex,
+              emissive: 0xd1fae5,
+              emissiveMap: gTex,
+              emissiveIntensity: 0.72,
+              roughness: 0.35,
+            })
+          : new THREE.MeshStandardMaterial({
+              color: 0x064e3b,
+              emissive: 0x34d399,
+              emissiveIntensity: 0.45,
+              roughness: 0.35,
+            }),
       );
       const signMesh = new THREE.Mesh(
         tGeo(new THREE.PlaneGeometry(g.width * 0.88, 0.72)),
@@ -1441,6 +1458,485 @@ export function buildInteriorScene(
     }
   };
 
+  // 6. Zoo Oceanarium 360° Underwater Aquarium Collection & Animated Marine Habitats
+  let updateInteriorHook: ((elapsedTime: number) => void) | undefined;
+  if (blueprint.subtype === 'zoo_oceanarium') {
+    const ocnHost = floorGroups.get(1) ?? alwaysVisibleGroup;
+    const tTex = <T extends THREE.Texture>(tx: T): T => {
+      texturesToDispose.push(tx);
+      return tx;
+    };
+
+    const makeCausticSandTex = (): THREE.CanvasTexture | null => {
+      if (typeof document === 'undefined') return null;
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#155e75';
+        ctx.fillRect(0, 0, 256, 256);
+        const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 130);
+        grad.addColorStop(0, '#a5f3fc');
+        grad.addColorStop(0.55, '#0e7490');
+        grad.addColorStop(1, '#083344');
+        ctx.globalAlpha = 0.52;
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.globalAlpha = 0.38;
+        ctx.strokeStyle = '#cffafe';
+        ctx.lineWidth = 2.5;
+        for (let r = 18; r < 256; r += 36) {
+          ctx.beginPath();
+          for (let x = 0; x <= 256; x += 16) {
+            const y = r + Math.sin(x * 0.08 + r) * 9;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      }
+      const tx = new THREE.CanvasTexture(c);
+      tx.colorSpace = THREE.SRGBColorSpace;
+      tx.wrapS = THREE.RepeatWrapping;
+      tx.wrapT = THREE.RepeatWrapping;
+      tx.repeat.set(3, 4);
+      return tTex(tx);
+    };
+
+    const makeAquariumHeaderTex = (): THREE.CanvasTexture | null => {
+      if (typeof document === 'undefined') return null;
+      const c = document.createElement('canvas');
+      c.width = 768;
+      c.height = 144;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        const bg = ctx.createLinearGradient(0, 0, 768, 0);
+        bg.addColorStop(0, '#042f2e');
+        bg.addColorStop(0.5, '#0c4a6e');
+        bg.addColorStop(1, '#042f2e');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 768, 144);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(6, 6, 756, 132);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = 'bold 34px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('OSEANARIUM BAWAH LAUT NUSANTARA', 384, 52);
+        ctx.fillStyle = '#5eead4';
+        ctx.font = 'bold 21px Inter, system-ui, sans-serif';
+        ctx.fillText('TEROWONGAN KACA 360°  ·  TERUMBU KARANG & BIOTA LAUT', 384, 102);
+      }
+      const tx = new THREE.CanvasTexture(c);
+      tx.colorSpace = THREE.SRGBColorSpace;
+      return tTex(tx);
+    };
+
+    const causticTex = makeCausticSandTex();
+    const seabedMat = tMat(
+      causticTex
+        ? new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: causticTex,
+            emissive: 0x0891b2,
+            emissiveIntensity: 0.25,
+            roughness: 0.72,
+          })
+        : new THREE.MeshStandardMaterial({ color: 0x155e75, roughness: 0.78 }),
+    );
+    const deepBackdropMat = tMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x062d47,
+        emissive: 0x0c4a6e,
+        emissiveIntensity: 0.55,
+        roughness: 0.35,
+      }),
+    );
+    const waterVolumeMat = tMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.28,
+        roughness: 0.1,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.24,
+        depthWrite: false,
+      }),
+    );
+    const tunnelAcrylicMat = tMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xbae6fd,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.22,
+        roughness: 0.08,
+        metalness: 0.2,
+        transparent: true,
+        opacity: 0.3,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    const archSteelMat = tMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        metalness: 0.75,
+        roughness: 0.28,
+      }),
+    );
+    const neonAquaMat = tMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x67e8f9,
+        emissive: 0x22d3ee,
+        emissiveIntensity: 0.9,
+        roughness: 0.2,
+      }),
+    );
+
+    // 6A. Vaulted 360° Acrylic Tunnel Dome above Floor 1 walkway (x: -3.12..3.12, z: -7.35..4.35, apex y=4.02 < 4.2)
+    const domeGeo = tGeo(
+      new THREE.CylinderGeometry(3.12, 3.12, 11.7, 24, 1, true, -Math.PI * 0.5, Math.PI),
+    );
+    const tunnelDome = new THREE.Mesh(domeGeo, tunnelAcrylicMat);
+    tunnelDome.rotation.x = Math.PI * 0.5;
+    tunnelDome.scale.set(1, 1, 0.405);
+    tunnelDome.position.set(0, 2.75, -1.5);
+    ocnHost.add(tunnelDome);
+
+    const archRibGeo = tGeo(new THREE.TorusGeometry(3.12, 0.075, 8, 28, Math.PI));
+    for (const rz of [-7.2, -4.9, -2.6, -0.3, 2.0, 4.2]) {
+      const rib = new THREE.Mesh(archRibGeo, archSteelMat);
+      rib.position.set(0, 2.75, rz);
+      rib.scale.set(1, 0.405, 1);
+      ocnHost.add(rib);
+    }
+
+    const railEdgeGeo = tGeo(new THREE.BoxGeometry(0.14, 0.1, 11.75));
+    for (const ex of [-3.12, 3.12]) {
+      const strip = new THREE.Mesh(railEdgeGeo, neonAquaMat);
+      strip.position.set(ex, 2.76, -1.5);
+      ocnHost.add(strip);
+    }
+
+    // Overhead pelagic water slice above tunnel dome (strictly y <= 4.10 so Floor 2 slab y=4.2 stays clean)
+    const overTunnelWater = new THREE.Mesh(
+      tGeo(new THREE.BoxGeometry(6.35, 0.95, 11.6)),
+      waterVolumeMat,
+    );
+    overTunnelWater.position.set(0, 3.6, -1.5);
+    ocnHost.add(overTunnelWater);
+
+    // Illuminated Header Mural on Floor 1 North Gallery Wall
+    const headerTex = makeAquariumHeaderTex();
+    const headerSign = new THREE.Mesh(
+      tGeo(new THREE.PlaneGeometry(5.8, 1.08)),
+      tMat(
+        headerTex
+          ? new THREE.MeshStandardMaterial({
+              map: headerTex,
+              emissive: 0xbae6fd,
+              emissiveMap: headerTex,
+              emissiveIntensity: 0.72,
+              roughness: 0.25,
+            })
+          : new THREE.MeshStandardMaterial({
+              color: 0x0c4a6e,
+              emissive: 0x38bdf8,
+              emissiveIntensity: 0.45,
+            }),
+      ),
+    );
+    headerSign.position.set(0, 3.22, -10.22);
+    ocnHost.add(headerSign);
+
+    // 6B. West & East Deep Aquarium Tank Volumes, Illuminated Reef Backdrops & Seabeds
+    const sandMoundGeo = buildOrganicLatheDome(1.25, 0.34, 1.0, 12, 0.14, tGeo);
+    const basaltRockGeo = buildOrganicLatheDome(0.72, 1.15, 0.68, 9, 0.22, tGeo);
+    const basaltMat = tMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.88 }));
+    const coralMats = [0xf97316, 0xe879f9, 0x2dd4bf, 0xfacc15].map((col) =>
+      tMat(
+        new THREE.MeshStandardMaterial({
+          color: col,
+          emissive: col,
+          emissiveIntensity: 0.22,
+          roughness: 0.48,
+        }),
+      ),
+    );
+    const coralBranchGeos = [
+      buildCurvedTubePart(
+        [[0, 0, 0], [0.08, 0.34, 0.04], [0.24, 0.68, -0.05]],
+        (t) => 0.09 * (1 - t * 0.62),
+        8,
+        7,
+        tGeo,
+      ),
+      buildCurvedTubePart(
+        [[0, 0, 0], [-0.1, 0.3, 0.08], [-0.22, 0.62, 0.14]],
+        (t) => 0.085 * (1 - t * 0.64),
+        8,
+        7,
+        tGeo,
+      ),
+    ];
+    const kelpMat = tMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x10b981,
+        emissive: 0x047857,
+        emissiveIntensity: 0.22,
+        roughness: 0.55,
+      }),
+    );
+    const kelpGeo = buildCurvedTubePart(
+      [
+        [0, 0, 0],
+        [0.09, 0.72, 0.04],
+        [-0.07, 1.48, -0.04],
+        [0.05, 2.2, 0.03],
+      ],
+      (t) => 0.075 * (1 - t * 0.8),
+      10,
+      6,
+      tGeo,
+    );
+
+    const kelpBlades: Array<{ mesh: THREE.Object3D; phase: number }> = [];
+    const buildTankHabitat = (sideSign: -1 | 1, centerX: number, tankW: number) => {
+      const seabed = new THREE.Mesh(tGeo(new THREE.PlaneGeometry(tankW, 11.4)), seabedMat);
+      seabed.rotation.x = -Math.PI * 0.5;
+      seabed.position.set(centerX, 0.05, -1.5);
+      ocnHost.add(seabed);
+
+      // Luminous Pelagic Water Volume (visible from Floor 1 tunnel & Floor 2 open gallery down-look)
+      const waterBox = new THREE.Mesh(
+        tGeo(new THREE.BoxGeometry(tankW - 0.12, 5.45, 11.3)),
+        waterVolumeMat,
+      );
+      waterBox.position.set(centerX, 2.8, -1.5);
+      ocnHost.add(waterBox);
+
+      // Glowing Cyan Water Surface Plane around y=5.55 (visible looking from Floor 2 y=4.2 balustrade!)
+      const surfaceShimmer = new THREE.Mesh(
+        tGeo(new THREE.PlaneGeometry(tankW - 0.14, 11.25)),
+        tMat(
+          new THREE.MeshStandardMaterial({
+            color: 0x7dd3fc,
+            emissive: 0x0ea5e9,
+            emissiveIntensity: 0.38,
+            transparent: true,
+            opacity: 0.34,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          }),
+        ),
+      );
+      surfaceShimmer.rotation.x = -Math.PI * 0.5;
+      surfaceShimmer.position.set(centerX, 5.55, -1.5);
+      ocnHost.add(surfaceShimmer);
+
+      // Deep Reef Backdrop Wall Liner along the outer wall
+      const backWall = new THREE.Mesh(
+        tGeo(new THREE.PlaneGeometry(11.35, 5.8)),
+        deepBackdropMat,
+      );
+      backWall.rotation.y = sideSign === -1 ? Math.PI * 0.5 : -Math.PI * 0.5;
+      backWall.position.set(sideSign === -1 ? -11.78 : 11.78, 2.95, -1.5);
+      ocnHost.add(backWall);
+
+      // Organic sand dunes, basalt outcrops, staghorn corals, and swaying kelp
+      for (let i = 0; i < 6; i++) {
+        const rx = centerX + Math.sin(i * 2.1 + sideSign) * (tankW * 0.32);
+        const rz = -5.8 + i * 1.78;
+        const mound = new THREE.Mesh(sandMoundGeo, seabedMat);
+        mound.position.set(rx, 0.04, rz);
+        mound.scale.set(1 + (i % 2) * 0.35, 0.8 + (i % 3) * 0.2, 1.1);
+        ocnHost.add(mound);
+
+        const rock = new THREE.Mesh(basaltRockGeo, basaltMat);
+        rock.position.set(rx + sideSign * 0.65, 0.02, rz + 0.35);
+        rock.scale.set(0.8 + (i % 3) * 0.25, 0.75 + (i % 2) * 0.45, 0.85);
+        rock.rotation.y = i * 1.1;
+        ocnHost.add(rock);
+
+        const coral = new THREE.Mesh(coralBranchGeos[i % 2], coralMats[(i + (sideSign > 0 ? 1 : 0)) % coralMats.length]);
+        coral.position.set(rx + sideSign * 0.35, 0.22, rz + 0.2);
+        coral.rotation.y = i * 0.95;
+        coral.scale.setScalar(0.85 + (i % 3) * 0.22);
+        ocnHost.add(coral);
+
+        const kelp = new THREE.Mesh(kelpGeo, kelpMat);
+        kelp.position.set(centerX + sideSign * 2.3, 0.04, rz - 0.25);
+        kelp.rotation.y = i * 0.8;
+        kelp.scale.set(1, 0.85 + (i % 3) * 0.28, 1);
+        ocnHost.add(kelp);
+        kelpBlades.push({ mesh: kelp, phase: i * 0.9 + (sideSign > 0 ? 1.5 : 0) });
+      }
+    };
+
+    buildTankHabitat(-1, -7.5, 8.35);
+    buildTankHabitat(1, 7.5, 8.35);
+
+    // Rising Bubble Columns inside both tanks
+    const bubbleMat = tMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe,
+        emissive: 0x7dd3fc,
+        emissiveIntensity: 0.7,
+        transparent: true,
+        opacity: 0.68,
+        roughness: 0.1,
+      }),
+    );
+    const bubbleGeo = buildOrganicLatheDome(0.065, 1.0, 0.065, 7, 0.05, tGeo);
+    const bubbles: Array<{ mesh: THREE.Object3D; baseX: number; baseZ: number; speed: number; phase: number; maxH: number }> = [];
+    for (let b = 0; b < 24; b++) {
+      const side = b % 2 === 0 ? -1 : 1;
+      const bx = side * (5.2 + ((b * 1.37) % 4.6));
+      const bz = -6.0 + ((b * 1.93) % 8.8);
+      const bm = new THREE.Mesh(bubbleGeo, bubbleMat);
+      bm.scale.setScalar(0.65 + (b % 4) * 0.24);
+      ocnHost.add(bm);
+      bubbles.push({
+        mesh: bm,
+        baseX: bx,
+        baseZ: bz,
+        speed: 0.72 + (b % 5) * 0.14,
+        phase: b * 0.63,
+        maxH: 4.9,
+      });
+    }
+
+    // 6C. Spawn 20 Sculpted Animated Marine Creatures via createMarineRigFactory
+    const ocnMarineFactory = createMarineRigFactory(tGeo, tMat, tTex, false);
+    interface IndoorSwimmer extends SculptedMarineRig {
+      cx: number;
+      cz: number;
+      rx: number;
+      rz: number;
+      baseY: number;
+      speed: number;
+      phase: number;
+      bobAmp: number;
+    }
+    const swimmers: IndoorSwimmer[] = [];
+    const spawnIndoor = (
+      species: MarineSpecies,
+      cx: number,
+      cz: number,
+      rx: number,
+      rz: number,
+      baseY: number,
+      speed: number,
+      phase: number,
+      bobAmp: number,
+      scale = 0.76,
+      variant = 0,
+    ) => {
+      const rig = ocnMarineFactory.createRig(species, variant);
+      rig.root.scale.setScalar(scale);
+      ocnHost.add(rig.root);
+      swimmers.push({
+        ...rig,
+        cx,
+        cz,
+        rx,
+        rz,
+        baseY,
+        speed,
+        phase,
+        bobAmp,
+      });
+    };
+
+    // West Aquarium Tank (-11.3..-3.6, z: -6.8..3.8)
+    spawnIndoor('dolphin', -7.5, -1.5, 2.5, 4.1, 2.6, 0.55, 0.0, 0.25, 0.72);
+    spawnIndoor('dolphin', -7.5, -1.5, 2.3, 3.8, 4.15, 0.52, 2.2, 0.28, 0.72);
+    spawnIndoor('manta_ray', -7.6, -1.6, 2.4, 3.6, 3.35, -0.42, 1.1, 0.18, 0.74);
+    spawnIndoor('turtle', -7.3, -1.4, 2.1, 3.2, 1.65, 0.36, 0.4, 0.12, 0.72);
+    spawnIndoor('turtle', -7.7, -1.7, 1.9, 2.9, 2.3, -0.32, 3.4, 0.12, 0.68);
+    spawnIndoor('jellyfish', -9.4, -3.5, 0.45, 0.45, 2.2, 0.28, 0.2, 0.22, 0.72, 0);
+    spawnIndoor('jellyfish', -5.4, 1.4, 0.45, 0.45, 3.5, 0.24, 1.7, 0.22, 0.7, 1);
+    spawnIndoor('jellyfish', -8.8, 2.2, 0.45, 0.45, 4.3, 0.26, 2.8, 0.2, 0.68, 2);
+    spawnIndoor('reef_fish', -6.8, -1.2, 2.1, 3.4, 1.35, 0.92, 0.1, 0.14, 1.05, 0);
+    spawnIndoor('reef_fish', -6.8, -1.2, 2.1, 3.4, 1.65, 0.92, 0.55, 0.14, 0.95, 1);
+    spawnIndoor('reef_fish', -7.8, -1.8, 1.9, 2.8, 3.05, -0.86, 1.9, 0.16, 1.0, 2);
+
+    // East Aquarium Tank (3.6..11.3, z: -6.8..3.8)
+    spawnIndoor('shark', 7.5, -1.5, 2.4, 4.0, 2.45, -0.5, 0.3, 0.16, 0.72);
+    spawnIndoor('shark', 7.5, -1.5, 2.2, 3.5, 4.1, -0.46, 3.1, 0.16, 0.68);
+    spawnIndoor('manta_ray', 7.6, -1.5, 2.3, 3.4, 3.3, 0.4, 1.5, 0.18, 0.74);
+    spawnIndoor('dolphin', 7.4, -1.4, 2.1, 3.3, 4.35, 0.54, 0.9, 0.24, 0.7);
+    spawnIndoor('turtle', 7.3, -1.6, 1.8, 2.7, 1.55, 0.34, 2.1, 0.12, 0.72);
+    spawnIndoor('jellyfish', 9.2, -3.2, 0.45, 0.45, 2.4, 0.26, 0.6, 0.22, 0.7, 2);
+    spawnIndoor('jellyfish', 5.4, 1.6, 0.45, 0.45, 3.8, 0.25, 2.3, 0.22, 0.7, 0);
+    spawnIndoor('reef_fish', 7.1, -1.5, 2.0, 3.1, 1.35, -0.88, 0.4, 0.14, 1.05, 3);
+    spawnIndoor('reef_fish', 7.1, -1.5, 2.0, 3.1, 1.75, -0.88, 0.9, 0.14, 0.95, 1);
+
+    // Overhead 360° Tunnel Swimmers gliding right above the curved acrylic ceiling (y=3.55..3.9)
+    spawnIndoor('turtle', 0, -1.5, 1.45, 3.6, 3.72, 0.32, 1.2, 0.06, 0.44);
+    spawnIndoor('reef_fish', 0, -1.5, 1.6, 3.8, 3.62, 0.78, 0.0, 0.07, 0.85, 0);
+    spawnIndoor('reef_fish', 0, -1.5, 1.6, 3.8, 3.68, 0.78, 0.45, 0.07, 0.82, 2);
+    spawnIndoor('reef_fish', 0, -1.5, 1.35, 3.2, 3.76, -0.74, 2.1, 0.07, 0.82, 1);
+
+    const stepOceanarium = (t: number) => {
+      if (causticTex) {
+        causticTex.offset.x = (t * 0.025) % 1;
+        causticTex.offset.y = (t * 0.018) % 1;
+      }
+      for (let i = 0; i < kelpBlades.length; i++) {
+        const kb = kelpBlades[i];
+        kb.mesh.rotation.z = Math.sin(t * 1.6 + kb.phase) * 0.16;
+      }
+      for (let i = 0; i < bubbles.length; i++) {
+        const b = bubbles[i];
+        const rise = ((t * b.speed + b.phase) % b.maxH);
+        b.mesh.position.set(
+          b.baseX + Math.sin(t * 2.4 + b.phase) * 0.12,
+          0.25 + rise,
+          b.baseZ + Math.cos(t * 2.1 + b.phase) * 0.1,
+        );
+      }
+      for (let i = 0; i < swimmers.length; i++) {
+        const s = swimmers[i];
+        const ang = t * s.speed + s.phase;
+        const x = s.cx + Math.cos(ang) * s.rx;
+        const z = s.cz + Math.sin(ang) * s.rz;
+        const vx = -Math.sin(ang) * s.rx * s.speed;
+        const vz = Math.cos(ang) * s.rz * s.speed;
+        const y = s.baseY + Math.sin(t * 1.45 + s.phase) * s.bobAmp;
+        s.root.position.set(x, y, z);
+        if (s.species !== 'jellyfish') {
+          s.root.rotation.y = Math.atan2(vx, vz);
+        }
+        if (s.species === 'dolphin') {
+          s.root.rotation.x = -Math.cos(t * 1.45 + s.phase) * 0.16;
+          if (s.tail) s.tail.rotation.x = Math.sin(t * 6.8 + s.phase) * 0.34;
+        } else if (s.species === 'shark' || s.species === 'reef_fish') {
+          if (s.tail) s.tail.rotation.y = Math.sin(t * 6.2 + s.phase) * 0.38;
+        } else if (s.species === 'manta_ray') {
+          if (s.pectoralWings) {
+            const flap = Math.sin(t * 2.9 + s.phase) * 0.28;
+            s.pectoralWings[0].rotation.z = flap;
+            s.pectoralWings[1].rotation.z = -flap;
+          }
+        } else if (s.species === 'turtle') {
+          if (s.flippers) {
+            const flap = Math.sin(t * 3.4 + s.phase) * 0.4;
+            s.flippers[0].rotation.z = flap;
+            s.flippers[1].rotation.z = -flap;
+          }
+        } else if (s.species === 'jellyfish' && s.bell) {
+          const pulse = 1 + Math.sin(t * 2.6 + s.phase) * 0.16;
+          s.bell.scale.set(pulse, 1 / Math.sqrt(pulse), pulse);
+        }
+      }
+    };
+    stepOceanarium(0);
+    updateInteriorHook = stepOceanarium;
+  }
+
   syncVisibleFloorWindow(1);
 
   return {
@@ -1458,6 +1954,7 @@ export function buildInteriorScene(
       }
     },
     syncElevator,
+    update: updateInteriorHook,
     dispose: () => {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());

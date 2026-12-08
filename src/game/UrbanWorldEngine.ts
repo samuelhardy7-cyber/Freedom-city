@@ -222,7 +222,15 @@ import {
   type RailTrainState,
 } from './transitNetwork';
 import { buildTransitWorld, type TransitWorldRig } from './transitMesh';
-import { findNearestMallTransitPortal, UNDERGROUND_MALL_BOUNDS } from './undergroundMall';
+import {
+  findNearestMallTransitPortal,
+  getMallFloorY,
+  getMallZoneForFloor,
+  UNDERGROUND_MALL_BOUNDS,
+  UNDERGROUND_MALL_ELEVATOR_LOBBY,
+  UNDERGROUND_MALL_FLOORS,
+  UNDERGROUND_MALL_FLOOR_COUNT,
+} from './undergroundMall';
 import type {
   AccessoryId,
   AirportSpec,
@@ -520,7 +528,8 @@ export class UrbanWorldEngine {
     | 'social'
     | 'photo'
     | 'npc_chat'
-    | 'billboard' = 'none';
+    | 'billboard'
+    | 'world_map' = 'none';
   private activeTalkingNpcId: string | null = null;
   private photoState: PhotoModeState = {
     active: false,
@@ -1005,12 +1014,19 @@ export class UrbanWorldEngine {
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'underground_mall') {
-        this.playerState.x = 4.6;
+        const mallFloorParam = Number(params?.get('mallFloor'));
+        const startMallFloor =
+          Number.isFinite(mallFloorParam) &&
+          mallFloorParam >= 1 &&
+          mallFloorParam <= UNDERGROUND_MALL_FLOOR_COUNT
+            ? Math.floor(mallFloorParam)
+            : 1;
+        this.playerState.x = startMallFloor === 1 ? 4.6 : 7.8;
         this.playerState.z = -2.2;
-        this.playerState.y = UNDERGROUND_MALL_BOUNDS.floorY;
+        this.playerState.y = getMallFloorY(startMallFloor);
         this.playerState.yaw = Math.PI * 0.5;
         this.playerState.cameraYaw = Math.PI * 0.5;
-        this.playerState.cameraPitch = 0.08;
+        this.playerState.cameraPitch = startMallFloor === 1 ? 0.08 : 0.14;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'lrt') {
@@ -1074,6 +1090,33 @@ export class UrbanWorldEngine {
         this.playerState.yaw = Math.PI * 0.56;
         this.playerState.cameraYaw = Math.PI * 0.56;
         this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'zoo_west') {
+        this.playerState.x = -268.0;
+        this.playerState.z = 139.0;
+        this.playerState.y = getGroundHeightAt(-268.0, 139.0, CITY_LAYOUT);
+        this.playerState.yaw = Math.PI * 0.5;
+        this.playerState.cameraYaw = Math.PI * 0.5;
+        this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'zoo_animals') {
+        this.playerState.x = -146.0;
+        this.playerState.z = 134.8;
+        this.playerState.y = getGroundHeightAt(-146.0, 134.8, CITY_LAYOUT);
+        this.playerState.yaw = 0;
+        this.playerState.cameraYaw = 0;
+        this.playerState.cameraPitch = 0.06;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'zoo_oceanarium') {
+        this.playerState.x = -189.0;
+        this.playerState.z = 169.5;
+        this.playerState.y = getGroundHeightAt(-189.0, 169.5, CITY_LAYOUT);
+        this.playerState.yaw = Math.PI;
+        this.playerState.cameraYaw = Math.PI;
+        this.playerState.cameraPitch = 0.06;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'island') {
@@ -1172,6 +1215,10 @@ export class UrbanWorldEngine {
       }
     } else {
       this.updateTitleCamera(0);
+    }
+
+    if (autostart) {
+      this.pushHudSnapshot(true);
     }
 
     if (autostart && this.offlineConstructionSummary) {
@@ -2155,6 +2202,40 @@ export class UrbanWorldEngine {
     this.pushHudSnapshot(true);
   }
 
+  public selectMallElevatorFloor(mallFloorNumber: number): void {
+    const clamped = Math.max(
+      1,
+      Math.min(UNDERGROUND_MALL_FLOOR_COUNT, Math.round(mallFloorNumber)),
+    );
+    const targetY = getMallFloorY(clamped);
+    const zone = getMallZoneForFloor(clamped);
+    this.audio.unlock();
+    this.activeSitSpot = null;
+    this.playerState.x = UNDERGROUND_MALL_ELEVATOR_LOBBY.x;
+    this.playerState.y = targetY;
+    this.playerState.z = UNDERGROUND_MALL_ELEVATOR_LOBBY.z;
+    this.playerState.vx = 0;
+    this.playerState.vy = 0;
+    this.playerState.vz = 0;
+    this.playerState.yaw = Math.PI * 0.5;
+    this.playerState.cameraYaw = Math.PI * 0.5;
+    this.playerState.cameraPitch = 0.12;
+    this.playerState.grounded = true;
+    this.playerState.inWater = false;
+    this.playerState.isUnderwater = false;
+    this.transitRig.updateTrains(this.trains, this.worldElapsed, this.playerState.y, 0.016);
+    this.camInitialized = false;
+    this.snapCameraBehindPlayer();
+    this.audio.playDoorLatch(true);
+    this.audio.playCheckpoint();
+    this.showActivityToast(`Tiba di Lantai B${clamped} · ${zone.name}`);
+    if (this.previewMode === 'elevator') {
+      this.setPreviewMode('none');
+    } else {
+      this.pushHudSnapshot(true);
+    }
+  }
+
   public openElevatorPanel(): void {
     if (this.phase !== 'playing' || !this.activeBlueprint || !this.activeElevatorState) return;
     const el = this.activeBlueprint.elevators.find(
@@ -2709,7 +2790,8 @@ export class UrbanWorldEngine {
       | 'social'
       | 'photo'
       | 'npc_chat'
-      | 'billboard',
+      | 'billboard'
+      | 'world_map',
   ): void {
     this.previewMode = mode;
     if (mode !== 'npc_chat') {
@@ -3888,6 +3970,28 @@ export class UrbanWorldEngine {
       this.pushHudSnapshot(true);
     } else if (chosen === 'mall_portal' && nearMallPortal) {
       this.activeSitSpot = null;
+      if (nearMallPortal.kind === 'mall_elevator') {
+        if (this.callbacks.onOpenElevator) {
+          this.audio.playUiClick();
+          this.setPreviewMode('elevator');
+          this.callbacks.onOpenElevator({
+            buildingName: 'Grand Mall Chengdu 30 Lantai',
+            elevatorId: 'ug_mall_express_30',
+            currentFloor: -nearMallPortal.floorNumber,
+            targetFloor: null,
+            moving: false,
+            floors: UNDERGROUND_MALL_FLOORS.map((fl) => ({
+              floorNumber: -fl.floorNumber,
+              label: fl.highlightStore,
+              y: fl.floorY,
+              exitX: UNDERGROUND_MALL_ELEVATOR_LOBBY.x + 0.35,
+              exitZ: UNDERGROUND_MALL_ELEVATOR_LOBBY.z,
+              exitYaw: Math.PI * 0.5,
+            })),
+          });
+        }
+        return;
+      }
       if (nearMallPortal.kind === 'mall_to_freedom_up') {
         const freedomMall = CITY_LAYOUT.entrances.find((e) => e.buildingId === nearMallPortal.escalator.buildingId);
         if (freedomMall) {
@@ -3910,7 +4014,7 @@ export class UrbanWorldEngine {
         this.playerState.z = g.mallSpawnZ;
         this.playerState.yaw = g.mallSpawnYaw;
         this.playerState.cameraYaw = g.mallSpawnYaw;
-        this.showActivityToast('Masuk Grand Mall Bawah Tanah Nusantara!');
+        this.showActivityToast('Masuk Grand Mall Bawah Tanah Chengdu 30 Lantai!');
       }
       this.playerState.vx = 0;
       this.playerState.vy = 0;
@@ -5462,11 +5566,13 @@ export class UrbanWorldEngine {
           prompts.push({
             kind: 'mall_portal',
             label:
-              nearMallPortal.kind === 'mall_to_freedom_up'
-                ? nearMallPortal.escalator.label
-                : nearMallPortal.kind === 'mall_to_station'
-                  ? `Ke Peron ${nearMallPortal.gate.stationName} (${nearMallPortal.gate.stationCode})`
-                  : 'Masuk Grand Mall Bawah Tanah (6 Toko & 7 MRT)',
+              nearMallPortal.kind === 'mall_elevator'
+                ? `Lift Ekspres 30 Lantai (B${nearMallPortal.floorNumber} · Pilih B1–B30)`
+                : nearMallPortal.kind === 'mall_to_freedom_up'
+                  ? nearMallPortal.escalator.label
+                  : nearMallPortal.kind === 'mall_to_station'
+                    ? `Ke Peron ${nearMallPortal.gate.stationName} (${nearMallPortal.gate.stationCode})`
+                    : 'Masuk Grand Mall Chengdu 30 Lantai (Hub 7 MRT)',
             dist: nearMallPortal.distance * 0.85,
           });
         }
@@ -6427,6 +6533,7 @@ export class UrbanWorldEngine {
           // Active Indoor 3D Building Interior Gameplay
           stepInteriorDoors(this.activeInteriorDoors, dt);
           this.activeBuiltInterior.syncDoors(this.activeInteriorDoors);
+          this.activeBuiltInterior.update?.(this.worldElapsed);
 
           const elevBlueprint = this.activeBlueprint.elevators[0];
           const isNightOrDuskInt = this.timeOfDay === 'malam' || this.timeOfDay === 'sore';
@@ -6862,7 +6969,7 @@ export class UrbanWorldEngine {
             this.playerState.z,
           );
           stepTrains(this.trains, dt);
-          this.transitRig.updateTrains(this.trains, this.worldElapsed, this.playerState.y);
+          this.transitRig.updateTrains(this.trains, this.worldElapsed, this.playerState.y, dt);
 
           if (this.activeTransitTrainId) {
             const ridingTrain = this.trains.find((t) => t.id === this.activeTransitTrainId);

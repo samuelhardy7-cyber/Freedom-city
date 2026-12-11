@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import {
   AUTO_EXPANSION_TERRACES,
+  CENDEKIA_ZOO_CONNECTOR,
+  GOLDEN_ZOO_JUNCTION_PIER,
   NEW_CIVIC_MILITARY_ISLAND,
   UNINHABITED_ISLANDS,
   WEST_ZOO_BRIDGE_BOUNDS,
@@ -453,8 +455,25 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
                     strokeWidth="2"
                   />
                   <circle cx="-189" cy="183" r="8" fill="#0ea5e9" fillOpacity="0.6" stroke="#7dd3fc" strokeWidth="1.4" />
-                  <rect x="-113.8" y="79.2" width="26.8" height="5.6" fill="#475569" />
+                  <rect x="-113.8" y="79.2" width="24.6" height="5.6" fill="#475569" />
                   <rect x="-113.8" y="82" width="5.6" height="40" fill="#475569" />
+                  <rect
+                    x={GOLDEN_ZOO_JUNCTION_PIER.minX}
+                    y={GOLDEN_ZOO_JUNCTION_PIER.minZ}
+                    width={GOLDEN_ZOO_JUNCTION_PIER.maxX - GOLDEN_ZOO_JUNCTION_PIER.minX}
+                    height={GOLDEN_ZOO_JUNCTION_PIER.maxZ - GOLDEN_ZOO_JUNCTION_PIER.minZ}
+                    rx="2"
+                    fill="#334155"
+                    stroke="#cbd5e1"
+                    strokeWidth="1.2"
+                  />
+                  <rect
+                    x={CENDEKIA_ZOO_CONNECTOR.minX}
+                    y={CENDEKIA_ZOO_CONNECTOR.minZ}
+                    width={CENDEKIA_ZOO_CONNECTOR.maxX - CENDEKIA_ZOO_CONNECTOR.minX}
+                    height={CENDEKIA_ZOO_CONNECTOR.maxZ - CENDEKIA_ZOO_CONNECTOR.minZ}
+                    fill="#0f172a"
+                  />
                   <rect
                     x={WEST_ZOO_BRIDGE_BOUNDS.minX}
                     y={WEST_ZOO_BRIDGE_BOUNDS.minZ}

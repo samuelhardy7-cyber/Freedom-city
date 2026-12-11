@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import {
+  CENDEKIA_ZOO_CONNECTOR,
   getZooOverpassHeightAt,
+  GOLDEN_ZOO_JUNCTION_PIER,
   WEST_ZOO_BRIDGE_BOUNDS,
   ZOO_OCEANARIUM_PLAZA,
   ZOO_RESERVE_BOUNDS,
@@ -79,16 +81,23 @@ test('all 3D zoo animals across 12 habitats use organic sculpted meshes (zero Bo
   }
 });
 
-test('Zoo has unobstructed multi-island access (East Overpass, West Cendekia Bridge, and South Oceanarium Plaza)', () => {
-  // 1. East Liberty <-> Zoo Overpass widened ramp at x=-87, z=82 clear of seawall
-  const rampOverSeawall = getZooOverpassHeightAt(-89.5, 82);
-  assert.ok(rampOverSeawall.onOverpass && rampOverSeawall.y > 0.2, 'Widened overpass should rise smoothly from x=-87');
+test('Zoo has unobstructed multi-island access (Liberty, Jayakarta, Golden Horizon, Cendekia, and Undersea Oceanarium Approach)', () => {
+  // 1. East Liberty <-> Zoo Overpass starts west of x=-84 road at x=-89.2 so Liberty road (-84, 82) stays flat & clear
+  assert.equal(getZooOverpassHeightAt(-84, 82).onOverpass, false, 'Liberty x=-84 road must remain unobstructed');
+  const rampOverSeawall = getZooOverpassHeightAt(-91.5, 82);
+  assert.ok(rampOverSeawall.onOverpass && rampOverSeawall.y > 0.2, 'Overpass should rise cleanly west of x=-89.2');
   const seawallBlocksOverpass = CITY_LAYOUT.colliders.some(
     (c) => -88.5 >= c.minX && -88.5 <= c.maxX && 82 >= c.minZ && 82 <= c.maxZ && c.id.startsWith('sea_c1_'),
   );
   assert.equal(seawallBlocksOverpass, false, 'Liberty West-South seawall must split open around overpass z=82');
 
-  // 2. West Pulau Cendekia <-> Zoo Bridge at x=-274..-268, z=139 clear of seawall sea_ncm_e
+  // 2. West Pulau Cendekia connector + Zoo Bridge at x=-288..-268, z=139 clear of seawall sea_ncm_e
+  assert.ok(-280 >= CENDEKIA_ZOO_CONNECTOR.minX && -280 <= CENDEKIA_ZOO_CONNECTOR.maxX);
+  assert.equal(
+    getGroundHeightAt(-280, 139, CITY_LAYOUT),
+    0,
+    'Cendekia-Zoo asphalt connector must bridge x=-288..-274 cleanly at road level y=0',
+  );
   const bridgeMidY = getGroundHeightAt(-271, 139, CITY_LAYOUT);
   assert.ok(Math.abs(bridgeMidY - WEST_ZOO_BRIDGE_BOUNDS.y) < 0.05, `Expected West Zoo bridge y=0.2, got ${bridgeMidY}`);
   const seawallBlocksWestBridge = CITY_LAYOUT.colliders.some(
@@ -96,7 +105,21 @@ test('Zoo has unobstructed multi-island access (East Overpass, West Cendekia Bri
   );
   assert.equal(seawallBlocksWestBridge, false, 'Pulau Cendekia East seawall must split open around z=139');
 
-  // 3. South Oceanarium Plaza connected to walkNS & North door aligned to groundY=0.2
+  // 3. Direct Jayakarta-Zoo & Golden-Horizon-Zoo bridges clear of seawalls
+  const jktGapBlocked = CITY_LAYOUT.colliders.some(
+    (c) => -242 >= c.minX && -242 <= c.maxX && 84 >= c.minZ && 84 <= c.maxZ && c.id.startsWith('sea_c5_'),
+  );
+  assert.equal(jktGapBlocked, false, 'Jayakarta south seawall must open cleanly for bridge_jayakarta_zoo at x=-242');
+  const gzGapBlocked = CITY_LAYOUT.colliders.some(
+    (c) => -84 >= c.minX && -84 <= c.maxX && 220 >= c.minZ && 220 <= c.maxZ && c.id.startsWith('sea_c4_'),
+  );
+  assert.equal(gzGapBlocked, false, 'Golden Horizon west seawall must open cleanly for bridge_golden_zoo_ew at z=220');
+  assert.ok(
+    Math.abs(getGroundHeightAt(-135, 220, CITY_LAYOUT) - GOLDEN_ZOO_JUNCTION_PIER.y) < 0.05,
+    'Golden-Zoo junction pier must connect EW and NS bridges at (-135, 220)',
+  );
+
+  // 4. South Oceanarium Plaza connected to walkNS & North door aligned to groundY=0.2
   const plazaY = getGroundHeightAt(-189, 174, CITY_LAYOUT);
   assert.ok(Math.abs(plazaY - ZOO_OCEANARIUM_PLAZA.groundY) < 0.05);
   const ocnEnt = CITY_LAYOUT.entrances.find((e) => e.buildingId === 'zoo_oceanarium');

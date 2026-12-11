@@ -195,7 +195,7 @@ export const TitleOverlay: FC<TitleOverlayProps> = ({
                 ? `PIN: ${activeSession.session.joinCode}`
                 : authUser
                   ? 'Multiplayer PIN / Room'
-                  : 'Multiplayer PIN / Login'}
+                  : 'Multiplayer PIN'}
             </span>
           </button>
 

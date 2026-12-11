@@ -486,21 +486,29 @@ test('ALL 191 buildings feature working universal elevators (B3..Top) and 3 base
       assert.ok(floorNums.includes(f), `${ent.buildingId} elevator must serve Floor ${f}`);
     }
 
-    // All 3 basement slabs exist with parked_car props and collision-free elevator exit
+    // All basement levels (3 parking basements, or 10 deep-sea exhibition levels for zoo_oceanarium) with collision-free elevator exit
+    const isOceanarium = ent.subtype === 'zoo_oceanarium';
+    const basementLevels = isOceanarium ? [-1, -2, -3, -4, -5, -6, -7, -8, -9, -10] : [-1, -2, -3];
+    const basementFloorH = isOceanarium ? 3.8 : 3.6;
     const es = createElevatorRuntimeState(el, -1);
-    for (const bf of [-1, -2, -3]) {
+    for (const bf of basementLevels) {
       const slab = bp.floorSlabs.find((s) => s.floorNumber === bf);
       assert.ok(slab, `${ent.buildingId} must have basement floor ${bf} slab`);
-      assert.equal(slab.y, Number((bf * 3.6).toFixed(2)));
+      assert.equal(slab.y, Number((bf * basementFloorH).toFixed(2)));
       const carsOnLevel = bp.furniture.filter(
         (f) => f.kind === 'parked_car' && Math.abs(f.y - slab.y) < 0.05,
       );
-      assert.ok(
-        carsOnLevel.length >= 2,
-        `${ent.buildingId} basement ${bf} should contain >= 2 parked cars (got ${carsOnLevel.length})`,
-      );
+      if (isOceanarium) {
+        assert.equal(carsOnLevel.length, 0, `${ent.buildingId} seabed ${bf} must NOT contain parked cars`);
+      } else {
+        assert.ok(
+          carsOnLevel.length >= 2,
+          `${ent.buildingId} basement ${bf} should contain >= 2 parked cars (got ${carsOnLevel.length})`,
+        );
+      }
 
       const elevFloor = el.floors.find((fl) => fl.floorNumber === bf)!;
+      assert.ok(elevFloor, `${ent.buildingId} elevator must have exit spec for ${bf}`);
       const exitCol = resolveInteriorCollision(
         elevFloor.exitX,
         elevFloor.exitZ,
@@ -534,19 +542,37 @@ test('ALL 191 buildings feature working universal elevators (B3..Top) and 3 base
 
 import { buildInteriorScene } from './interiorBuilder.ts';
 
-test('Zoo Oceanarium (zoo_oceanarium) builds a walkable 360° underwater glass tunnel, 2F pelagic gallery, B1-B3 parking, and animated marine scene', () => {
+test('Zoo Oceanarium (zoo_oceanarium) builds 1F 360° tunnel, 2F pelagic gallery, 10 seabed floors B1..B10 (zero parking), 12-stop elevator, and culled marine scene', () => {
   const ocnEnt = CITY_LAYOUT.entrances.find((e) => e.buildingId === 'zoo_oceanarium');
   assert.ok(ocnEnt, 'Expected zoo_oceanarium entrance in CITY_LAYOUT.entrances');
   const bp = createInteriorBlueprintForEntrance(ocnEnt);
   const doors = createInteriorDoorStates(bp);
 
   assert.equal(bp.floorsCount, 2);
-  assert.equal(bp.elevators[0]?.floors.length, 5); // B3, B2, B1, 1F, 2F
+  assert.equal(bp.elevators.length, 1);
+  assert.equal(bp.elevators[0]?.floors.length, 12); // B10..B1, 1F, 2F
+  assert.equal(bp.furniture.some((f) => f.kind === 'parked_car'), false);
 
   // Dry central tunnel along z = -6..7.6 is cleanly walkable on Floor 1
   for (const tz of [-6.0, -3.5, 0.5, 4.0, 7.6]) {
     const col = resolveInteriorCollision(0, tz, PLAYER_RADIUS, 0, PLAYER_HEIGHT, bp, doors);
     assert.equal(col.collided, false, `Oceanarium central tunnel z=${tz} must be walkable`);
+  }
+
+  // Unobstructed Floor 1 walk corridor West from spawn (0, 7.6) directly to elevator exit (-8.2, 7.6)
+  for (let wx = 0; wx >= -8.2; wx -= 1.0) {
+    const walkCol = resolveInteriorCollision(wx, 7.6, PLAYER_RADIUS, 0, PLAYER_HEIGHT, bp, doors);
+    assert.equal(walkCol.collided, false, `Floor 1 walk from spawn to elevator at x=${wx}, z=7.6 must stay clear`);
+  }
+
+  // Continuous switchback stairs from 1F down through B1..B10
+  for (let d = 1; d <= 10; d++) {
+    const upper = d === 1 ? 1 : -(d - 1);
+    const lower = -d;
+    assert.ok(
+      bp.staircases.some((s) => s.toFloor === upper && s.fromFloor === lower),
+      `Expected walkable Oceanarium stairs between ${upper} and ${lower}`,
+    );
   }
 
   // East & West panoramic glass walls allow indoor camera unobstructed sightlines
@@ -558,13 +584,24 @@ test('Zoo Oceanarium (zoo_oceanarium) builds a walkable 360° underwater glass t
   const f2Center = getInteriorFloorAndCeilingAt(0, 4.2, 5.6, bp);
   assert.equal(f2Center.currentFloor, 2);
 
-  // Build full 3D scene in Node and tick aquarium update loop cleanly
+  // B10 seabed level resolves cleanly at y = -38.0
+  const b10Center = getInteriorFloorAndCeilingAt(0, -38.0, -2.0, bp);
+  assert.equal(b10Center.currentFloor, -10);
+
+  // Build full 3D scene in Node, test floor visibility culling window on B10, and tick aquarium update loop cleanly
   const built = buildInteriorScene(bp, null, false);
   try {
     assert.equal(typeof built.update, 'function', 'zoo_oceanarium must provide animated aquarium update hook');
+    built.syncVisibleFloorWindow(-10);
+    const visibleFloors = [...built.floorGroups.entries()].filter(([, fg]) => fg.visible).map(([fn]) => fn);
+    assert.ok(visibleFloors.length <= 3, `Expected <= 3 visible floors when culling on B10, got ${visibleFloors.length}`);
+    assert.ok(visibleFloors.includes(-10) && visibleFloors.includes(-9));
+
     built.update?.(1.5);
     assert.ok(built.floorGroups.has(1));
     assert.ok(built.floorGroups.has(2));
+    assert.ok(built.floorGroups.has(-1));
+    assert.ok(built.floorGroups.has(-10));
   } finally {
     built.dispose();
   }

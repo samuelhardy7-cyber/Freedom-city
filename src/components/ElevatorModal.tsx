@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { ArrowUpDown, Building2, Car, Compass, X } from 'lucide-react';
+import { ArrowUpDown, Building2, Car, Compass, Waves, X } from 'lucide-react';
 import { formatFloorCode, formatFloorLabel } from '../game/elevatorSystem';
 import type { InteriorElevatorFloor } from '../game/types';
 
@@ -23,6 +23,8 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
   onClose,
 }) => {
   const allSubterranean = floors.length > 0 && floors.every((f) => f.floorNumber < 0);
+  const isOceanarium =
+    floors.some((f) => f.floorNumber <= -4) || /oseanarium|oceanarium/i.test(buildingName);
   const orderedFloors = [...floors].sort((a, b) => b.floorNumber - a.floorNumber);
   const topFloorNumber = orderedFloors[0]?.floorNumber ?? 1;
   const aboveGroundCount = orderedFloors.filter((f) => f.floorNumber > 0).length;
@@ -102,8 +104,9 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
             const isTarget = fl.floorNumber === targetFloor && moving;
             const isBasement = fl.floorNumber < 0;
             const isRooftop = !allSubterranean && fl.floorNumber === topFloorNumber && aboveGroundCount >= 10;
-            const hasMallStoreLabel =
+            const hasSpecialLabel =
               allSubterranean ||
+              isOceanarium ||
               (Boolean(fl.label) && !/^basement\b/i.test(fl.label) && !/^b\d+\s*·\s*parking/i.test(fl.label));
 
             return (
@@ -119,9 +122,11 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
                       ? 'border-amber-400 bg-amber-500/20 text-amber-200'
                       : isRooftop
                         ? 'border-sky-400/50 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25'
-                        : isBasement && !allSubterranean
-                          ? 'border-amber-500/35 bg-slate-900/95 text-amber-100 hover:border-amber-400/70 hover:bg-slate-800'
-                          : 'border-white/15 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:bg-slate-800'
+                        : isBasement && isOceanarium
+                          ? 'border-cyan-400/45 bg-cyan-950/60 text-cyan-100 hover:border-cyan-300 hover:bg-cyan-900/65'
+                          : isBasement && !allSubterranean
+                            ? 'border-amber-500/35 bg-slate-900/95 text-amber-100 hover:border-amber-400/70 hover:bg-slate-800'
+                            : 'border-white/15 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:bg-slate-800'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
@@ -133,14 +138,17 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
                         : fl.floorNumber}
                   </span>
                   {isRooftop && <Compass className="w-3.5 h-3.5 text-sky-300 shrink-0" />}
-                  {isBasement && !allSubterranean && <Car className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
+                  {isBasement && isOceanarium && <Waves className="w-3.5 h-3.5 text-cyan-300 shrink-0" />}
+                  {isBasement && !allSubterranean && !isOceanarium && (
+                    <Car className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  )}
                 </div>
                 <div className="text-[10px] text-slate-400 truncate mt-0.5">
                   {isRooftop
                     ? 'Rooftop'
-                    : isBasement && !hasMallStoreLabel
+                    : isBasement && !hasSpecialLabel
                       ? 'Parking'
-                      : fl.label.replace(/^Floor \d+\s*[·-]?\s*/i, '') || `Floor ${fl.floorNumber}`}
+                      : fl.label.replace(/^(Floor \d+|B\d+)\s*[·-]?\s*/i, '') || `Floor ${fl.floorNumber}`}
                 </div>
               </button>
             );

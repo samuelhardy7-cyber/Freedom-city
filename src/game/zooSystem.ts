@@ -12,7 +12,12 @@ import {
   ZOO_OCEANARIUM_PLAZA,
   ZOO_RESERVE_BOUNDS,
 } from './islandExpansion.ts';
-import { createMarineRigFactory } from './marineLifeSystem.ts';
+import {
+  animateMarineRig,
+  createMarineRigFactory,
+  type MarineSpecies,
+  type SculptedMarineRig,
+} from './marineLifeSystem.ts';
 import type { ColliderBox } from './types.ts';
 
 export interface ZooHabitatSpec {
@@ -515,6 +520,97 @@ export function buildZooPark(enableShadows: boolean): BuiltZooPark {
     group.add(bollard, orb);
   }
 
+  // 1B. Undersea Glass Approach Corridor ("Koridor Kaca Bawah Laut") leading south to Oceanarium
+  const underseaVaultMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.22,
+      roughness: 0.08,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  const underseaWaterMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x0369a1,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.26,
+      roughness: 0.12,
+      transparent: true,
+      opacity: 0.26,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  const underseaCurbMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.52, metalness: 0.25 }));
+
+  const tunArchGeo = trackGeo(new THREE.TorusGeometry(3.2, 0.085, 8, 24, Math.PI));
+  for (const tz of [149, 153.5, 158, 162.5, 167, 170.8]) {
+    const rib = new THREE.Mesh(tunArchGeo, darkMetalMat);
+    rib.position.set(-186, gY + 2.3, tz);
+    rib.scale.set(1, 0.56, 1);
+    group.add(rib);
+  }
+  const tunGlassVault = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(3.16, 3.16, 22.0, 20, 1, true, -Math.PI * 0.5, Math.PI)),
+    underseaVaultMat,
+  );
+  tunGlassVault.rotation.x = Math.PI * 0.5;
+  tunGlassVault.scale.set(1, 1, 0.56);
+  tunGlassVault.position.set(-186, gY + 2.3, 159.8);
+  group.add(tunGlassVault);
+
+  // Flanking crystal-clear marine display basins along West & East edges of corridor (x=-189.2 & x=-182.8)
+  for (const bx of [-189.4, -182.6]) {
+    const curb = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.45, 0.28, 19.6)), underseaCurbMat);
+    curb.position.set(bx, gY + 0.14, 159.5);
+    const glassWall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.38, 2.05, 19.4)), underseaVaultMat);
+    glassWall.position.set(bx, gY + 1.3, 159.5);
+    const waterFill = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.24, 1.92, 19.1)), underseaWaterMat);
+    waterFill.position.set(bx, gY + 1.24, 159.5);
+    group.add(curb, glassWall, waterFill);
+  }
+
+  const corridorSignTex = trackTex(
+    makeZooSignTexture('KORIDOR KACA BAWAH LAUT', 'MENUJU OSEANARIUM 10 LANTAI DASAR LAUT ↓', '#082f49', '#38bdf8'),
+  );
+  const corridorSignMat = trackMat(
+    corridorSignTex
+      ? new THREE.MeshStandardMaterial({ map: corridorSignTex, emissive: 0x7dd3fc, emissiveMap: corridorSignTex, emissiveIntensity: 0.42 })
+      : new THREE.MeshStandardMaterial({ color: 0x082f49 }),
+  );
+  const corridorSign = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.6, 0.95, 0.2)), corridorSignMat);
+  corridorSign.position.set(-186, gY + 4.35, 148.6);
+  group.add(corridorSign);
+
+  // 1C. Dermaga Kapal Selam (Mini Submarine Dock on Oceanarium Plaza SE wing at -177.2, 181)
+  const subDock = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.8, 0.32, 4.4)), timberMat);
+  subDock.position.set(-171.2, gY - 0.12, 182.0);
+  group.add(subDock);
+  const yellowSubMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.28, metalness: 0.35 }));
+  const subHullGeo = buildAnatomicalLoft(
+    [
+      { z: -2.2, rx: 0.22, ry: 0.22, y: 0 },
+      { z: -1.1, rx: 0.72, ry: 0.72, y: 0 },
+      { z: 0.5, rx: 0.78, ry: 0.78, y: 0 },
+      { z: 1.8, rx: 0.55, ry: 0.55, y: 0 },
+      { z: 2.3, rx: 0.18, ry: 0.18, y: 0 },
+    ],
+    14,
+    trackGeo,
+  );
+  const subHull = new THREE.Mesh(subHullGeo, yellowSubMat);
+  subHull.position.set(-166.5, -0.1, 182.0);
+  const subTower = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.32, 0.38, 0.9, 10)), yellowSubMat);
+  subTower.position.set(-166.5, 0.85, 182.3);
+  const subViewport = new THREE.Mesh(buildOrganicLatheDome(0.42, 0.42, 0.42, 10, 0.1, trackGeo), underseaVaultMat);
+  subViewport.position.set(-166.5, -0.08, 184.15);
+  group.add(subHull, subTower, subViewport);
+
   // Cobblestone main East-West grand promenade & North-South cross walkways between all 12 habitats
   const walkEW = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w - 2, 0.06, 8.2)), pathMat);
   walkEW.position.set(zb.cx, gY + 0.02, 139);
@@ -626,24 +722,24 @@ export function buildZooPark(enableShadows: boolean): BuiltZooPark {
   }
   group.add(wbSign);
 
-  // 2. Elevated Zoo Overpass Bridge (widened landing from x = -87 over KA rail tracks to Zoo Gate)
+  // 2. Elevated Zoo Overpass Bridge (starts clear of x=-84 road at -89.2 over KA rail tracks to Zoo Gate)
   const ovDeckMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.28 }));
   const ovAccentMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.35, metalness: 0.45 }));
 
-  const approachWalk = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.5, 0.08, 6.0)), pathMat);
-  approachWalk.position.set(-85.0, 0.14, 82);
+  const approachWalk = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.6, 0.08, 6.0)), pathMat);
+  approachWalk.position.set(-86.6, 0.14, 82);
   approachWalk.receiveShadow = enableShadows;
   group.add(approachWalk);
 
-  const rampEWLen = Math.hypot(8.5, 4.81);
+  const rampEWLen = Math.hypot(7.3, 4.81);
   const rampEW = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rampEWLen, 0.36, 5.6)), ovDeckMat);
-  rampEW.position.set(-91.25, 2.54, 82);
-  rampEW.rotation.z = -Math.atan2(4.81, 8.5);
+  rampEW.position.set(-92.85, 2.54, 82);
+  rampEW.rotation.z = -Math.atan2(4.81, 7.3);
   rampEW.receiveShadow = enableShadows;
   group.add(rampEW);
 
-  const highEW = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(18.6, 0.42, 5.6)), ovDeckMat);
-  highEW.position.set(-104.5, 4.95 - 0.21, 82);
+  const highEW = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(17.6, 0.42, 5.6)), ovDeckMat);
+  highEW.position.set(-105.0, 4.95 - 0.21, 82);
   highEW.castShadow = enableShadows;
   highEW.receiveShadow = enableShadows;
   group.add(highEW);
@@ -678,13 +774,13 @@ export function buildZooPark(enableShadows: boolean): BuiltZooPark {
     p.castShadow = enableShadows;
     group.add(p);
   }
-  const railEW = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(18.6, 0.9, 0.12)), ovAccentMat);
-  railEW.position.set(-104.5, 5.4, 79.3);
+  const railEW = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(17.6, 0.9, 0.12)), ovAccentMat);
+  railEW.position.set(-105.0, 5.4, 79.3);
   const railEW2 = railEW.clone();
   railEW2.position.z = 84.7;
   group.add(railEW, railEW2);
 
-  // Liberty SW Overpass Approach Portal Sign (visible from city avenue)
+  // Liberty SW Overpass Approach Portal Sign (clear of (-84, 84) road)
   const ovPortalTex = trackTex(
     makeZooSignTexture('KEBUN BINATANG & OSEANARIUM', 'JEMBATAN PENYEBERANGAN SATWA →', '#065f46', '#fde047'),
   );
@@ -695,14 +791,14 @@ export function buildZooPark(enableShadows: boolean): BuiltZooPark {
   );
   for (const pz of [79.1, 84.9]) {
     const pCol = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.22, 4.3, 8)), darkMetalMat);
-    pCol.position.set(-87.0, 2.15, pz);
+    pCol.position.set(-89.2, 2.15, pz);
     group.add(pCol);
   }
   const ovPortalSign = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 1.05, 6.2)), ovPortalMat);
-  ovPortalSign.position.set(-87.0, 4.45, 82);
+  ovPortalSign.position.set(-89.2, 4.45, 82);
   group.add(ovPortalSign);
 
-  // 3. Grand Entrance Arch & Signage
+  // 3. Grand Entrance Arches (East Liberty, North Jayakarta, South Golden Horizon)
   const archColGeo = trackGeo(new THREE.BoxGeometry(1.1, 5.4, 1.1));
   const pillarN = new THREE.Mesh(archColGeo, timberMat);
   pillarN.position.set(-116.6, gY + 2.7, 115.4);
@@ -710,7 +806,7 @@ export function buildZooPark(enableShadows: boolean): BuiltZooPark {
   pillarS.position.set(-116.6, gY + 2.7, 122.6);
   const archBeam = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.3, 1.35, 9.2)), ovAccentMat);
   archBeam.position.set(-116.6, gY + 5.65, 119);
-  const zooSignTex = trackTex(makeZooSignTexture('TAMAN MARGASATWA NUSANTARA', '12 ZONA SATWA & OSEANARIUM BAWAH LAUT'));
+  const zooSignTex = trackTex(makeZooSignTexture('TAMAN MARGASATWA NUSANTARA', '12 ZONA SATWA & OSEANARIUM 10 LANTAI'));
   const zooSignMat = trackMat(
     zooSignTex
       ? new THREE.MeshStandardMaterial({
@@ -725,6 +821,28 @@ export function buildZooPark(enableShadows: boolean): BuiltZooPark {
   const gateSign = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.42, 1.15, 6.8)), zooSignMat);
   gateSign.position.set(-116.6, gY + 5.65, 119);
   group.add(pillarN, pillarS, archBeam, gateSign);
+
+  // North Jayakarta Gate Arch (-241, 108.5) & South Golden Horizon Gate Arch (-135, 171.5)
+  for (const [gx, gz, title, sub] of [
+    [-241, 108.6, 'GERBANG UTARA JAYAKARTA', 'AKSES LANGSUNG KE KEBUN BINATANG'],
+    [-135, 171.4, 'GERBANG SELATAN GOLDEN BAY', 'AKSES LANGSUNG KE ZOO & OSEANARIUM'],
+  ] as const) {
+    const pW = new THREE.Mesh(archColGeo, timberMat);
+    pW.position.set(gx - 3.6, gY + 2.7, gz);
+    const pE = new THREE.Mesh(archColGeo, timberMat);
+    pE.position.set(gx + 3.6, gY + 2.7, gz);
+    const beam = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(9.0, 1.25, 1.2)), ovAccentMat);
+    beam.position.set(gx, gY + 5.55, gz);
+    const gTex = trackTex(makeZooSignTexture(title, sub, '#064e3b', '#fde047'));
+    const gMat = trackMat(
+      gTex
+        ? new THREE.MeshStandardMaterial({ map: gTex, emissive: 0xfef08a, emissiveMap: gTex, emissiveIntensity: 0.38 })
+        : new THREE.MeshStandardMaterial({ color: 0x064e3b }),
+    );
+    const signBoard = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.8, 1.05, 1.32)), gMat);
+    signBoard.position.set(gx, gY + 5.55, gz);
+    group.add(pW, pE, beam, signBoard);
+  }
 
   // 4. All 12 Habitats, Glass Viewing Walls & Educational Signs
   const postGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.09, 1.15, 6));
@@ -857,6 +975,36 @@ export function buildZooPark(enableShadows: boolean): BuiltZooPark {
   const footPadGeo = buildOrganicLatheDome(1, 0.45, 1.15, 10, 0.72, trackGeo);
 
   const marineFactory = createMarineRigFactory(trackGeo, trackMat, (t) => trackTex(t)!, enableShadows);
+
+  // Animated Marine Creatures swimming inside the Undersea Glass Approach Corridor flanking basins
+  interface CorridorSwimmer {
+    rig: SculptedMarineRig;
+    cx: number;
+    cz: number;
+    rx: number;
+    rz: number;
+    baseY: number;
+    speed: number;
+    phase: number;
+    amp: number;
+  }
+  const corridorSwimmers: CorridorSwimmer[] = [];
+  const tunMarineSpecs: Array<[MarineSpecies, number, number, number, number, number, number, number, number, number]> = [
+    ['reef_fish', -189.4, 155, 0.32, 3.8, gY + 1.0, 0.85, 0.2, 0.08, 0],
+    ['seahorse', -189.4, 163, 0.22, 2.2, gY + 1.15, 0.48, 1.4, 0.1, 0],
+    ['turtle', -182.6, 156, 0.28, 3.6, gY + 1.1, -0.42, 0.8, 0.07, 0],
+    ['jellyfish', -182.6, 164, 0.18, 1.4, gY + 1.35, 0.32, 2.1, 0.12, 1],
+    ['lionfish', -189.4, 160, 0.28, 2.8, gY + 1.5, -0.58, 2.9, 0.08, 2],
+    ['reef_fish', -182.6, 152, 0.3, 3.2, gY + 1.45, 0.92, 1.1, 0.08, 3],
+  ];
+  for (const [sp, cx, cz, rx, rz, by, spd, ph, amp, v] of tunMarineSpecs) {
+    const rig = marineFactory.createRig(sp, v);
+    rig.root.userData.isZooAnimal = true;
+    rig.root.scale.setScalar(sp === 'turtle' ? 0.56 : 0.72);
+    group.add(rig.root);
+    animateMarineRig(rig, 0, cx, cz, rx, rz, by, spd, ph, amp);
+    corridorSwimmers.push({ rig, cx, cz, rx, rz, baseY: by, speed: spd, phase: ph, amp });
+  }
 
   // 5a. Asian Elephants (anatomical barrel loft + cranial dome + scalloped fan ears + 2-segment S-trunk + curved ivory tusks + hooves)
   const eleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x7c858e, roughness: 0.82 }));
@@ -2249,7 +2397,15 @@ export function buildZooPark(enableShadows: boolean): BuiltZooPark {
       for (let i = 0; i < animals.length; i++) {
         animals[i].root.visible = inRange;
       }
+      for (let i = 0; i < corridorSwimmers.length; i++) {
+        corridorSwimmers[i].rig.root.visible = inRange;
+      }
       if (!inRange) return;
+
+      for (let i = 0; i < corridorSwimmers.length; i++) {
+        const cs = corridorSwimmers[i];
+        animateMarineRig(cs.rig, elapsedTime, cs.cx, cs.cz, cs.rx, cs.rz, cs.baseY, cs.speed, cs.phase, cs.amp);
+      }
 
       for (let i = 0; i < animals.length; i++) {
         const a = animals[i];

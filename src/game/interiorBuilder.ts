@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { buildCurvedTubePart, buildOrganicLatheDome } from './animalAnatomy';
 import type { ElevatorRuntimeState } from './elevatorSystem';
+import { OCEANARIUM_SEABED_FLOORS } from './interiorData';
 import {
+  animateMarineRig,
   createMarineRigFactory,
   type MarineSpecies,
   type SculptedMarineRig,
@@ -1375,7 +1377,7 @@ export function buildInteriorScene(
     for (const [f, fg] of floorGroups.entries()) {
       if (showAll) {
         fg.visible = true;
-      } else if (currentFloor < 0) {
+      } else if (currentFloor < 0 && blueprint.subtype !== 'zoo_oceanarium') {
         // Keep all 3 basement parking floors + vehicle ramps + Floor 1 lobby visible while underground
         fg.visible = f < 0 || f === 1;
       } else if (curIdx >= 0) {
@@ -1702,7 +1704,7 @@ export function buildInteriorScene(
       tGeo,
     );
 
-    const kelpBlades: Array<{ mesh: THREE.Object3D; phase: number }> = [];
+    const kelpBlades: Array<{ mesh: THREE.Object3D; phase: number; floorNum?: number }> = [];
     const buildTankHabitat = (sideSign: -1 | 1, centerX: number, tankW: number) => {
       const seabed = new THREE.Mesh(tGeo(new THREE.PlaneGeometry(tankW, 11.4)), seabedMat);
       seabed.rotation.x = -Math.PI * 0.5;
@@ -1771,7 +1773,7 @@ export function buildInteriorScene(
         kelp.rotation.y = i * 0.8;
         kelp.scale.set(1, 0.85 + (i % 3) * 0.28, 1);
         ocnHost.add(kelp);
-        kelpBlades.push({ mesh: kelp, phase: i * 0.9 + (sideSign > 0 ? 1.5 : 0) });
+        kelpBlades.push({ mesh: kelp, phase: i * 0.9 + (sideSign > 0 ? 1.5 : 0), floorNum: 1 });
       }
     };
 
@@ -1790,7 +1792,7 @@ export function buildInteriorScene(
       }),
     );
     const bubbleGeo = buildOrganicLatheDome(0.065, 1.0, 0.065, 7, 0.05, tGeo);
-    const bubbles: Array<{ mesh: THREE.Object3D; baseX: number; baseZ: number; speed: number; phase: number; maxH: number }> = [];
+    const bubbles: Array<{ mesh: THREE.Object3D; baseX: number; baseY: number; baseZ: number; speed: number; phase: number; maxH: number; floorNum?: number }> = [];
     for (let b = 0; b < 24; b++) {
       const side = b % 2 === 0 ? -1 : 1;
       const bx = side * (5.2 + ((b * 1.37) % 4.6));
@@ -1801,14 +1803,16 @@ export function buildInteriorScene(
       bubbles.push({
         mesh: bm,
         baseX: bx,
+        baseY: 0.25,
         baseZ: bz,
         speed: 0.72 + (b % 5) * 0.14,
         phase: b * 0.63,
         maxH: 4.9,
+        floorNum: 1,
       });
     }
 
-    // 6C. Spawn 20 Sculpted Animated Marine Creatures via createMarineRigFactory
+    // 6C. Spawn Sculpted Animated Marine Creatures via createMarineRigFactory
     const ocnMarineFactory = createMarineRigFactory(tGeo, tMat, tTex, false);
     interface IndoorSwimmer extends SculptedMarineRig {
       cx: number;
@@ -1819,6 +1823,7 @@ export function buildInteriorScene(
       speed: number;
       phase: number;
       bobAmp: number;
+      floorNum?: number;
     }
     const swimmers: IndoorSwimmer[] = [];
     const spawnIndoor = (
@@ -1833,10 +1838,12 @@ export function buildInteriorScene(
       bobAmp: number,
       scale = 0.76,
       variant = 0,
+      hostGroup: THREE.Group = ocnHost,
+      floorNum?: number,
     ) => {
       const rig = ocnMarineFactory.createRig(species, variant);
       rig.root.scale.setScalar(scale);
-      ocnHost.add(rig.root);
+      hostGroup.add(rig.root);
       swimmers.push({
         ...rig,
         cx,
@@ -1847,38 +1854,234 @@ export function buildInteriorScene(
         speed,
         phase,
         bobAmp,
+        floorNum,
       });
     };
 
     // West Aquarium Tank (-11.3..-3.6, z: -6.8..3.8)
-    spawnIndoor('dolphin', -7.5, -1.5, 2.5, 4.1, 2.6, 0.55, 0.0, 0.25, 0.72);
-    spawnIndoor('dolphin', -7.5, -1.5, 2.3, 3.8, 4.15, 0.52, 2.2, 0.28, 0.72);
-    spawnIndoor('manta_ray', -7.6, -1.6, 2.4, 3.6, 3.35, -0.42, 1.1, 0.18, 0.74);
-    spawnIndoor('turtle', -7.3, -1.4, 2.1, 3.2, 1.65, 0.36, 0.4, 0.12, 0.72);
-    spawnIndoor('turtle', -7.7, -1.7, 1.9, 2.9, 2.3, -0.32, 3.4, 0.12, 0.68);
-    spawnIndoor('jellyfish', -9.4, -3.5, 0.45, 0.45, 2.2, 0.28, 0.2, 0.22, 0.72, 0);
-    spawnIndoor('jellyfish', -5.4, 1.4, 0.45, 0.45, 3.5, 0.24, 1.7, 0.22, 0.7, 1);
-    spawnIndoor('jellyfish', -8.8, 2.2, 0.45, 0.45, 4.3, 0.26, 2.8, 0.2, 0.68, 2);
-    spawnIndoor('reef_fish', -6.8, -1.2, 2.1, 3.4, 1.35, 0.92, 0.1, 0.14, 1.05, 0);
-    spawnIndoor('reef_fish', -6.8, -1.2, 2.1, 3.4, 1.65, 0.92, 0.55, 0.14, 0.95, 1);
-    spawnIndoor('reef_fish', -7.8, -1.8, 1.9, 2.8, 3.05, -0.86, 1.9, 0.16, 1.0, 2);
+    spawnIndoor('dolphin', -7.5, -1.5, 2.5, 4.1, 2.6, 0.55, 0.0, 0.25, 0.72, 0, ocnHost, 1);
+    spawnIndoor('dolphin', -7.5, -1.5, 2.3, 3.8, 4.15, 0.52, 2.2, 0.28, 0.72, 0, ocnHost, 1);
+    spawnIndoor('manta_ray', -7.6, -1.6, 2.4, 3.6, 3.35, -0.42, 1.1, 0.18, 0.74, 0, ocnHost, 1);
+    spawnIndoor('turtle', -7.3, -1.4, 2.1, 3.2, 1.65, 0.36, 0.4, 0.12, 0.72, 0, ocnHost, 1);
+    spawnIndoor('turtle', -7.7, -1.7, 1.9, 2.9, 2.3, -0.32, 3.4, 0.12, 0.68, 0, ocnHost, 1);
+    spawnIndoor('jellyfish', -9.4, -3.5, 0.45, 0.45, 2.2, 0.28, 0.2, 0.22, 0.72, 0, ocnHost, 1);
+    spawnIndoor('jellyfish', -5.4, 1.4, 0.45, 0.45, 3.5, 0.24, 1.7, 0.22, 0.7, 1, ocnHost, 1);
+    spawnIndoor('jellyfish', -8.8, 2.2, 0.45, 0.45, 4.3, 0.26, 2.8, 0.2, 0.68, 2, ocnHost, 1);
+    spawnIndoor('reef_fish', -6.8, -1.2, 2.1, 3.4, 1.35, 0.92, 0.1, 0.14, 1.05, 0, ocnHost, 1);
+    spawnIndoor('reef_fish', -6.8, -1.2, 2.1, 3.4, 1.65, 0.92, 0.55, 0.14, 0.95, 1, ocnHost, 1);
+    spawnIndoor('reef_fish', -7.8, -1.8, 1.9, 2.8, 3.05, -0.86, 1.9, 0.16, 1.0, 2, ocnHost, 1);
 
     // East Aquarium Tank (3.6..11.3, z: -6.8..3.8)
-    spawnIndoor('shark', 7.5, -1.5, 2.4, 4.0, 2.45, -0.5, 0.3, 0.16, 0.72);
-    spawnIndoor('shark', 7.5, -1.5, 2.2, 3.5, 4.1, -0.46, 3.1, 0.16, 0.68);
-    spawnIndoor('manta_ray', 7.6, -1.5, 2.3, 3.4, 3.3, 0.4, 1.5, 0.18, 0.74);
-    spawnIndoor('dolphin', 7.4, -1.4, 2.1, 3.3, 4.35, 0.54, 0.9, 0.24, 0.7);
-    spawnIndoor('turtle', 7.3, -1.6, 1.8, 2.7, 1.55, 0.34, 2.1, 0.12, 0.72);
-    spawnIndoor('jellyfish', 9.2, -3.2, 0.45, 0.45, 2.4, 0.26, 0.6, 0.22, 0.7, 2);
-    spawnIndoor('jellyfish', 5.4, 1.6, 0.45, 0.45, 3.8, 0.25, 2.3, 0.22, 0.7, 0);
-    spawnIndoor('reef_fish', 7.1, -1.5, 2.0, 3.1, 1.35, -0.88, 0.4, 0.14, 1.05, 3);
-    spawnIndoor('reef_fish', 7.1, -1.5, 2.0, 3.1, 1.75, -0.88, 0.9, 0.14, 0.95, 1);
+    spawnIndoor('shark', 7.5, -1.5, 2.4, 4.0, 2.45, -0.5, 0.3, 0.16, 0.72, 0, ocnHost, 1);
+    spawnIndoor('shark', 7.5, -1.5, 2.2, 3.5, 4.1, -0.46, 3.1, 0.16, 0.68, 0, ocnHost, 1);
+    spawnIndoor('manta_ray', 7.6, -1.5, 2.3, 3.4, 3.3, 0.4, 1.5, 0.18, 0.74, 0, ocnHost, 1);
+    spawnIndoor('dolphin', 7.4, -1.4, 2.1, 3.3, 4.35, 0.54, 0.9, 0.24, 0.7, 0, ocnHost, 1);
+    spawnIndoor('turtle', 7.3, -1.6, 1.8, 2.7, 1.55, 0.34, 2.1, 0.12, 0.72, 0, ocnHost, 1);
+    spawnIndoor('jellyfish', 9.2, -3.2, 0.45, 0.45, 2.4, 0.26, 0.6, 0.22, 0.7, 2, ocnHost, 1);
+    spawnIndoor('jellyfish', 5.4, 1.6, 0.45, 0.45, 3.8, 0.25, 2.3, 0.22, 0.7, 0, ocnHost, 1);
+    spawnIndoor('reef_fish', 7.1, -1.5, 2.0, 3.1, 1.35, -0.88, 0.4, 0.14, 1.05, 3, ocnHost, 1);
+    spawnIndoor('reef_fish', 7.1, -1.5, 2.0, 3.1, 1.75, -0.88, 0.9, 0.14, 0.95, 1, ocnHost, 1);
 
     // Overhead 360° Tunnel Swimmers gliding right above the curved acrylic ceiling (y=3.55..3.9)
-    spawnIndoor('turtle', 0, -1.5, 1.45, 3.6, 3.72, 0.32, 1.2, 0.06, 0.44);
-    spawnIndoor('reef_fish', 0, -1.5, 1.6, 3.8, 3.62, 0.78, 0.0, 0.07, 0.85, 0);
-    spawnIndoor('reef_fish', 0, -1.5, 1.6, 3.8, 3.68, 0.78, 0.45, 0.07, 0.82, 2);
-    spawnIndoor('reef_fish', 0, -1.5, 1.35, 3.2, 3.76, -0.74, 2.1, 0.07, 0.82, 1);
+    spawnIndoor('turtle', 0, -1.5, 1.45, 3.6, 3.72, 0.32, 1.2, 0.06, 0.44, 0, ocnHost, 1);
+    spawnIndoor('reef_fish', 0, -1.5, 1.6, 3.8, 3.62, 0.78, 0.0, 0.07, 0.85, 0, ocnHost, 1);
+    spawnIndoor('reef_fish', 0, -1.5, 1.6, 3.8, 3.68, 0.78, 0.45, 0.07, 0.82, 2, ocnHost, 1);
+    spawnIndoor('reef_fish', 0, -1.5, 1.35, 3.2, 3.76, -0.74, 2.1, 0.07, 0.82, 1, ocnHost, 1);
+
+    // 6D. Build 10 Subterranean Seabed Exhibition Floors (B1..B10) with Global Marine Biomes
+    const makeZoneBannerTex = (title: string, subtitle: string, depthLabel: string, accentHex: string): THREE.CanvasTexture | null => {
+      if (typeof document === 'undefined') return null;
+      const c = document.createElement('canvas');
+      c.width = 768;
+      c.height = 144;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#071426';
+        ctx.fillRect(0, 0, 768, 144);
+        ctx.strokeStyle = accentHex;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(5, 5, 758, 134);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = 'bold 28px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${title}  (${depthLabel})`, 384, 50);
+        ctx.fillStyle = accentHex;
+        ctx.font = 'bold 19px Inter, system-ui, sans-serif';
+        ctx.fillText(subtitle, 384, 102);
+      }
+      const tx = new THREE.CanvasTexture(c);
+      tx.colorSpace = THREE.SRGBColorSpace;
+      return tTex(tx);
+    };
+
+    const deepWaterBoxGeo = tGeo(new THREE.BoxGeometry(7.15, 3.55, 14.0));
+    const deepFloorPlaneGeo = tGeo(new THREE.PlaneGeometry(7.25, 14.1));
+    const deepBackWallGeo = tGeo(new THREE.PlaneGeometry(14.1, 3.6));
+    const bannerGeo = tGeo(new THREE.PlaneGeometry(6.8, 1.15));
+    const iceShelfMat = tMat(new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.25, roughness: 0.22 }));
+    const hydrothermalGlowMat = tMat(new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0xf97316, emissiveIntensity: 0.62, roughness: 0.68 }));
+    const bioCoralMat = tMat(new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x22d3ee, emissiveIntensity: 0.55, roughness: 0.35 }));
+
+    for (const spec of OCEANARIUM_SEABED_FLOORS) {
+      const fHost = floorGroups.get(spec.floorNumber) ?? alwaysVisibleGroup;
+      const d = Math.abs(spec.floorNumber);
+      const fy = Number((spec.floorNumber * 3.8).toFixed(2));
+
+      const zoneBannerTex = makeZoneBannerTex(spec.title, spec.subtitle, spec.depthLabel, spec.accentHex);
+      const bannerMesh = new THREE.Mesh(
+        bannerGeo,
+        tMat(
+          zoneBannerTex
+            ? new THREE.MeshStandardMaterial({
+                map: zoneBannerTex,
+                emissive: 0xbae6fd,
+                emissiveMap: zoneBannerTex,
+                emissiveIntensity: 0.7,
+                roughness: 0.28,
+              })
+            : new THREE.MeshStandardMaterial({
+                color: spec.backdropColor,
+                emissive: spec.emissiveColor,
+                emissiveIntensity: 0.45,
+              }),
+        ),
+      );
+      bannerMesh.position.set(0, fy + 2.86, -10.22);
+      fHost.add(bannerMesh);
+
+      const zoneWaterMat = tMat(
+        new THREE.MeshStandardMaterial({
+          color: spec.waterColor,
+          emissive: spec.emissiveColor,
+          emissiveIntensity: d >= 7 ? 0.38 : 0.26,
+          roughness: 0.12,
+          transparent: true,
+          opacity: d >= 8 ? 0.3 : 0.24,
+          depthWrite: false,
+        }),
+      );
+      const zoneBackMat = tMat(
+        new THREE.MeshStandardMaterial({
+          color: spec.backdropColor,
+          emissive: spec.emissiveColor,
+          emissiveIntensity: 0.52,
+          roughness: 0.4,
+        }),
+      );
+
+      for (const sideSign of [-1, 1] as const) {
+        const tankCenterX = sideSign * 8.2;
+        const tankCenterZ = -3.05;
+
+        const floorPlane = new THREE.Mesh(deepFloorPlaneGeo, d <= 3 ? seabedMat : zoneBackMat);
+        floorPlane.rotation.x = -Math.PI * 0.5;
+        floorPlane.position.set(tankCenterX, fy + 0.05, tankCenterZ);
+        fHost.add(floorPlane);
+
+        const wVol = new THREE.Mesh(deepWaterBoxGeo, zoneWaterMat);
+        wVol.position.set(tankCenterX, fy + 1.84, tankCenterZ);
+        fHost.add(wVol);
+
+        const bWall = new THREE.Mesh(deepBackWallGeo, zoneBackMat);
+        bWall.rotation.y = sideSign === -1 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        bWall.position.set(sideSign === -1 ? -11.78 : 11.78, fy + 1.86, tankCenterZ);
+        fHost.add(bWall);
+
+        // Biome seabed structures
+        for (let k = 0; k < 4; k++) {
+          const rx = tankCenterX + Math.sin(k * 2.1 + sideSign + d) * 1.9;
+          const rz = -8.2 + k * 3.3;
+
+          if (spec.biome === 'arctic') {
+            const ice = new THREE.Mesh(basaltRockGeo, iceShelfMat);
+            ice.position.set(rx, fy + 0.05, rz);
+            ice.scale.set(1.15, 0.8 + (k % 2) * 0.55, 1.0);
+            ice.rotation.y = k * 1.2;
+            fHost.add(ice);
+          } else {
+            const rockMat =
+              spec.biome === 'hadal'
+                ? hydrothermalGlowMat
+                : d >= 7
+                  ? bioCoralMat
+                  : basaltMat;
+            const rock = new THREE.Mesh(basaltRockGeo, rockMat);
+            rock.position.set(rx, fy + 0.04, rz);
+            rock.scale.set(0.82, 0.72 + (k % 3) * 0.32, 0.82);
+            rock.rotation.y = k * 1.05;
+            fHost.add(rock);
+          }
+
+          if (spec.biome === 'coral' || spec.biome === 'lagoon' || spec.biome === 'twilight') {
+            const coral = new THREE.Mesh(
+              coralBranchGeos[k % 2],
+              spec.biome === 'twilight' ? bioCoralMat : coralMats[(k + d) % coralMats.length],
+            );
+            coral.position.set(rx + sideSign * 0.35, fy + 0.24, rz + 0.35);
+            coral.rotation.y = k * 0.9;
+            fHost.add(coral);
+          }
+
+          if (spec.biome === 'kelp' || spec.biome === 'pelagic') {
+            const kelp = new THREE.Mesh(kelpGeo, kelpMat);
+            kelp.position.set(tankCenterX + sideSign * 2.1, fy + 0.04, rz - 0.3);
+            kelp.scale.set(1, 0.9 + (k % 2) * 0.25, 1);
+            fHost.add(kelp);
+            kelpBlades.push({ mesh: kelp, phase: k * 0.85 + d, floorNum: spec.floorNumber });
+          }
+        }
+
+        // 3 rising bubbles per tank side per floor
+        for (let b = 0; b < 3; b++) {
+          const bx = tankCenterX + (b - 1) * 1.6;
+          const bz = -6.8 + b * 3.6 + (sideSign > 0 ? 0.6 : 0);
+          const bm = new THREE.Mesh(bubbleGeo, bubbleMat);
+          bm.scale.setScalar(0.65 + b * 0.2);
+          fHost.add(bm);
+          bubbles.push({
+            mesh: bm,
+            baseX: bx,
+            baseY: fy + 0.24,
+            baseZ: bz,
+            speed: 0.65 + ((b + d) % 4) * 0.14,
+            phase: d * 0.7 + b * 0.9,
+            maxH: 3.15,
+            floorNum: spec.floorNumber,
+          });
+        }
+
+        // Spawn sculpted animated species assigned to West/East tanks for this depth
+        const speciesList = sideSign === -1 ? spec.westSpecies : spec.eastSpecies;
+        speciesList.forEach((entry, idx) => {
+          const laneY = fy + 0.95 + ((idx % 3) * 0.68);
+          const dir = (idx + d) % 2 === 0 ? 1 : -1;
+          const spd =
+            entry.species === 'jellyfish'
+              ? 0.24
+              : entry.species === 'whale' || entry.species === 'sunfish'
+                ? 0.3
+                : entry.species === 'reef_fish' || entry.species === 'seahorse'
+                  ? 0.65
+                  : 0.44;
+          spawnIndoor(
+            entry.species,
+            tankCenterX,
+            tankCenterZ,
+            entry.species === 'jellyfish' || entry.species === 'seahorse' ? 1.2 : 2.1,
+            entry.species === 'jellyfish' || entry.species === 'seahorse' ? 2.4 : 4.85,
+            laneY,
+            spd * dir,
+            idx * 1.45 + d * 0.6,
+            entry.species === 'jellyfish' ? 0.2 : 0.14,
+            entry.scale ?? 0.74,
+            entry.variant ?? 0,
+            fHost,
+            spec.floorNumber,
+          );
+        });
+      }
+    }
 
     const stepOceanarium = (t: number) => {
       if (causticTex) {
@@ -1887,50 +2090,32 @@ export function buildInteriorScene(
       }
       for (let i = 0; i < kelpBlades.length; i++) {
         const kb = kelpBlades[i];
+        if (kb.floorNum !== undefined) {
+          const host = floorGroups.get(kb.floorNum);
+          if (host && !host.visible) continue;
+        }
         kb.mesh.rotation.z = Math.sin(t * 1.6 + kb.phase) * 0.16;
       }
       for (let i = 0; i < bubbles.length; i++) {
         const b = bubbles[i];
-        const rise = ((t * b.speed + b.phase) % b.maxH);
+        if (b.floorNum !== undefined) {
+          const host = floorGroups.get(b.floorNum);
+          if (host && !host.visible) continue;
+        }
+        const rise = (t * b.speed + b.phase) % b.maxH;
         b.mesh.position.set(
           b.baseX + Math.sin(t * 2.4 + b.phase) * 0.12,
-          0.25 + rise,
+          b.baseY + rise,
           b.baseZ + Math.cos(t * 2.1 + b.phase) * 0.1,
         );
       }
       for (let i = 0; i < swimmers.length; i++) {
         const s = swimmers[i];
-        const ang = t * s.speed + s.phase;
-        const x = s.cx + Math.cos(ang) * s.rx;
-        const z = s.cz + Math.sin(ang) * s.rz;
-        const vx = -Math.sin(ang) * s.rx * s.speed;
-        const vz = Math.cos(ang) * s.rz * s.speed;
-        const y = s.baseY + Math.sin(t * 1.45 + s.phase) * s.bobAmp;
-        s.root.position.set(x, y, z);
-        if (s.species !== 'jellyfish') {
-          s.root.rotation.y = Math.atan2(vx, vz);
+        if (s.floorNum !== undefined) {
+          const host = floorGroups.get(s.floorNum);
+          if (host && !host.visible) continue;
         }
-        if (s.species === 'dolphin') {
-          s.root.rotation.x = -Math.cos(t * 1.45 + s.phase) * 0.16;
-          if (s.tail) s.tail.rotation.x = Math.sin(t * 6.8 + s.phase) * 0.34;
-        } else if (s.species === 'shark' || s.species === 'reef_fish') {
-          if (s.tail) s.tail.rotation.y = Math.sin(t * 6.2 + s.phase) * 0.38;
-        } else if (s.species === 'manta_ray') {
-          if (s.pectoralWings) {
-            const flap = Math.sin(t * 2.9 + s.phase) * 0.28;
-            s.pectoralWings[0].rotation.z = flap;
-            s.pectoralWings[1].rotation.z = -flap;
-          }
-        } else if (s.species === 'turtle') {
-          if (s.flippers) {
-            const flap = Math.sin(t * 3.4 + s.phase) * 0.4;
-            s.flippers[0].rotation.z = flap;
-            s.flippers[1].rotation.z = -flap;
-          }
-        } else if (s.species === 'jellyfish' && s.bell) {
-          const pulse = 1 + Math.sin(t * 2.6 + s.phase) * 0.16;
-          s.bell.scale.set(pulse, 1 / Math.sqrt(pulse), pulse);
-        }
+        animateMarineRig(s, t, s.cx, s.cz, s.rx, s.rz, s.baseY, s.speed, s.phase, s.bobAmp);
       }
     };
     stepOceanarium(0);

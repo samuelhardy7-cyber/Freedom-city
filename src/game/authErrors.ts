@@ -13,7 +13,7 @@ export function formatFirebaseAuthError(error: unknown): string {
 
   switch (code) {
     case 'auth/unauthorized-domain':
-      return 'Domain website ini belum diizinkan untuk login Google. Gunakan login Email & Kata Sandi di atas (berfungsi di semua domain), atau tambahkan domain ini ke Firebase Console → Authentication → Settings → Authorized domains.';
+      return 'Domain website ini belum diizinkan untuk autentikasi popup. Gunakan login Email & Kata Sandi di atas (berfungsi di semua domain), atau tambahkan domain ini ke Firebase Console → Authentication → Settings → Authorized domains.';
     case 'auth/invalid-email':
       return 'Format alamat email tidak valid.';
     case 'auth/user-not-found':

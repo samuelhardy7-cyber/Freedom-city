@@ -158,6 +158,29 @@ export const WEST_ZOO_BRIDGE_BOUNDS = {
 };
 
 /**
+ * Junction Pier connecting Golden Horizon West bridge (x=-135..-84, z=220)
+ * cleanly to Zoo South-East gate bridge (x=-135, z=171..220).
+ */
+export const GOLDEN_ZOO_JUNCTION_PIER = {
+  minX: -142,
+  maxX: -128,
+  minZ: 213,
+  maxZ: 227,
+  y: 0,
+};
+
+/**
+ * Road connector linking Pulau Cendekia east N-S road (x = -288) directly
+ * to the West Zoo Bridge approach (x = -274, z = 135.5..142.5).
+ */
+export const CENDEKIA_ZOO_CONNECTOR = {
+  minX: -288,
+  maxX: -274,
+  minZ: 135.5,
+  maxZ: 142.5,
+};
+
+/**
  * Pulau Cendekia & Pertahanan (Southwest Civic, Military & Campus Island)
  * Connected to Kota Jayakarta via Jembatan Jayakarta–Cendekia at x = -326.
  * West sector: Pangkalan Militer Garuda; East sector: Sekolah SD-SMP-SMA & Universitas Cendekia.
@@ -192,6 +215,15 @@ export function isOnNewCivicMilitaryRoad(
   z: number,
   margin = 0,
 ): boolean {
+  const cz = CENDEKIA_ZOO_CONNECTOR;
+  if (
+    x >= cz.minX - margin &&
+    x <= cz.maxX + margin &&
+    z >= cz.minZ - margin &&
+    z <= cz.maxZ + margin
+  ) {
+    return true;
+  }
   const isl = NEW_CIVIC_MILITARY_ISLAND;
   if (x < isl.minX - 2 || x > isl.maxX + 2 || z < isl.minZ - 2 || z > isl.maxZ + 2) {
     return false;
@@ -222,11 +254,11 @@ export function getZooOverpassHeightAt(
   if (typeof referenceY === 'number' && referenceY < 0.05) {
     return { onOverpass: false, y: 0 };
   }
-  // Segment A: East-West pedestrian/shuttle overpass from Liberty SW sidewalk (-87, 82)
-  // over KA_NS railway (x = -98) at y = 4.95m to (-111, 82).
-  if (z >= 79.2 && z <= 84.8 && x >= -113.8 && x <= -87) {
-    const startX = -87;
-    const crestX = -95.5;
+  // Segment A: East-West pedestrian/shuttle overpass starting West of Liberty's x=-84 road edge (-89.2, 82)
+  // over KA_NS railway (x = -98) at y = 4.95m to (-111, 82), keeping the (-84, 84) intersection completely flat.
+  if (z >= 79.2 && z <= 84.8 && x >= -113.8 && x <= -89.2) {
+    const startX = -89.2;
+    const crestX = -96.5;
     if (x >= crestX) {
       const t = Math.max(0, Math.min(1, (startX - x) / (startX - crestX)));
       const smooth = t * t * (3 - 2 * t);
@@ -261,6 +293,16 @@ export function isOnZooDryLand(x: number, z: number, referenceY?: number): boole
   if (x >= zb.minX && x <= zb.maxX && z >= zb.minZ && z <= zb.maxZ) return true;
   const op = ZOO_OCEANARIUM_PLAZA;
   if (x >= op.minX && x <= op.maxX && z >= op.minZ && z <= op.maxZ) return true;
+  const jp = GOLDEN_ZOO_JUNCTION_PIER;
+  if (
+    x >= jp.minX &&
+    x <= jp.maxX &&
+    z >= jp.minZ &&
+    z <= jp.maxZ &&
+    (referenceY === undefined || referenceY >= -0.25)
+  ) {
+    return true;
+  }
   const wb = WEST_ZOO_BRIDGE_BOUNDS;
   if (
     x >= wb.minX &&
@@ -362,6 +404,16 @@ export function getExpandedLandGroundHeight(
   const op = ZOO_OCEANARIUM_PLAZA;
   if (x >= op.minX && x <= op.maxX && z >= op.minZ && z <= op.maxZ) {
     return { matched: true, y: op.groundY };
+  }
+  const jp = GOLDEN_ZOO_JUNCTION_PIER;
+  if (
+    x >= jp.minX &&
+    x <= jp.maxX &&
+    z >= jp.minZ &&
+    z <= jp.maxZ &&
+    (referenceY === undefined || referenceY >= -0.25)
+  ) {
+    return { matched: true, y: jp.y };
   }
   const wb = WEST_ZOO_BRIDGE_BOUNDS;
   if (

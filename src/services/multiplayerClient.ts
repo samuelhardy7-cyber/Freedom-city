@@ -134,10 +134,12 @@ async function apiJson<T>(
   url: string,
   options?: RequestInit & { idToken?: string | null; teacherToken?: string | null },
 ): Promise<T> {
+  const guestName = getSavedGuestDisplayName();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'X-Guest-Player-Id': getGuestId(),
     'X-Tab-Guest-Id': getTabMultiplayerGuestId(),
+    ...(guestName ? { 'X-Guest-Name': guestName } : {}),
     ...(options?.headers as Record<string, string> | undefined),
   };
   if (options?.idToken) {
@@ -318,13 +320,13 @@ export async function fetchShopCatalog(): Promise<{
 }
 
 export async function fetchPlayerProfile(
-  idToken: string,
+  idToken?: string | null,
 ): Promise<{ profile: PlayerAccountProfile }> {
   return apiJson('/api/player/profile', { idToken });
 }
 
 export async function purchaseShopItemOnServer(
-  idToken: string,
+  idToken: string | null | undefined,
   params: { itemId: string; txId: string; equipImmediately?: boolean },
 ): Promise<{
   profile: PlayerAccountProfile;
@@ -340,7 +342,7 @@ export async function purchaseShopItemOnServer(
 }
 
 export async function updatePlayerCustomizationOnServer(
-  idToken: string,
+  idToken: string | null | undefined,
   params: { itemId?: string; patch?: Partial<CharacterCustomization> },
 ): Promise<{ profile: PlayerAccountProfile }> {
   return apiJson('/api/player/customization', {
@@ -351,7 +353,7 @@ export async function updatePlayerCustomizationOnServer(
 }
 
 export async function syncPlayerProgressOnServer(
-  idToken: string,
+  idToken: string | null | undefined,
   params: { visitedBuildingId?: string; towerFloor?: number },
 ): Promise<{ profile: PlayerAccountProfile }> {
   return apiJson('/api/player/progress-sync', {
@@ -414,18 +416,18 @@ export async function fetchCityConstructionFromServer(): Promise<{
 }
 
 export async function fetchTeacherReports(
-  idToken: string,
+  idToken: string | null | undefined,
   teacherToken: string,
 ): Promise<{ reports: ModerationReportRecord[] }> {
   return apiJson('/api/teacher/reports', { idToken, teacherToken });
 }
 
-export async function fetchTeacherPinStatus(idToken: string): Promise<TeacherPinStatus> {
+export async function fetchTeacherPinStatus(idToken?: string | null): Promise<TeacherPinStatus> {
   return apiJson<TeacherPinStatus>('/api/teacher/pin/status', { idToken });
 }
 
 export async function setupTeacherPin(
-  idToken: string,
+  idToken: string | null | undefined,
   pin: string,
 ): Promise<{ verified: boolean; teacherToken: string; expiresAt: number }> {
   return apiJson('/api/teacher/pin/setup', {
@@ -436,7 +438,7 @@ export async function setupTeacherPin(
 }
 
 export async function verifyTeacherPin(
-  idToken: string,
+  idToken: string | null | undefined,
   pin: string,
 ): Promise<{ verified: boolean; teacherToken: string; expiresAt: number }> {
   return apiJson('/api/teacher/pin/verify', {
@@ -447,7 +449,7 @@ export async function verifyTeacherPin(
 }
 
 export async function changeTeacherPin(
-  idToken: string,
+  idToken: string | null | undefined,
   teacherToken: string,
   currentPin: string,
   newPin: string,
@@ -461,14 +463,14 @@ export async function changeTeacherPin(
 }
 
 export async function fetchTeacherDatabase(
-  idToken: string,
+  idToken: string | null | undefined,
   teacherToken: string,
 ): Promise<{ database: QuestionDatabase; teacherEmails: string[] }> {
   return apiJson('/api/teacher/database', { idToken, teacherToken });
 }
 
 export async function saveTeacherDatabase(
-  idToken: string,
+  idToken: string | null | undefined,
   teacherToken: string,
   database: QuestionDatabase,
 ): Promise<{ database: QuestionDatabase }> {
@@ -481,7 +483,7 @@ export async function saveTeacherDatabase(
 }
 
 export async function resetTeacherDatabase(
-  idToken: string,
+  idToken: string | null | undefined,
   teacherToken: string,
 ): Promise<{ database: QuestionDatabase }> {
   return apiJson('/api/teacher/database/reset', {
@@ -491,22 +493,8 @@ export async function resetTeacherDatabase(
   });
 }
 
-export async function manageTeacherAccounts(
-  idToken: string,
-  teacherToken: string,
-  action: 'add' | 'remove',
-  email: string,
-): Promise<{ teacherEmails: string[] }> {
-  return apiJson('/api/teacher/accounts', {
-    method: 'POST',
-    idToken,
-    teacherToken,
-    body: JSON.stringify({ action, email }),
-  });
-}
-
 export async function fetchTeacherSessions(
-  idToken: string,
+  idToken: string | null | undefined,
   teacherToken: string,
 ): Promise<{
   sessions: MultiplayerSessionSnapshot[];
@@ -516,7 +504,7 @@ export async function fetchTeacherSessions(
 }
 
 export async function createTeacherSession(
-  idToken: string,
+  idToken: string | null | undefined,
   teacherToken: string,
   input: {
     name: string;
@@ -542,7 +530,7 @@ export async function createTeacherSession(
 }
 
 export async function updateTeacherSessionStatus(
-  idToken: string,
+  idToken: string | null | undefined,
   teacherToken: string,
   sessionId: string,
   status: SessionStatus,
@@ -561,7 +549,7 @@ export async function updateTeacherSessionStatus(
 }
 
 export async function deleteTeacherSession(
-  idToken: string,
+  idToken: string | null | undefined,
   teacherToken: string,
   sessionId: string,
 ): Promise<{ deleted: boolean }> {

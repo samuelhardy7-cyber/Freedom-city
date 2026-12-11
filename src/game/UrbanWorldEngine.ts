@@ -429,6 +429,7 @@ export class UrbanWorldEngine {
   private activeBuiltInterior: BuiltInterior | null = null;
   private activeInteriorDoors: InteriorDoorState[] = [];
   private activeElevatorState: ElevatorRuntimeState | null = null;
+  private lastLocalElevatorCommandAt = 0;
   private currentInteriorFloor = 1;
   private prevInteriorFloor = 1;
   private activeGaragePortal: GaragePortalSpec | null = null;
@@ -2186,6 +2187,7 @@ export class UrbanWorldEngine {
     );
     if (!el) return;
     this.audio.unlock();
+    this.lastLocalElevatorCommandAt = Date.now();
     selectElevatorFloor(this.activeElevatorState, floorNumber, el.floors);
     triggerCharacterAction(this.playerAnimRuntime, 'press_button', 0.8, false);
     this.audio.playUiClick();
@@ -2266,6 +2268,21 @@ export class UrbanWorldEngine {
     }
     const el = this.activeBlueprint.elevators.find((e) => e.id === payload.elevatorId);
     if (!el) return;
+    const validCurrent = el.floors.some((f) => f.floorNumber === payload.currentFloor);
+    const validTarget =
+      payload.targetFloor === null || el.floors.some((f) => f.floorNumber === payload.targetFloor);
+    if (!validCurrent || !validTarget) return;
+
+    // Protect freshly issued local commands against out-of-order 1s session:state broadcasts
+    const msSinceLocalCmd = Date.now() - this.lastLocalElevatorCommandAt;
+    if (
+      msSinceLocalCmd < 2500 &&
+      this.activeElevatorState.moving &&
+      payload.targetFloor !== this.activeElevatorState.targetFloor
+    ) {
+      return;
+    }
+
     const wasInCabin = isPointInElevatorCabin(
       this.playerState.x,
       this.playerState.y,
@@ -3656,6 +3673,7 @@ export class UrbanWorldEngine {
       if (nearInt.kind === 'elevator') {
         const el = this.activeBlueprint.elevators.find((e) => e.id === nearInt.id);
         if (el && this.activeElevatorState) {
+          this.lastLocalElevatorCommandAt = Date.now();
           callElevatorToFloor(this.activeElevatorState, this.currentInteriorFloor, el.floors);
           triggerCharacterAction(this.playerAnimRuntime, 'press_button', 0.8, false);
           this.audio.playUiClick();
@@ -6582,7 +6600,11 @@ export class UrbanWorldEngine {
                   this.activeBlueprint.buildingId,
                   this.currentInteriorFloor,
                 );
-                this.showActivityToast(`${formatFloorLabel(this.currentInteriorFloor)} · Parkiran Bawah Tanah`);
+                this.showActivityToast(
+                  this.activeBlueprint.subtype === 'zoo_oceanarium'
+                    ? `${formatFloorLabel(this.currentInteriorFloor)} · Oseanarium Dasar Laut`
+                    : `${formatFloorLabel(this.currentInteriorFloor)} · Parkiran Bawah Tanah`,
+                );
               }
 
               const openRider = Boolean(spec.openRider || spec.isMotorcycle);
@@ -6730,7 +6752,12 @@ export class UrbanWorldEngine {
                     (s) => s.floorNumber === arrived,
                   );
                   if (arrived < 0) {
-                    this.showActivityToast(`Arrived: ${formatFloorLabel(arrived)} · Parking`);
+                    if (this.activeBlueprint.subtype === 'zoo_oceanarium') {
+                      const ocnFl = elevBlueprint.floors.find((f) => f.floorNumber === arrived);
+                      this.showActivityToast(`Arrived: ${ocnFl?.label ?? formatFloorLabel(arrived)}`);
+                    } else {
+                      this.showActivityToast(`Arrived: ${formatFloorLabel(arrived)} · Parking`);
+                    }
                   } else if (arrived === this.activeBlueprint.floorsCount && arrivedSlab?.hasOpenSky) {
                     this.showActivityToast(`Arrived: Floor ${arrived} · Open-Air Skydeck`);
                   } else {

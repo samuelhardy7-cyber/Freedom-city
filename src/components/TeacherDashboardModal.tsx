@@ -40,8 +40,6 @@ import {
   Tags,
   Trash2,
   Upload,
-  UserCheck,
-  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -94,7 +92,6 @@ import {
   fetchTeacherDatabase,
   fetchTeacherReports,
   fetchTeacherSessions,
-  manageTeacherAccounts,
   updateTeacherSessionStatus,
 } from '../services/multiplayerClient';
 
@@ -111,9 +108,9 @@ type TeacherTab =
   | 'settings';
 
 interface TeacherDashboardModalProps {
-  idToken: string;
+  idToken?: string | null;
   teacherToken: string;
-  teacherEmail: string;
+  teacherEmail?: string;
   database: QuestionDatabase;
   onUpdateDatabase: (nextDb: QuestionDatabase) => Promise<void> | void;
   onResetToDefaults: () => Promise<QuestionDatabase> | QuestionDatabase;
@@ -278,9 +275,7 @@ export const TeacherDashboardModal: FC<TeacherDashboardModalProps> = ({
   );
   const [newSessionCode, setNewSessionCode] = useState('');
 
-  // Account & Security Settings state
-  const [teacherEmails, setTeacherEmails] = useState<string[]>([teacherEmail]);
-  const [newTeacherEmail, setNewTeacherEmail] = useState('');
+  // Security PIN Settings state
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [confirmNewPin, setConfirmNewPin] = useState('');
@@ -317,11 +312,10 @@ export const TeacherDashboardModal: FC<TeacherDashboardModalProps> = ({
 
   const refreshTeacherMetadata = useCallback(async () => {
     try {
-      const [dbRes, repRes] = await Promise.all([
+      const [, repRes] = await Promise.all([
         fetchTeacherDatabase(idToken, teacherToken),
         fetchTeacherReports(idToken, teacherToken).catch(() => ({ reports: [] })),
       ]);
-      setTeacherEmails(dbRes.teacherEmails);
       setModerationReports(repRes.reports || []);
     } catch {
       // handled cleanly by parent if token expired
@@ -806,39 +800,6 @@ export const TeacherDashboardModal: FC<TeacherDashboardModalProps> = ({
     }
   };
 
-  const handleAddTeacherEmail = async (e: FormEvent) => {
-    e.preventDefault();
-    const cleaned = newTeacherEmail.trim().toLowerCase();
-    if (!cleaned || !cleaned.includes('@')) {
-      showError('Enter a valid Google email address.');
-      return;
-    }
-    setSavingSettings(true);
-    try {
-      const res = await manageTeacherAccounts(idToken, teacherToken, 'add', cleaned);
-      setTeacherEmails(res.teacherEmails);
-      setNewTeacherEmail('');
-      showNotice(`Authorized instructor account: ${cleaned}`);
-    } catch (err) {
-      showError(err instanceof Error ? err.message : 'Failed to authorize teacher email.');
-    } finally {
-      setSavingSettings(false);
-    }
-  };
-
-  const handleRemoveTeacherEmail = async (email: string) => {
-    setSavingSettings(true);
-    try {
-      const res = await manageTeacherAccounts(idToken, teacherToken, 'remove', email);
-      setTeacherEmails(res.teacherEmails);
-      showNotice(`Removed instructor authorization for ${email}`);
-    } catch (err) {
-      showError(err instanceof Error ? err.message : 'Unable to remove instructor email.');
-    } finally {
-      setSavingSettings(false);
-    }
-  };
-
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4"
@@ -860,7 +821,7 @@ export const TeacherDashboardModal: FC<TeacherDashboardModalProps> = ({
             </div>
             <div>
               <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
-                Protected Instructor Suite · {teacherEmail}
+                Protected Instructor Suite · {teacherEmail || 'Akses Kode Guru'}
               </div>
               <h2
                 id="teacher-dashboard-title"
@@ -3433,61 +3394,17 @@ export const TeacherDashboardModal: FC<TeacherDashboardModalProps> = ({
                 </button>
               </form>
 
-              {/* Authorized Teacher Accounts */}
-              <div className="rounded-xl border border-white/15 bg-slate-900/80 p-4 space-y-3">
+              <div className="rounded-xl border border-white/15 bg-slate-900/80 p-4 space-y-2">
                 <h3 className="font-display text-sm font-bold text-white flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  <span>Authorized Instructor Accounts</span>
+                  <span>Akses Kode Guru Aktif</span>
                 </h3>
-                <p className="text-[11px] text-slate-400">
-                  Only Google accounts listed here can verify the Teacher PIN and access this dashboard.
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Teacher Mode terbuka langsung menggunakan Kode Akses Guru (6–12 digit) tanpa memerlukan login Google atau whitelist email.
                 </p>
-
-                <form onSubmit={handleAddTeacherEmail} className="flex gap-1.5">
-                  <input
-                    type="email"
-                    value={newTeacherEmail}
-                    onChange={(e) => setNewTeacherEmail(e.target.value)}
-                    placeholder="co-teacher@school.edu"
-                    className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-white/15 text-xs text-white"
-                  />
-                  <button
-                    type="submit"
-                    disabled={savingSettings}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400 shrink-0"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>Add</span>
-                  </button>
-                </form>
-
-                <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                  {teacherEmails.map((email) => (
-                    <div
-                      key={email}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-slate-950/70 px-3 py-2 text-xs"
-                    >
-                      <span className="inline-flex items-center gap-1.5 text-slate-200 truncate">
-                        <UserCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        <span className="truncate">{email}</span>
-                      </span>
-                      {email.toLowerCase() === teacherEmail.toLowerCase() ? (
-                        <span className="text-[10px] font-mono-hud text-amber-300 shrink-0">
-                          Current
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => void handleRemoveTeacherEmail(email)}
-                          className="text-rose-400 hover:text-rose-300 p-1"
-                          title="Remove teacher access"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Gunakan formulir di sebelah kiri kapan saja untuk mengganti Kode Akses Guru yang aktif.
+                </p>
               </div>
             </div>
           )}

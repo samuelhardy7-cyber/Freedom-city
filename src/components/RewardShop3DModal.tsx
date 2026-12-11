@@ -450,10 +450,6 @@ export const RewardShop3DModal: FC<RewardShop3DModalProps> = ({
   const handleBuy = async (item: RewardShopItem) => {
     setErrorMessage(null);
     setStatusMessage(null);
-    if (!authSignedIn) {
-      setErrorMessage('Sign in with Google to spend Knowledge Points and sync your account inventory.');
-      return;
-    }
     if (knowledgePoints < item.priceKp) {
       setErrorMessage(`Need ${item.priceKp - knowledgePoints} more KP to unlock ${item.name}.`);
       return;
@@ -529,17 +525,6 @@ export const RewardShop3DModal: FC<RewardShop3DModalProps> = ({
                 </div>
               </div>
             </div>
-
-            {!authSignedIn && (
-              <button
-                type="button"
-                data-testid="shop-signin-btn"
-                onClick={onOpenAuth}
-                className="px-3 py-1.5 rounded-lg border border-sky-400/50 bg-sky-500/20 text-xs font-semibold text-sky-200 hover:bg-sky-500/30"
-              >
-                Sign In to Sync &amp; Buy
-              </button>
-            )}
 
             <button
               type="button"
@@ -862,24 +847,18 @@ export const RewardShop3DModal: FC<RewardShop3DModalProps> = ({
                           ) : (
                             <button
                               type="button"
-                              disabled={busy || (authSignedIn && !canAfford)}
+                              disabled={busy || !canAfford}
                               data-testid={`shop-buy-${item.id}`}
                               onClick={() => void handleBuy(item)}
                               className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors ${
-                                !authSignedIn
-                                  ? 'bg-sky-500 text-slate-950 hover:bg-sky-400'
-                                  : canAfford
-                                    ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
-                                    : 'bg-slate-800 text-slate-500 border border-white/10 cursor-not-allowed'
+                                canAfford
+                                  ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                                  : 'bg-slate-800 text-slate-500 border border-white/10 cursor-not-allowed'
                               }`}
                             >
-                              {!canAfford && authSignedIn && <Lock className="w-3 h-3" />}
+                              {!canAfford && <Lock className="w-3 h-3" />}
                               <span>
-                                {busy
-                                  ? 'Unlocking...'
-                                  : !authSignedIn
-                                    ? `Sign In (${item.priceKp} KP)`
-                                    : `Buy · ${item.priceKp} KP`}
+                                {busy ? 'Unlocking...' : `Buy · ${item.priceKp} KP`}
                               </span>
                             </button>
                           )}

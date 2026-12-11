@@ -24,7 +24,6 @@ import {
   resendVerificationEmail,
   sendFirebasePasswordReset,
   signInWithEmailPassword,
-  signInWithGooglePopup,
   signOutFirebase,
   subscribeToAuth,
   syncTeacherDatabaseToFirestore,
@@ -454,6 +453,16 @@ export default function App() {
         // Keep local default catalog fallback
       });
 
+    void fetchPlayerProfile(null)
+      .then(({ profile }) => {
+        if (!authUserRef.current) {
+          setPlayerProfile(profile);
+          engine.setKnowledgePoints(profile.knowledgePoints);
+          engine.applySyncedCustomization(profile.customization);
+        }
+      })
+      .catch(() => {});
+
     return () => {
       wsClientRef.current?.disconnect();
       wsClientRef.current = null;
@@ -471,11 +480,8 @@ export default function App() {
       if (!user) {
         setAuthIdToken(null);
         setAuthProfile(null);
-        setPlayerProfile(null);
-        setTeacherToken(null);
-        setTeacherTokenExpiresAt(0);
-        setTeacherDatabase(null);
         if (prevUid !== null) {
+          setPlayerProfile(null);
           wsClientRef.current?.disconnect();
           wsClientRef.current = null;
           selfPlayerIdRef.current = null;
@@ -486,15 +492,22 @@ export default function App() {
           setChallengeState(null);
           setConnectionState('disconnected');
           engineRef.current?.clearRemotePlayers();
+          engineRef.current?.setKnowledgePoints(0);
+          void fetchPublicQuizState(null)
+            .then(({ database, progress }) => {
+              engineRef.current?.applyPublicQuestionDatabase(database, progress);
+              setPublicTeacherConfig(database.teacherConfig);
+              setShopCatalog(getEffectiveShopCatalog(database.teacherConfig.shopItemOverrides));
+            })
+            .catch(() => {});
+          void fetchPlayerProfile(null)
+            .then(({ profile }) => {
+              setPlayerProfile(profile);
+              engineRef.current?.setKnowledgePoints(profile.knowledgePoints);
+              engineRef.current?.applySyncedCustomization(profile.customization);
+            })
+            .catch(() => {});
         }
-        engineRef.current?.setKnowledgePoints(0);
-        void fetchPublicQuizState(null)
-          .then(({ database, progress }) => {
-            engineRef.current?.applyPublicQuestionDatabase(database, progress);
-            setPublicTeacherConfig(database.teacherConfig);
-            setShopCatalog(getEffectiveShopCatalog(database.teacherConfig.shopItemOverrides));
-          })
-          .catch(() => {});
         return;
       }
 
@@ -547,19 +560,13 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Discreet Teacher Mode Entry Handler (Ctrl+Shift+T or 3s Logo Long-Press)
+  // Code-Only Teacher Mode Entry Handler (Ctrl+Shift+T, Title Button, or Pause Menu)
   const openSecretTeacherAccess = useCallback(async () => {
-    const hasMemoryElevation =
-      Boolean(teacherToken) &&
-      teacherTokenExpiresAt > Date.now() &&
-      Boolean(authUser) &&
-      authProfile?.role === 'teacher';
+    const hasMemoryElevation = Boolean(teacherToken) && teacherTokenExpiresAt > Date.now();
 
-    if (hasMemoryElevation && authUser && teacherToken) {
+    if (hasMemoryElevation && teacherToken) {
       try {
-        const freshToken = await authUser.getIdToken();
-        setAuthIdToken(freshToken);
-        const res = await fetchTeacherDatabase(freshToken, teacherToken);
+        const res = await fetchTeacherDatabase(null, teacherToken);
         setTeacherDatabase(res.database);
         setModal('teacher');
         return;
@@ -571,17 +578,14 @@ export default function App() {
     }
 
     setModal('pin');
-  }, [teacherToken, teacherTokenExpiresAt, authUser, authProfile, setModal]);
+  }, [teacherToken, teacherTokenExpiresAt, setModal]);
 
   const handlePinVerified = useCallback(
     async (newTeacherToken: string, expiresAt: number) => {
-      if (!authUser) return;
       try {
-        const freshToken = await authUser.getIdToken();
-        setAuthIdToken(freshToken);
         setTeacherToken(newTeacherToken);
         setTeacherTokenExpiresAt(expiresAt);
-        const res = await fetchTeacherDatabase(freshToken, newTeacherToken);
+        const res = await fetchTeacherDatabase(null, newTeacherToken);
         setTeacherDatabase(res.database);
         setModal('teacher');
       } catch {
@@ -590,7 +594,7 @@ export default function App() {
         setModal('pin');
       }
     },
-    [authUser, setModal],
+    [setModal],
   );
 
   const handleLockTeacherMode = useCallback(() => {
@@ -714,7 +718,7 @@ export default function App() {
 
   // Sync interior visits & CITY TOWER climb progress to authoritative player profile for badges/leaderboard
   useEffect(() => {
-    if (!authUser || !snapshot.interior) return;
+    if (!snapshot.interior) return;
     const buildingId = snapshot.interior.buildingId;
     const floor = snapshot.interior.currentFloor || 1;
     const isNewBuilding = buildingId !== lastSyncedBuildingRef.current;
@@ -726,8 +730,8 @@ export default function App() {
       lastSyncedFloorRef.current = Math.max(lastSyncedFloorRef.current, floor);
     }
 
-    void authUser
-      .getIdToken()
+    const getToken = authUser ? authUser.getIdToken().catch(() => null) : Promise.resolve(null);
+    void getToken
       .then((token) =>
         syncPlayerProgressOnServer(token, {
           visitedBuildingId: buildingId,
@@ -947,17 +951,7 @@ export default function App() {
     }
   }, []);
 
-  // Google & Email Sign-In / Sign-Out Handlers
-  const handleSignInGoogle = useCallback(async () => {
-    setAuthLoading(true);
-    try {
-      const user = await signInWithGooglePopup();
-      await hydrateSignedInSession(user);
-    } finally {
-      setAuthLoading(false);
-    }
-  }, [hydrateSignedInSession]);
-
+  // Email Sign-In / Sign-Out Handlers
   const handleSignInEmail = useCallback(
     async (email: string, password: string) => {
       setAuthLoading(true);
@@ -997,7 +991,7 @@ export default function App() {
     await resendVerificationEmail();
   }, []);
 
-  const handleSignOutGoogle = useCallback(async () => {
+  const handleSignOut = useCallback(async () => {
     wsClientRef.current?.disconnect();
     wsClientRef.current = null;
     selfPlayerIdRef.current = null;
@@ -1008,9 +1002,6 @@ export default function App() {
     setChatMessages([]);
     setChallengeState(null);
     setConnectionState('disconnected');
-    setTeacherToken(null);
-    setTeacherTokenExpiresAt(0);
-    setTeacherDatabase(null);
     engineRef.current?.clearRemotePlayers();
     engineRef.current?.setKnowledgePoints(0);
     await signOutFirebase();
@@ -1391,15 +1382,13 @@ export default function App() {
     ) => {
       engineRef.current?.setCustomizationColors(colors);
       setSavedExists(hasSavedGame());
-      if (authUser) {
-        try {
-          const token = await authUser.getIdToken();
-          const { profile } = await updatePlayerCustomizationOnServer(token, { patch: colors });
-          setPlayerProfile(profile);
-          engineRef.current?.applySyncedCustomization(profile.customization);
-        } catch {
-          // Local preview remains active even if offline
-        }
+      try {
+        const token = authUser ? await authUser.getIdToken().catch(() => null) : null;
+        const { profile } = await updatePlayerCustomizationOnServer(token, { patch: colors });
+        setPlayerProfile(profile);
+        engineRef.current?.applySyncedCustomization(profile.customization);
+      } catch {
+        // Local preview remains active even if offline
       }
     },
     [authUser],
@@ -1409,15 +1398,13 @@ export default function App() {
     async (patch: Partial<CharacterCustomization>) => {
       engineRef.current?.setCharacterAppearance(patch);
       setSavedExists(hasSavedGame());
-      if (authUser) {
-        try {
-          const token = await authUser.getIdToken();
-          const { profile } = await updatePlayerCustomizationOnServer(token, { patch });
-          setPlayerProfile(profile);
-          engineRef.current?.applySyncedCustomization(profile.customization);
-        } catch {
-          // Local preview remains active even if offline
-        }
+      try {
+        const token = authUser ? await authUser.getIdToken().catch(() => null) : null;
+        const { profile } = await updatePlayerCustomizationOnServer(token, { patch });
+        setPlayerProfile(profile);
+        engineRef.current?.applySyncedCustomization(profile.customization);
+      } catch {
+        // Local preview remains active even if offline
       }
     },
     [authUser],
@@ -1425,10 +1412,7 @@ export default function App() {
 
   const handlePurchaseShopItem = useCallback(
     async (itemId: string) => {
-      if (!authUser) {
-        throw new Error('Sign in with Google to purchase rewards using Knowledge Points.');
-      }
-      const token = await authUser.getIdToken();
+      const token = authUser ? await authUser.getIdToken().catch(() => null) : null;
       const txId = `tx_shop_${itemId}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const res = await purchaseShopItemOnServer(token, {
         itemId,
@@ -1455,12 +1439,12 @@ export default function App() {
       const item = shopCatalog.find((entry) => entry.id === itemId);
       if (!item) return;
 
-      if (authUser) {
-        const token = await authUser.getIdToken();
+      try {
+        const token = authUser ? await authUser.getIdToken().catch(() => null) : null;
         const { profile } = await updatePlayerCustomizationOnServer(token, { itemId });
         setPlayerProfile(profile);
         engineRef.current?.applySyncedCustomization(profile.customization);
-      } else {
+      } catch {
         const next = applyShopItemToCustomization(snapshot.progression.customization, item);
         engineRef.current?.applySyncedCustomization(next);
       }
@@ -1509,21 +1493,19 @@ export default function App() {
       setPublicTeacherConfig(nextDb.teacherConfig);
       setShopCatalog(getEffectiveShopCatalog(nextDb.teacherConfig.shopItemOverrides));
       engineRef.current?.updateQuestionDatabase(nextDb);
-      if (!authUser || !teacherToken) return;
-      const freshToken = await authUser.getIdToken();
-      setAuthIdToken(freshToken);
-      const res = await saveTeacherDatabase(freshToken, teacherToken, nextDb);
+      if (!teacherToken) return;
+      const res = await saveTeacherDatabase(null, teacherToken, nextDb);
       setTeacherDatabase(res.database);
       setPublicTeacherConfig(res.database.teacherConfig);
       setShopCatalog(getEffectiveShopCatalog(res.database.teacherConfig.shopItemOverrides));
       engineRef.current?.updateQuestionDatabase(res.database);
       void syncTeacherDatabaseToFirestore(res.database).catch(() => {});
     },
-    [authUser, teacherToken],
+    [teacherToken],
   );
 
   const handleResetQuestionBank = useCallback(async (): Promise<QuestionDatabase> => {
-    if (!authUser || !teacherToken) {
+    if (!teacherToken) {
       const seed = createSeedQuestionDatabase();
       setTeacherDatabase(seed);
       setPublicTeacherConfig(seed.teacherConfig);
@@ -1531,16 +1513,14 @@ export default function App() {
       engineRef.current?.updateQuestionDatabase(seed);
       return seed;
     }
-    const freshToken = await authUser.getIdToken();
-    setAuthIdToken(freshToken);
-    const res = await resetTeacherDatabase(freshToken, teacherToken);
+    const res = await resetTeacherDatabase(null, teacherToken);
     setTeacherDatabase(res.database);
     setPublicTeacherConfig(res.database.teacherConfig);
     setShopCatalog(getEffectiveShopCatalog(res.database.teacherConfig.shopItemOverrides));
     engineRef.current?.updateQuestionDatabase(res.database);
     void syncTeacherDatabaseToFirestore(res.database).catch(() => {});
     return res.database;
-  }, [authUser, teacherToken]);
+  }, [teacherToken]);
 
   const handleSubmitQuizAnswer = useCallback(
     async (questionId: string, selectedAnswer: AnswerKey): Promise<PlayerSubmissionOutcome> => {
@@ -1890,12 +1870,11 @@ export default function App() {
           sessionError={sessionError}
           guestDisplayName={guestDisplayName}
           explorationObjectives={snapshot.explorationObjectives}
-          onSignInGoogle={handleSignInGoogle}
           onSignInEmail={handleSignInEmail}
           onRegisterEmail={handleRegisterEmail}
           onResetPassword={handleResetPassword}
           onResendVerification={handleResendVerification}
-          onSignOut={handleSignOutGoogle}
+          onSignOut={handleSignOut}
           onUpdateGuestName={handleUpdateGuestName}
           onJoinSession={handleJoinSession}
           onCreatePinRoom={handleCreatePinRoom}
@@ -1907,23 +1886,16 @@ export default function App() {
 
       {activeModal === 'pin' && (
         <TeacherPinGateModal
-          authUser={authUser}
-          authProfile={authProfile}
-          authLoading={authLoading}
-          onSignInGoogle={handleSignInGoogle}
-          onSignInEmail={handleSignInEmail}
-          onResendVerification={handleResendVerification}
-          onSignOut={handleSignOutGoogle}
           onVerified={(tok, exp) => void handlePinVerified(tok, exp)}
           onClose={() => setModal('none')}
         />
       )}
 
-      {activeModal === 'teacher' && authIdToken && teacherToken && teacherDatabase && (
+      {activeModal === 'teacher' && teacherToken && teacherDatabase && (
         <TeacherDashboardModal
           idToken={authIdToken}
           teacherToken={teacherToken}
-          teacherEmail={authProfile?.email || authUser?.email || ''}
+          teacherEmail={authProfile?.email || authUser?.email || 'Akses Kode Guru'}
           database={teacherDatabase}
           onUpdateDatabase={handleUpdateQuestionDatabase}
           onResetToDefaults={handleResetQuestionBank}

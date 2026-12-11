@@ -609,20 +609,19 @@ async function startServer() {
 
   app.get('/api/player/profile', async (req, res) => {
     const caller = await verifyFirebaseBearer(req.headers.authorization);
-    if (!caller) {
-      res.status(401).json({ error: 'Sign in with your account to synchronize Knowledge Points & Reward Inventory.' });
-      return;
-    }
-    const profile = store.getOrCreatePlayerProfile(caller.uid, caller.displayName);
+    const playerKey = resolveHttpPlayerKey(req, caller);
+    const displayName =
+      caller?.displayName ||
+      (typeof req.headers['x-guest-name'] === 'string' && req.headers['x-guest-name'].trim()
+        ? req.headers['x-guest-name'].trim().slice(0, 22)
+        : undefined);
+    const profile = store.getOrCreatePlayerProfile(playerKey, displayName);
     res.json({ profile });
   });
 
   app.post('/api/shop/purchase', async (req, res) => {
     const caller = await verifyFirebaseBearer(req.headers.authorization);
-    if (!caller) {
-      res.status(401).json({ error: 'Please sign in to purchase and save items to your account.' });
-      return;
-    }
+    const playerKey = resolveHttpPlayerKey(req, caller);
     const { itemId, txId, equipImmediately } = req.body as {
       itemId?: string;
       txId?: string;
@@ -633,8 +632,8 @@ async function startServer() {
       return;
     }
     const result = store.purchaseShopItem({
-      uid: caller.uid,
-      displayName: caller.displayName,
+      uid: playerKey,
+      displayName: caller?.displayName,
       itemId: itemId.trim(),
       txId: txId || null,
       equipImmediately: equipImmediately !== false,
@@ -648,10 +647,10 @@ async function startServer() {
     }
 
     // Push live outfit/character update to connected multiplayer classmates
-    const wsClient = wsByUid.get(caller.uid);
+    const wsClient = wsByUid.get(playerKey);
     if (wsClient) {
       const snap = store.buildSessionSnapshot(wsClient.sessionId);
-      const playerRecord = snap?.players.find((p) => p.playerId === caller.uid);
+      const playerRecord = snap?.players.find((p) => p.playerId === playerKey);
       if (playerRecord) {
         broadcastToSession(wsClient.sessionId, {
           type: 'player:delta',
@@ -670,17 +669,14 @@ async function startServer() {
 
   app.put('/api/player/customization', async (req, res) => {
     const caller = await verifyFirebaseBearer(req.headers.authorization);
-    if (!caller) {
-      res.status(401).json({ error: 'Account sign-in required to save character customization.' });
-      return;
-    }
+    const playerKey = resolveHttpPlayerKey(req, caller);
     const { itemId, patch } = req.body as {
       itemId?: string;
       patch?: Partial<CharacterCustomization>;
     };
     const result = store.equipOwnedCustomization({
-      uid: caller.uid,
-      displayName: caller.displayName,
+      uid: playerKey,
+      displayName: caller?.displayName,
       itemId,
       patch,
     });
@@ -689,10 +685,10 @@ async function startServer() {
       return;
     }
 
-    const wsClient = wsByUid.get(caller.uid);
+    const wsClient = wsByUid.get(playerKey);
     if (wsClient) {
       const snap = store.buildSessionSnapshot(wsClient.sessionId);
-      const playerRecord = snap?.players.find((p) => p.playerId === caller.uid);
+      const playerRecord = snap?.players.find((p) => p.playerId === playerKey);
       if (playerRecord) {
         broadcastToSession(wsClient.sessionId, {
           type: 'player:delta',
@@ -706,49 +702,32 @@ async function startServer() {
 
   app.post('/api/player/progress-sync', async (req, res) => {
     const caller = await verifyFirebaseBearer(req.headers.authorization);
-    if (!caller) {
-      res.status(401).json({ error: 'Unauthenticated' });
-      return;
-    }
+    const playerKey = resolveHttpPlayerKey(req, caller);
     const { visitedBuildingId, towerFloor } = req.body as {
       visitedBuildingId?: string;
       towerFloor?: number;
     };
-    const profile = store.recordPlayerExplorationProgress(caller.uid, caller.displayName, {
+    const profile = store.recordPlayerExplorationProgress(playerKey, caller?.displayName, {
       visitedBuildingId,
       towerFloor,
     });
     res.json({ profile });
   });
 
-  // --- Protected Teacher PIN Gate (Requires verified Teacher Google Login) ---
-  app.get('/api/teacher/pin/status', async (req, res) => {
-    const caller = await verifyFirebaseBearer(req.headers.authorization);
-    if (!caller || !caller.emailVerified) {
-      res.status(401).json({ error: 'Sign in with a verified Teacher Google account first.' });
-      return;
-    }
-    if (!store.isTeacherEmail(caller.email)) {
-      res.status(403).json({ error: 'Access denied. Teacher authorization required.' });
-      return;
-    }
-    const rateKey = `${extractClientIp(req)}:${caller.uid}`;
+  // --- Protected Teacher Code Gate (Code-only verification with IP rate-limiting & HMAC elevation token) ---
+  app.get('/api/teacher/pin/status', (req, res) => {
+    const rateKey = extractClientIp(req);
     res.json(rateLimiter.getStatus(rateKey, store.isPinConfigured()));
   });
 
-  app.post('/api/teacher/pin/setup', async (req, res) => {
-    const caller = await verifyFirebaseBearer(req.headers.authorization);
-    if (!caller || !caller.emailVerified || !store.isTeacherEmail(caller.email)) {
-      res.status(403).json({ error: 'Authorized teacher account required.' });
-      return;
-    }
+  app.post('/api/teacher/pin/setup', (req, res) => {
     const { pin } = req.body as { pin?: string };
     const setup = store.setupInitialPin(String(pin || ''));
     if (!setup.ok) {
-      res.status(400).json({ error: setup.error || 'Could not set up PIN.' });
+      res.status(400).json({ error: setup.error || 'Gagal membuat Kode Akses Guru.' });
       return;
     }
-    const issued = teacherTokens.issue(caller.uid, caller.email);
+    const issued = teacherTokens.issue('teacher_code_admin', 'kode-guru@local');
     res.json({
       verified: true,
       teacherToken: issued.token,
@@ -756,30 +735,20 @@ async function startServer() {
     });
   });
 
-  app.post('/api/teacher/pin/verify', async (req, res) => {
-    const caller = await verifyFirebaseBearer(req.headers.authorization);
-    if (!caller || !caller.emailVerified) {
-      res.status(401).json({ error: 'Verified teacher sign-in required.' });
-      return;
-    }
-    if (!store.isTeacherEmail(caller.email)) {
-      res.status(403).json({ error: 'Access denied. Student accounts cannot enter Teacher Mode.' });
-      return;
-    }
-
+  app.post('/api/teacher/pin/verify', (req, res) => {
     if (!store.isPinConfigured()) {
       res.status(409).json({
-        error: 'Teacher PIN has not been created yet.',
+        error: 'Kode Akses Guru belum dibuat.',
         pinConfigured: false,
       });
       return;
     }
 
-    const rateKey = `${extractClientIp(req)}:${caller.uid}`;
+    const rateKey = extractClientIp(req);
     const status = rateLimiter.getStatus(rateKey, true);
     if (status.locked) {
       res.status(429).json({
-        error: `Too many failed PIN attempts. Try again in ${status.retryAfterSeconds}s.`,
+        error: `Terlalu banyak percobaan salah. Coba lagi dalam ${status.retryAfterSeconds} detik.`,
         ...status,
       });
       return;
@@ -791,15 +760,15 @@ async function startServer() {
       const nextStatus = rateLimiter.recordFailure(rateKey, true);
       res.status(nextStatus.locked ? 429 : 401).json({
         error: nextStatus.locked
-          ? `Too many failed attempts. Locked for ${nextStatus.retryAfterSeconds}s.`
-          : `Incorrect Teacher PIN. ${nextStatus.remainingAttempts} attempt(s) remaining.`,
+          ? `Terlalu banyak percobaan salah. Terkunci ${nextStatus.retryAfterSeconds} detik.`
+          : `Kode Akses Guru salah. Sisa percobaan: ${nextStatus.remainingAttempts}.`,
         ...nextStatus,
       });
       return;
     }
 
     rateLimiter.recordSuccess(rateKey);
-    const issued = teacherTokens.issue(caller.uid, caller.email);
+    const issued = teacherTokens.issue('teacher_code_admin', 'kode-guru@local');
     res.json({
       verified: true,
       teacherToken: issued.token,
@@ -807,27 +776,18 @@ async function startServer() {
     });
   });
 
-  // Helper middleware verifying BOTH Teacher Google Auth AND Teacher PIN Elevation Token
+  // Helper middleware verifying Teacher Code Elevation Token
   async function requireVerifiedTeacher(
     req: express.Request,
     res: express.Response,
-  ): Promise<VerifiedCaller | null> {
-    const caller = await verifyFirebaseBearer(req.headers.authorization);
-    if (!caller || !caller.emailVerified) {
-      res.status(401).json({ error: 'Unauthenticated' });
-      return null;
-    }
-    if (!store.isTeacherEmail(caller.email)) {
-      res.status(403).json({ error: 'Forbidden: Teacher role required.' });
-      return null;
-    }
+  ): Promise<{ uid: string; email: string } | null> {
     const pinToken = String(req.headers['x-teacher-token'] || '');
-    const verifiedToken = teacherTokens.verify(pinToken, caller.uid);
+    const verifiedToken = teacherTokens.verify(pinToken);
     if (!verifiedToken) {
-      res.status(403).json({ error: 'Teacher PIN verification expired or missing.' });
+      res.status(403).json({ error: 'Sesi Kode Guru tidak valid atau kedaluwarsa. Masukkan Kode Akses Guru kembali.' });
       return null;
     }
-    return caller;
+    return { uid: verifiedToken.uid, email: verifiedToken.email };
   }
 
   app.post('/api/teacher/pin/change', async (req, res) => {
@@ -847,7 +807,7 @@ async function startServer() {
     if (!teacher) return;
     res.json({
       database: store.getFullDatabase(),
-      teacherEmails: store.getTeacherEmails(),
+      teacherEmails: [],
     });
   });
 
@@ -882,27 +842,6 @@ async function startServer() {
     if (!teacher) return;
     const reset = store.resetQuestionDatabase();
     res.json({ database: reset });
-  });
-
-  app.post('/api/teacher/accounts', async (req, res) => {
-    const teacher = await requireVerifiedTeacher(req, res);
-    if (!teacher) return;
-    const { action, email } = req.body as { action?: 'add' | 'remove'; email?: string };
-    if (!email) {
-      res.status(400).json({ error: 'Email is required.' });
-      return;
-    }
-    if (action === 'remove') {
-      const result = store.removeTeacherEmail(email);
-      if (!result.ok) {
-        res.status(400).json({ error: result.error });
-        return;
-      }
-      res.json({ teacherEmails: result.emails });
-      return;
-    }
-    const emails = store.addTeacherEmail(email);
-    res.json({ teacherEmails: emails });
   });
 
   // --- Teacher Multiplayer Session Management & Student Progress Monitor ---

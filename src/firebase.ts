@@ -1,13 +1,11 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
-  GoogleAuthProvider,
   createUserWithEmailAndPassword,
   getAuth,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-  signInWithPopup,
   signOut,
   updateProfile,
   type User,
@@ -42,8 +40,6 @@ export { formatFirebaseAuthError, validateEmailAddress };
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const db =
   firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
@@ -112,16 +108,7 @@ export async function testConnection(): Promise<void> {
   }
 }
 
-void testConnection();
 
-export async function signInWithGooglePopup(): Promise<User> {
-  try {
-    const result = await signInWithPopup(auth, googleProvider);
-    return result.user;
-  } catch (err) {
-    throw new Error(formatFirebaseAuthError(err));
-  }
-}
 
 export async function signInWithEmailPassword(email: string, password: string): Promise<User> {
   const emailErr = validateEmailAddress(email);

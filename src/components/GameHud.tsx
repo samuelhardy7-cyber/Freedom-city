@@ -453,14 +453,25 @@ export const GameHud: FC<GameHudProps> = ({
                     data-testid="hud-floor-badge"
                     className="inline-flex items-center gap-1 font-semibold whitespace-nowrap"
                   >
-                    <Building2 className="w-3 h-3 shrink-0" />
-                    {interior.currentFloor < 0
-                      ? `Basement ${formatFloorCode(interior.currentFloor)} · Parking`
-                      : `Floor ${interior.currentFloor}/${interior.totalFloors}${
-                          interior.totalFloors >= 10 && interior.currentFloor === interior.totalFloors
-                            ? ' · Rooftop'
-                            : ''
-                        }`}
+                    {interior.buildingId === 'zoo_oceanarium' && interior.currentFloor < 0 ? (
+                      <>
+                        <Waves className="w-3 h-3 text-cyan-300 shrink-0" />
+                        <span>{`Seabed ${formatFloorCode(interior.currentFloor)} · Oceanarium`}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Building2 className="w-3 h-3 shrink-0" />
+                        <span>
+                          {interior.currentFloor < 0
+                            ? `Basement ${formatFloorCode(interior.currentFloor)} · Parking`
+                            : `Floor ${interior.currentFloor}/${interior.totalFloors}${
+                                interior.totalFloors >= 10 && interior.currentFloor === interior.totalFloors
+                                  ? ' · Rooftop'
+                                  : ''
+                              }`}
+                        </span>
+                      </>
+                    )}
                   </span>
                   <span className="text-[10px] text-slate-400 truncate">
                     {interior.hasElevator

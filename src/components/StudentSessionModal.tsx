@@ -7,7 +7,6 @@ import {
   Copy,
   KeyRound,
   Lock,
-  LogIn,
   LogOut,
   Mail,
   MapPin,
@@ -35,7 +34,6 @@ interface StudentSessionModalProps {
   sessionError: string | null;
   guestDisplayName?: string;
   explorationObjectives?: HudSnapshot['explorationObjectives'];
-  onSignInGoogle: () => Promise<void>;
   onSignInEmail?: (email: string, password: string) => Promise<void>;
   onRegisterEmail?: (email: string, password: string, displayName?: string) => Promise<void>;
   onResetPassword?: (email: string) => Promise<void>;
@@ -65,7 +63,6 @@ export const StudentSessionModal: FC<StudentSessionModalProps> = ({
   sessionError,
   guestDisplayName = '',
   explorationObjectives,
-  onSignInGoogle,
   onSignInEmail,
   onRegisterEmail,
   onResetPassword,
@@ -256,7 +253,6 @@ export const StudentSessionModal: FC<StudentSessionModalProps> = ({
               <span>{combinedError}</span>
             </div>
             {(combinedError.toLowerCase().includes('domain') ||
-              combinedError.toLowerCase().includes('google') ||
               combinedError.toLowerCase().includes('popup')) && (
               <div className="pl-6 text-[11px] text-amber-200">
                 Tip: Login menggunakan tab <strong>Sign In with Email</strong> atau <strong>Create Account</strong> di bawah berfungsi langsung tanpa pembatasan domain.
@@ -366,7 +362,7 @@ export const StudentSessionModal: FC<StudentSessionModalProps> = ({
                 <div>
                   <div className="text-xs font-semibold text-white">Akun Pemain (Opsional)</div>
                   <div className="text-[11px] text-slate-400 mt-0.5">
-                    Login Email atau Google untuk menyimpan Knowledge Points, akses Reward Shop, atau Teacher Mode.
+                    Login Email bersifat opsional untuk sinkronisasi akun lintas perangkat. Reward Shop dan Teacher Mode (Kode Guru) tetap berjalan langsung tanpa wajib login.
                   </div>
                 </div>
               </div>
@@ -477,29 +473,6 @@ export const StudentSessionModal: FC<StudentSessionModalProps> = ({
                   </div>
                 </form>
               )}
-
-              <div className="flex items-center gap-2 pt-1">
-                <div className="h-px flex-1 bg-white/10" />
-                <span className="text-[10px] uppercase tracking-wider text-slate-400">or</span>
-                <div className="h-px flex-1 bg-white/10" />
-              </div>
-
-              <button
-                type="button"
-                disabled={authLoading}
-                data-testid="session-google-signin"
-                onClick={() => {
-                  setLocalError(null);
-                  setInfoNotice(null);
-                  void onSignInGoogle().catch((e) =>
-                    setLocalError(e instanceof Error ? e.message : 'Sign-in cancelled.'),
-                  );
-                }}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-semibold text-xs hover:bg-amber-400 transition-colors disabled:opacity-60"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                <span>{authLoading ? 'Signing in...' : 'Continue with Google'}</span>
-              </button>
             </>
           ) : (
             <div className="space-y-2">
@@ -517,7 +490,7 @@ export const StudentSessionModal: FC<StudentSessionModalProps> = ({
                 </div>
                 <button
                   type="button"
-                  data-testid="session-google-signout"
+                  data-testid="session-signout"
                   onClick={() => void onSignOut()}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 bg-slate-800 text-xs font-medium text-slate-200 hover:bg-slate-700 shrink-0"
                 >

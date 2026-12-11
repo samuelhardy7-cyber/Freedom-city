@@ -3545,6 +3545,269 @@ function buildUniversity(
   };
 }
 
+export interface OceanariumSeabedFloorSpec {
+  floorNumber: number;
+  depthLabel: string;
+  title: string;
+  subtitle: string;
+  label: string;
+  waterColor: number;
+  emissiveColor: number;
+  backdropColor: number;
+  accentHex: string;
+  biome:
+    | 'coral'
+    | 'kelp'
+    | 'lagoon'
+    | 'pelagic'
+    | 'giants'
+    | 'arctic'
+    | 'twilight'
+    | 'mola'
+    | 'midnight'
+    | 'hadal';
+  westSpecies: Array<{ species: 'dolphin' | 'turtle' | 'shark' | 'whale' | 'jellyfish' | 'manta_ray' | 'reef_fish' | 'orca' | 'hammerhead' | 'narwhal' | 'swordfish' | 'sunfish' | 'lionfish' | 'seahorse' | 'octopus' | 'giant_squid' | 'anglerfish'; variant?: number; scale?: number }>;
+  eastSpecies: Array<{ species: 'dolphin' | 'turtle' | 'shark' | 'whale' | 'jellyfish' | 'manta_ray' | 'reef_fish' | 'orca' | 'hammerhead' | 'narwhal' | 'swordfish' | 'sunfish' | 'lionfish' | 'seahorse' | 'octopus' | 'giant_squid' | 'anglerfish'; variant?: number; scale?: number }>;
+}
+
+export const OCEANARIUM_SEABED_FLOORS: OceanariumSeabedFloorSpec[] = [
+  {
+    floorNumber: -1,
+    depthLabel: '-4m',
+    title: 'B1 · ZONA TERUMBU KARANG TROPIS',
+    subtitle: 'Segitiga Karang Nusantara · Kuda Laut, Lionfish & Penyu Hijau',
+    label: 'B1 · Terumbu Karang Tropis',
+    waterColor: 0x06b6d4,
+    emissiveColor: 0x0891b2,
+    backdropColor: 0x083344,
+    accentHex: '#22d3ee',
+    biome: 'coral',
+    westSpecies: [
+      { species: 'reef_fish', variant: 0, scale: 1.0 },
+      { species: 'reef_fish', variant: 1, scale: 0.95 },
+      { species: 'seahorse', variant: 0, scale: 0.95 },
+      { species: 'seahorse', variant: 1, scale: 0.9 },
+      { species: 'turtle', variant: 0, scale: 0.7 },
+    ],
+    eastSpecies: [
+      { species: 'lionfish', variant: 0, scale: 0.92 },
+      { species: 'lionfish', variant: 1, scale: 0.88 },
+      { species: 'reef_fish', variant: 2, scale: 1.0 },
+      { species: 'reef_fish', variant: 3, scale: 0.94 },
+      { species: 'seahorse', variant: 0, scale: 0.92 },
+    ],
+  },
+  {
+    floorNumber: -2,
+    depthLabel: '-8m',
+    title: 'B2 · HUTAN KELP SAMUDRA PASIFIK',
+    subtitle: 'Hutan Ganggang Raksasa · Lumba-lumba, Penyu & Ikan Karang',
+    label: 'B2 · Hutan Kelp Pasifik',
+    waterColor: 0x0d9488,
+    emissiveColor: 0x0f766e,
+    backdropColor: 0x042f2e,
+    accentHex: '#2dd4bf',
+    biome: 'kelp',
+    westSpecies: [
+      { species: 'dolphin', variant: 0, scale: 0.7 },
+      { species: 'turtle', variant: 0, scale: 0.72 },
+      { species: 'reef_fish', variant: 1, scale: 1.0 },
+      { species: 'reef_fish', variant: 0, scale: 0.95 },
+    ],
+    eastSpecies: [
+      { species: 'lionfish', variant: 0, scale: 0.9 },
+      { species: 'turtle', variant: 0, scale: 0.7 },
+      { species: 'dolphin', variant: 0, scale: 0.68 },
+      { species: 'reef_fish', variant: 2, scale: 0.98 },
+    ],
+  },
+  {
+    floorNumber: -3,
+    depthLabel: '-12m',
+    title: 'B3 · LAGUNA PARI MANTA & LUMBA-LUMBA',
+    subtitle: 'Terowongan Arus Hangat · Pari Manta, Lumba-lumba & Penyu',
+    label: 'B3 · Laguna Pari Manta',
+    waterColor: 0x0284c7,
+    emissiveColor: 0x0369a1,
+    backdropColor: 0x082f49,
+    accentHex: '#38bdf8',
+    biome: 'lagoon',
+    westSpecies: [
+      { species: 'manta_ray', variant: 0, scale: 0.76 },
+      { species: 'manta_ray', variant: 0, scale: 0.68 },
+      { species: 'dolphin', variant: 0, scale: 0.72 },
+      { species: 'turtle', variant: 0, scale: 0.68 },
+    ],
+    eastSpecies: [
+      { species: 'dolphin', variant: 0, scale: 0.74 },
+      { species: 'dolphin', variant: 0, scale: 0.66 },
+      { species: 'manta_ray', variant: 0, scale: 0.74 },
+      { species: 'reef_fish', variant: 3, scale: 0.96 },
+    ],
+  },
+  {
+    floorNumber: -4,
+    depthLabel: '-16m',
+    title: 'B4 · ZONA HIU SAMUDRA & IKAN PEDANG',
+    subtitle: 'Arus Pelagis Terbuka · Hiu Karang, Hiu Martil & Swordfish',
+    label: 'B4 · Zona Hiu & Pedang',
+    waterColor: 0x0369a1,
+    emissiveColor: 0x075985,
+    backdropColor: 0x0c243e,
+    accentHex: '#60a5fa',
+    biome: 'pelagic',
+    westSpecies: [
+      { species: 'shark', variant: 0, scale: 0.72 },
+      { species: 'hammerhead', variant: 0, scale: 0.72 },
+      { species: 'swordfish', variant: 0, scale: 0.78 },
+    ],
+    eastSpecies: [
+      { species: 'hammerhead', variant: 0, scale: 0.7 },
+      { species: 'shark', variant: 0, scale: 0.7 },
+      { species: 'swordfish', variant: 0, scale: 0.76 },
+      { species: 'swordfish', variant: 0, scale: 0.68 },
+    ],
+  },
+  {
+    floorNumber: -5,
+    depthLabel: '-20m',
+    title: 'B5 · PERAIRAN TERBUKA PAUS & ORCA',
+    subtitle: 'Raksasa Samudra Dunia · Paus Bungkuk, Orca, Pari & Mola-Mola',
+    label: 'B5 · Paus Biru & Orca',
+    waterColor: 0x1d4ed8,
+    emissiveColor: 0x1e40af,
+    backdropColor: 0x0a1e42,
+    accentHex: '#60a5fa',
+    biome: 'giants',
+    westSpecies: [
+      { species: 'whale', variant: 0, scale: 0.54 },
+      { species: 'orca', variant: 0, scale: 0.66 },
+      { species: 'manta_ray', variant: 0, scale: 0.7 },
+    ],
+    eastSpecies: [
+      { species: 'orca', variant: 0, scale: 0.68 },
+      { species: 'sunfish', variant: 0, scale: 0.76 },
+      { species: 'whale', variant: 0, scale: 0.5 },
+    ],
+  },
+  {
+    floorNumber: -6,
+    depthLabel: '-24m',
+    title: 'B6 · SAMUDRA ARKTIK & PAUS NARWHAL',
+    subtitle: 'Perairan Es Kutub Utara · Narwhal Bertanduk, Orca & Paus',
+    label: 'B6 · Samudra Arktik',
+    waterColor: 0x0e7490,
+    emissiveColor: 0x155e75,
+    backdropColor: 0x0a2538,
+    accentHex: '#a5f3fc',
+    biome: 'arctic',
+    westSpecies: [
+      { species: 'narwhal', variant: 0, scale: 0.72 },
+      { species: 'narwhal', variant: 0, scale: 0.64 },
+      { species: 'whale', variant: 0, scale: 0.5 },
+    ],
+    eastSpecies: [
+      { species: 'orca', variant: 0, scale: 0.66 },
+      { species: 'narwhal', variant: 0, scale: 0.7 },
+      { species: 'jellyfish', variant: 2, scale: 0.74 },
+      { species: 'jellyfish', variant: 0, scale: 0.68 },
+    ],
+  },
+  {
+    floorNumber: -7,
+    depthLabel: '-28m',
+    title: 'B7 · TAMAN UBUR-UBUR & GURITA CERDAS',
+    subtitle: 'Bioluminesensi Laut Dalam · Ubur-Ubur Kristal, Gurita & Lionfish',
+    label: 'B7 · Taman Ubur-Ubur & Gurita',
+    waterColor: 0x3730a3,
+    emissiveColor: 0x312e81,
+    backdropColor: 0x0f1233,
+    accentHex: '#c084fc',
+    biome: 'twilight',
+    westSpecies: [
+      { species: 'jellyfish', variant: 0, scale: 0.78 },
+      { species: 'jellyfish', variant: 1, scale: 0.74 },
+      { species: 'octopus', variant: 0, scale: 0.82 },
+      { species: 'lionfish', variant: 1, scale: 0.86 },
+    ],
+    eastSpecies: [
+      { species: 'octopus', variant: 1, scale: 0.84 },
+      { species: 'jellyfish', variant: 2, scale: 0.78 },
+      { species: 'jellyfish', variant: 0, scale: 0.72 },
+      { species: 'jellyfish', variant: 1, scale: 0.7 },
+    ],
+  },
+  {
+    floorNumber: -8,
+    depthLabel: '-32m',
+    title: 'B8 · ZONA SENJA MOLA-MOLA & MARTIL',
+    subtitle: 'Lapisan Mesopelagis · Ikan Mola-Mola Raksasa, Hiu Martil & Cumi',
+    label: 'B8 · Zona Senja Mola-Mola',
+    waterColor: 0x1e3a8a,
+    emissiveColor: 0x1e1b4b,
+    backdropColor: 0x09132e,
+    accentHex: '#818cf8',
+    biome: 'mola',
+    westSpecies: [
+      { species: 'sunfish', variant: 0, scale: 0.82 },
+      { species: 'sunfish', variant: 0, scale: 0.7 },
+      { species: 'hammerhead', variant: 0, scale: 0.7 },
+    ],
+    eastSpecies: [
+      { species: 'swordfish', variant: 0, scale: 0.76 },
+      { species: 'giant_squid', variant: 0, scale: 0.68 },
+      { species: 'hammerhead', variant: 0, scale: 0.68 },
+    ],
+  },
+  {
+    floorNumber: -9,
+    depthLabel: '-36m',
+    title: 'B9 · ZONA TENGAH MALAM CUMI RAKSASA',
+    subtitle: 'Zona Batipelagis · Architeuthis Cumi Raksasa, Gurita & Hiu Dalam',
+    label: 'B9 · Cumi Raksasa Batis',
+    waterColor: 0x1e1b4b,
+    emissiveColor: 0x17153b,
+    backdropColor: 0x06091e,
+    accentHex: '#a78bfa',
+    biome: 'midnight',
+    westSpecies: [
+      { species: 'giant_squid', variant: 0, scale: 0.76 },
+      { species: 'octopus', variant: 0, scale: 0.8 },
+      { species: 'jellyfish', variant: 1, scale: 0.75 },
+    ],
+    eastSpecies: [
+      { species: 'shark', variant: 0, scale: 0.72 },
+      { species: 'giant_squid', variant: 1, scale: 0.72 },
+      { species: 'jellyfish', variant: 2, scale: 0.74 },
+      { species: 'octopus', variant: 1, scale: 0.78 },
+    ],
+  },
+  {
+    floorNumber: -10,
+    depthLabel: '-40m',
+    title: 'B10 · PALUNG DASAR LAUT & IKAN SUNGUT',
+    subtitle: 'Palung Hadal Terdalam · Anglerfish Bioluminesen & Ventilasi Hidrotermal',
+    label: 'B10 · Palung Dasar Laut',
+    waterColor: 0x0f172a,
+    emissiveColor: 0x1e1b4b,
+    backdropColor: 0x030712,
+    accentHex: '#22d3ee',
+    biome: 'hadal',
+    westSpecies: [
+      { species: 'anglerfish', variant: 0, scale: 0.88 },
+      { species: 'anglerfish', variant: 1, scale: 0.82 },
+      { species: 'giant_squid', variant: 0, scale: 0.72 },
+      { species: 'jellyfish', variant: 2, scale: 0.72 },
+    ],
+    eastSpecies: [
+      { species: 'anglerfish', variant: 1, scale: 0.9 },
+      { species: 'octopus', variant: 0, scale: 0.8 },
+      { species: 'anglerfish', variant: 0, scale: 0.78 },
+      { species: 'jellyfish', variant: 0, scale: 0.7 },
+    ],
+  },
+];
+
 function buildZooOceanarium(
   buildingId: string,
   name: string,
@@ -3556,35 +3819,36 @@ function buildZooOceanarium(
   const maxZ = 10.5;
   const FLOOR_1_H = 4.2;
   const FLOOR_2_H = 3.8;
+  const SEABED_FLOOR_H = 3.8;
   const walls: InteriorWallBox[] = [];
   const floorSlabs: InteriorFloorSlab[] = [];
   const staircases: InteriorStaircase[] = [];
   const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 2.6, 2.7, maxZ, 'glass', accentColor)];
   const furniture: InteriorFurnitureProp[] = [
-    // Floor 1 Concourse: Reception Desk & Illuminated Marine Specimen Vitrines
+    // Floor 1 Concourse: Reception Desk tucked South-West clear of walk corridor (0..(-8.2), z=7.6)
     {
       id: 'ocn_rec',
       kind: 'reception_desk',
-      x: -4.2,
+      x: -5.6,
       y: 0,
-      z: 7.4,
-      rotY: 0,
-      width: 3.4,
+      z: 9.1,
+      rotY: Math.PI,
+      width: 3.2,
       height: 1.08,
-      depth: 0.95,
+      depth: 0.9,
       primaryColor: 0x0c4a6e,
       accentColor: 0x38bdf8,
     },
     {
       id: 'ocn_disp_w',
       kind: 'display_case',
-      x: -5.4,
+      x: -5.2,
       y: 0,
       z: 5.5,
       rotY: 0,
-      width: 2.4,
+      width: 2.0,
       height: 1.35,
-      depth: 0.8,
+      depth: 0.75,
       primaryColor: 0x0f172a,
       accentColor: 0x38bdf8,
     },
@@ -3593,11 +3857,11 @@ function buildZooOceanarium(
       kind: 'display_case',
       x: 4.8,
       y: 0,
-      z: 5.5,
+      z: 5.0,
       rotY: 0,
-      width: 2.4,
+      width: 2.2,
       height: 1.35,
-      depth: 0.8,
+      depth: 0.75,
       primaryColor: 0x0f172a,
       accentColor: 0x2dd4bf,
     },
@@ -3726,9 +3990,9 @@ function buildZooOceanarium(
     { id: 'ocn_tank_w_glass', minX: -3.28, maxX: -3.1, minY: 0, maxY: FLOOR_1_H, minZ: -7.4, maxZ: 4.4, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
     { id: 'ocn_tank_e_glass', minX: 3.1, maxX: 3.28, minY: 0, maxY: FLOOR_1_H, minZ: -7.4, maxZ: 4.4, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
     { id: 'ocn_tank_wn_glass', minX: -12.0, maxX: -3.1, minY: 0, maxY: FLOOR_1_H, minZ: -7.48, maxZ: -7.3, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
-    { id: 'ocn_tank_ws_glass', minX: -12.0, maxX: -3.1, minY: 0, maxY: FLOOR_1_H, minZ: 4.3, maxZ: 4.48, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_tank_ws_glass', minX: -12.0, maxX: -3.1, minY: 0, maxY: FLOOR_1_H, minZ: 4.28, maxZ: 4.44, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
     { id: 'ocn_tank_en_glass', minX: 3.1, maxX: 12.0, minY: 0, maxY: FLOOR_1_H, minZ: -7.48, maxZ: -7.3, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
-    { id: 'ocn_tank_es_glass', minX: 3.1, maxX: 12.0, minY: 0, maxY: FLOOR_1_H, minZ: 4.3, maxZ: 4.48, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
+    { id: 'ocn_tank_es_glass', minX: 3.1, maxX: 12.0, minY: 0, maxY: FLOOR_1_H, minZ: 4.28, maxZ: 4.44, color: 0x38bdf8, kind: 'glass', blocksCamera: false },
     // Floor 2 Safety Glass Balustrades around tank wells and staircase opening
     { id: 'ocn_f2_rail_w', minX: -3.3, maxX: -3.12, minY: FLOOR_1_H, maxY: FLOOR_1_H + 1.12, minZ: -7.4, maxZ: 4.4, color: 0x7dd3fc, kind: 'glass', blocksCamera: false },
     { id: 'ocn_f2_rail_e', minX: 3.12, maxX: 3.3, minY: FLOOR_1_H, maxY: FLOOR_1_H + 1.12, minZ: -7.4, maxZ: 4.4, color: 0x7dd3fc, kind: 'glass', blocksCamera: false },
@@ -3754,6 +4018,169 @@ function buildZooOceanarium(
     direction: -1,
   });
 
+  // Shared Deep-Sea Lift Shaft (12 Stops: B10..B1, 1F, 2F)
+  const elX = -8.2;
+  const elZ = 5.5;
+  const elW = 2.1;
+  const elD = 2.0;
+  const exitZ = 7.6;
+  const elevFloors: InteriorElevatorFloor[] = [];
+
+  addShaftWallsForLevel(walls, 'ocn_shaft_f1', elX, elZ, elW, elD, 0, FLOOR_1_H);
+  addShaftWallsForLevel(walls, 'ocn_shaft_f2', elX, elZ, elW, elD, FLOOR_1_H, FLOOR_1_H + FLOOR_2_H);
+  carveFloorSlabsHole(
+    floorSlabs,
+    2,
+    elX - elW * 0.5 - 0.08,
+    elX + elW * 0.5 + 0.08,
+    elZ - elD * 0.5 - 0.08,
+    elZ + elD * 0.5 + 0.05,
+  );
+  // Carve Floor 1 elevator well hole above B1 so cabin slides smoothly underground
+  carveFloorSlabsHole(
+    floorSlabs,
+    1,
+    elX - elW * 0.5 - 0.08,
+    elX + elW * 0.5 + 0.08,
+    elZ - elD * 0.5 - 0.08,
+    elZ + elD * 0.5 + 0.05,
+  );
+
+  // 10 Subterranean Seabed Exhibition Levels (B1..B10, 4m..40m depth, zero car parking)
+  for (let i = OCEANARIUM_SEABED_FLOORS.length - 1; i >= 0; i--) {
+    const spec = OCEANARIUM_SEABED_FLOORS[i];
+    const fy = Number((spec.floorNumber * SEABED_FLOOR_H).toFixed(2));
+    elevFloors.push({
+      floorNumber: spec.floorNumber,
+      y: fy,
+      label: spec.label,
+      exitX: elX,
+      exitZ,
+      exitYaw: Math.PI,
+    });
+  }
+  elevFloors.push(
+    { floorNumber: 1, y: 0, label: 'Floor 1 · Terowongan 360°', exitX: elX, exitZ, exitYaw: Math.PI },
+    { floorNumber: 2, y: FLOOR_1_H, label: 'Floor 2 · Galeri Pelagis', exitX: elX, exitZ, exitYaw: Math.PI },
+  );
+
+  const stairLaneA = { minX: 2.4, maxX: 6.0, minZ: 8.0, maxZ: 9.5 };
+  const stairLaneB = { minX: 2.4, maxX: 6.0, minZ: 6.4, maxZ: 7.85 };
+
+  for (const spec of OCEANARIUM_SEABED_FLOORS) {
+    const d = Math.abs(spec.floorNumber);
+    const fy = Number((spec.floorNumber * SEABED_FLOOR_H).toFixed(2));
+    const ceilY = Number((fy + SEABED_FLOOR_H).toFixed(2));
+    const tag = `ocn_b${d}`;
+
+    floorSlabs.push({
+      id: `${tag}_slab`,
+      floorNumber: spec.floorNumber,
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      y: fy,
+      ceilingY: ceilY,
+      surface: 'tile',
+    });
+
+    // Subterranean outer pressure walls & elevator shaft enclosure
+    addPerimeterBox(walls, tag, minX, maxX, minZ, maxZ, fy, ceilY, 0x06192c, 0, 2.6, false, false);
+    addShaftWallsForLevel(walls, `${tag}_shaft`, elX, elZ, elW, elD, fy, ceilY);
+    if (d < 10) {
+      carveFloorSlabsHole(
+        floorSlabs,
+        spec.floorNumber,
+        elX - elW * 0.5 - 0.08,
+        elX + elW * 0.5 + 0.08,
+        elZ - elD * 0.5 - 0.08,
+        elZ + elD * 0.5 + 0.05,
+      );
+    }
+
+    // Dual Deep-Sea Acrylic Tank Viewing Walls (West x:-11.9..-4.5, East x:4.5..11.9, z:-10.2..4.1)
+    walls.push(
+      { id: `${tag}_tank_w_glass`, minX: -4.5, maxX: -4.32, minY: fy, maxY: ceilY, minZ: -10.2, maxZ: 4.1, color: spec.waterColor, kind: 'glass', blocksCamera: false },
+      { id: `${tag}_tank_ws_glass`, minX: -11.9, maxX: -4.32, minY: fy, maxY: ceilY, minZ: 4.02, maxZ: 4.2, color: spec.waterColor, kind: 'glass', blocksCamera: false },
+      { id: `${tag}_tank_e_glass`, minX: 4.32, maxX: 4.5, minY: fy, maxY: ceilY, minZ: -10.2, maxZ: 4.1, color: spec.waterColor, kind: 'glass', blocksCamera: false },
+      { id: `${tag}_tank_es_glass`, minX: 4.32, maxX: 11.9, minY: fy, maxY: ceilY, minZ: 4.02, maxZ: 4.2, color: spec.waterColor, kind: 'glass', blocksCamera: false },
+    );
+
+    // Gallery Viewing Bench & Marine Specimen Info Case inside central promenade
+    furniture.push(
+      {
+        id: `${tag}_bench`,
+        kind: 'sofa',
+        x: 0,
+        y: fy,
+        z: d % 2 === 1 ? -3.0 : -0.8,
+        rotY: Math.PI * 0.5,
+        width: 2.2,
+        height: 0.78,
+        depth: 0.74,
+        primaryColor: d >= 7 ? 0x312e81 : 0x0369a1,
+      },
+      {
+        id: `${tag}_vitrine`,
+        kind: 'display_case',
+        x: 0,
+        y: fy,
+        z: -7.2,
+        rotY: 0,
+        width: 2.2,
+        height: 1.3,
+        depth: 0.76,
+        primaryColor: 0x0f172a,
+        accentColor: spec.waterColor,
+      },
+    );
+
+    lights.push(
+      { x: 0, y: ceilY - 0.35, z: -2.4, color: d >= 7 ? 0xa5b4fc : 0xbae6fd, intensity: 2.8, distance: 19 },
+      { x: -3.2, y: ceilY - 0.35, z: 6.2, color: 0xe0f2fe, intensity: 2.5, distance: 17 },
+    );
+  }
+
+  // Continuous Alternating Switchback Stairs: 1F <-> B1 <-> B2 <-> ... <-> B10
+  for (let stepIdx = 0; stepIdx < 10; stepIdx++) {
+    const topFloor = stepIdx === 0 ? 1 : -stepIdx;
+    const botFloor = -(stepIdx + 1);
+    const useA = stepIdx % 2 === 0;
+    const lane = useA ? stairLaneA : stairLaneB;
+    const topY = topFloor === 1 ? 0 : Number((topFloor * SEABED_FLOOR_H).toFixed(2));
+    const botY = Number((botFloor * SEABED_FLOOR_H).toFixed(2));
+
+    carveFloorSlabsHole(floorSlabs, topFloor, lane.minX, lane.maxX, lane.minZ, lane.maxZ);
+    staircases.push({
+      id: `ocn_st_b_${topFloor}_${botFloor}`,
+      fromFloor: botFloor,
+      toFloor: topFloor,
+      minX: lane.minX,
+      maxX: lane.maxX,
+      minZ: lane.minZ,
+      maxZ: lane.maxZ,
+      yStart: botY,
+      yEnd: topY,
+      axis: 'x',
+      direction: useA ? 1 : -1,
+    });
+
+    const railCol = stepIdx >= 6 ? 0x818cf8 : 0x38bdf8;
+    const rTag = `ocn_rail_${stepIdx}`;
+    walls.push(
+      { id: `${rTag}_n`, minX: lane.minX - 0.08, maxX: lane.maxX + 0.08, minY: topY, maxY: topY + 1.0, minZ: lane.minZ - 0.1, maxZ: lane.minZ + 0.04, color: railCol, kind: 'railing', blocksCamera: false },
+      { id: `${rTag}_s`, minX: lane.minX - 0.08, maxX: lane.maxX + 0.08, minY: topY, maxY: topY + 1.0, minZ: lane.maxZ - 0.04, maxZ: lane.maxZ + 0.1, color: railCol, kind: 'railing', blocksCamera: false },
+    );
+    if (useA) {
+      // Top entry is at maxX=6.0 -> protect minX=2.4 edge
+      walls.push({ id: `${rTag}_w`, minX: lane.minX - 0.1, maxX: lane.minX + 0.04, minY: topY, maxY: topY + 1.0, minZ: lane.minZ, maxZ: lane.maxZ, color: railCol, kind: 'railing', blocksCamera: false });
+    } else {
+      // Top entry is at minX=2.4 -> protect maxX=6.0 edge
+      walls.push({ id: `${rTag}_e`, minX: lane.maxX - 0.04, maxX: lane.maxX + 0.1, minY: topY, maxY: topY + 1.0, minZ: lane.minZ, maxZ: lane.maxZ, color: railCol, kind: 'railing', blocksCamera: false });
+    }
+  }
+
   return {
     id: `int_${buildingId}`,
     buildingId,
@@ -3765,7 +4192,16 @@ function buildZooOceanarium(
     spawn: { x: 0, y: 0, z: 7.6, yaw: 0 },
     floorSlabs,
     staircases,
-    elevators: [],
+    elevators: [
+      {
+        id: 'bldg_elev',
+        x: elX,
+        z: elZ,
+        width: elW,
+        depth: elD,
+        floors: elevFloors,
+      },
+    ],
     walls,
     doors,
     furniture,
@@ -4023,6 +4459,10 @@ function addShaftWallsForLevel(
 }
 
 function attachBasementsAndUniversalElevator(bp: InteriorBlueprint): InteriorBlueprint {
+  if (bp.subtype === 'zoo_oceanarium') {
+    // Oceanarium already includes 12-stop elevator (B10..2F) and 10 deep-sea exhibition levels instead of car parking
+    return bp;
+  }
   const cfg = getBasementAndElevLayout(bp);
   const BASEMENT_FLOOR_H = 3.6;
 

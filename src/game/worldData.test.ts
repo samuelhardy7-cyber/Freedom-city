@@ -84,7 +84,7 @@ test('connected open-world includes 8 cities, 8 international airports, and driv
     CITY_LAYOUT.airports.map((a) => a.code),
     ['LBY', 'EMB', 'HLD', 'GZH', 'JKT', 'MTR', 'DWT', 'MNG'],
   );
-  assert.equal(CITY_LAYOUT.bridges.length, 11);
+  assert.equal(CITY_LAYOUT.bridges.length, 14);
 
   assert.equal(getCityAt(0, 0).id, 'liberty_metro');
   assert.equal(getCityAt(300, 0).id, 'emerald_bay');
@@ -108,7 +108,20 @@ test('connected open-world includes 8 cities, 8 international airports, and driv
   const westBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_west_nusantara');
   const southMinangBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_south_minang');
   const cendekiaBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_jayakarta_cendekia');
-  assert.ok(eastBridge && northBridge && southBridge && westBridge && southMinangBridge && cendekiaBridge);
+  const jayakartaZooBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_jayakarta_zoo');
+  const goldenZooEwBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_golden_zoo_ew');
+  const goldenZooNsBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_golden_zoo_ns');
+  assert.ok(
+    eastBridge &&
+      northBridge &&
+      southBridge &&
+      westBridge &&
+      southMinangBridge &&
+      cendekiaBridge &&
+      jayakartaZooBridge &&
+      goldenZooEwBridge &&
+      goldenZooNsBridge,
+  );
 
   // Bridge deck rises smoothly from y=0 to deckHeight at mid-span and returns cleanly to y=0
   assert.equal(getSingleBridgeHeight(eastBridge.start, eastBridge), 0);
@@ -123,6 +136,9 @@ test('connected open-world includes 8 cities, 8 international airports, and driv
   assert.ok(Math.abs(getGroundHeightAt(0, 414) - southMinangBridge.deckHeight) < 1e-6);
   assert.ok(Math.abs(getGroundHeightAt(-326, 114.5) - cendekiaBridge.deckHeight) < 1e-6);
   assert.ok(getGroundHeightAt(-326, 98.0) >= 6.3, 'Jembatan Cendekia must clear KA_EW railway cleanly');
+  assert.ok(getGroundHeightAt(-242, 98.0) >= 6.3, 'Jembatan Jayakarta-Zoo must clear KA_EW railway cleanly');
+  assert.ok(getGroundHeightAt(-98, 220) >= 5.1, 'Jembatan Golden-Zoo EW must clear KA_NS railway cleanly');
+  assert.ok(Math.abs(getGroundHeightAt(-135, 196) - goldenZooNsBridge.deckHeight) < 1e-6);
 
   // Verify driving/walking corridor across every bridge is clear of colliders
   for (const br of CITY_LAYOUT.bridges) {

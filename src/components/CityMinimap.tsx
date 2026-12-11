@@ -2,6 +2,8 @@ import type { FC } from 'react';
 import { Compass, Maximize2 } from 'lucide-react';
 import {
   AUTO_EXPANSION_TERRACES,
+  CENDEKIA_ZOO_CONNECTOR,
+  GOLDEN_ZOO_JUNCTION_PIER,
   NEW_CIVIC_MILITARY_ISLAND,
   UNINHABITED_ISLANDS,
   WEST_ZOO_BRIDGE_BOUNDS,
@@ -435,9 +437,26 @@ export const CityMinimap: FC<CityMinimapProps> = ({
                 stroke="#7dd3fc"
                 strokeWidth="0.45"
               />
-              {/* Widened East Overpass (startX = -87) & West Cendekia-Zoo Bridge */}
-              <rect x={toSvgX(-113.8)} y={toSvgZ(79.2)} width={toSvgLen(26.8)} height={toSvgLen(5.6)} fill="#475569" />
+              {/* Liberty SW Overpass (startX=-89.2), Golden-Zoo Junction Pier & West Cendekia Connector + Bridge */}
+              <rect x={toSvgX(-113.8)} y={toSvgZ(79.2)} width={toSvgLen(24.6)} height={toSvgLen(5.6)} fill="#475569" />
               <rect x={toSvgX(-113.8)} y={toSvgZ(82)} width={toSvgLen(5.6)} height={toSvgLen(40)} fill="#475569" />
+              <rect
+                x={toSvgX(GOLDEN_ZOO_JUNCTION_PIER.minX)}
+                y={toSvgZ(GOLDEN_ZOO_JUNCTION_PIER.minZ)}
+                width={toSvgLen(GOLDEN_ZOO_JUNCTION_PIER.maxX - GOLDEN_ZOO_JUNCTION_PIER.minX)}
+                height={toSvgLen(GOLDEN_ZOO_JUNCTION_PIER.maxZ - GOLDEN_ZOO_JUNCTION_PIER.minZ)}
+                rx="0.8"
+                fill="#334155"
+                stroke="#cbd5e1"
+                strokeWidth="0.35"
+              />
+              <rect
+                x={toSvgX(CENDEKIA_ZOO_CONNECTOR.minX)}
+                y={toSvgZ(CENDEKIA_ZOO_CONNECTOR.minZ)}
+                width={toSvgLen(CENDEKIA_ZOO_CONNECTOR.maxX - CENDEKIA_ZOO_CONNECTOR.minX)}
+                height={toSvgLen(CENDEKIA_ZOO_CONNECTOR.maxZ - CENDEKIA_ZOO_CONNECTOR.minZ)}
+                fill="#0f172a"
+              />
               <rect
                 x={toSvgX(WEST_ZOO_BRIDGE_BOUNDS.minX)}
                 y={toSvgZ(WEST_ZOO_BRIDGE_BOUNDS.minZ)}

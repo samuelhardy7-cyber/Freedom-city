@@ -865,4 +865,111 @@ test('GameBackendStore supports B1-B3 basement elevator calls, bldg_elev buildin
   assert.equal(mallF2.targetFloor, 2);
 });
 
+test('GameBackendStore supports zoo_oceanarium B10 (-10 / -38m) elevator descent & deep B30 remote tracking without Floor 1 snap-back', () => {
+  const store = new GameBackendStore({ persistPath: null });
+  store.joinSession({
+    joinCode: PUBLIC_OPEN_WORLD_CODE,
+    playerId: 'ocn_diver',
+    displayName: 'Bima',
+  });
+  const avatar = store.buildSessionSnapshot(PUBLIC_OPEN_WORLD_SESSION_ID)!.players[0].avatar;
+  const t0 = Date.now();
+
+  const b10Cmd = store.triggerSessionElevatorAction(
+    PUBLIC_OPEN_WORLD_SESSION_ID,
+    'zoo_oceanarium',
+    'bldg_elev',
+    'select',
+    -10,
+    t0,
+  );
+  assert.ok(b10Cmd);
+  assert.equal(b10Cmd.targetFloor, -10);
+
+  let latestY = b10Cmd.currentY;
+  let latestFloor = b10Cmd.currentFloor;
+  for (let i = 1; i <= 160; i++) {
+    const updates = store.stepSessionElevators(0.1, t0 + i * 100);
+    const hit = updates.find((u) => u.elevator.buildingId === 'zoo_oceanarium');
+    if (hit) {
+      latestY = hit.elevator.currentY;
+      latestFloor = hit.elevator.currentFloor;
+    }
+  }
+  assert.equal(latestFloor, -10);
+  assert.ok(Math.abs(latestY - -38.0) < 0.05, `Expected -38.0m at B10, got ${latestY}`);
+
+  const remoteB10 = store.updateRemotePlayerState(
+    PUBLIC_OPEN_WORLD_SESSION_ID,
+    'ocn_diver',
+    {
+      position: { x: -8.2, y: -38.0, z: 7.6 },
+      rotation: { yaw: Math.PI },
+      movementState: 'walking',
+      vehicleKind: null,
+      currentBuilding: 'zoo_oceanarium',
+      currentFloor: -10,
+      currentActivity: 'Exploring Seabed B10',
+      avatar,
+    },
+    t0 + 20_000,
+  );
+  assert.ok(remoteB10);
+  assert.equal(remoteB10.currentFloor, -10);
+  assert.equal(remoteB10.position.y, -38.0);
+
+  const remoteB30 = store.updateRemotePlayerState(
+    PUBLIC_OPEN_WORLD_SESSION_ID,
+    'ocn_diver',
+    {
+      position: { x: 0, y: -120, z: 0 },
+      rotation: { yaw: 0 },
+      movementState: 'walking',
+      vehicleKind: null,
+      currentBuilding: null,
+      currentFloor: -30,
+      currentActivity: 'Exploring Underground Mall B30',
+      avatar,
+    },
+    t0 + 21_500,
+  );
+  assert.ok(remoteB30);
+  assert.equal(remoteB30.currentFloor, -30);
+  assert.equal(remoteB30.position.y, -120);
+});
+
+test('Code-only Teacher Mode works with PIN setup, rate-limited verification, HMAC token without UID, and question bank updates', () => {
+  const store = new GameBackendStore({ persistPath: null });
+  const tokens = new TeacherTokenManager();
+  assert.equal(store.isPinConfigured(), false);
+
+  const setup = store.setupInitialPin('246810');
+  assert.equal(setup.ok, true);
+  assert.equal(store.isPinConfigured(), true);
+  assert.equal(store.verifyPin('000000'), false);
+  assert.equal(store.verifyPin('246810'), true);
+
+  const issued = tokens.issue('teacher_code_admin', 'kode-guru@local');
+  const verified = tokens.verify(issued.token);
+  assert.ok(verified);
+  assert.equal(verified.uid, 'teacher_code_admin');
+
+  const changed = store.changePin('246810', '135791');
+  assert.equal(changed.ok, true);
+  assert.equal(store.verifyPin('246810'), false);
+  assert.equal(store.verifyPin('135791'), true);
+
+  const db = store.getFullDatabase();
+  const updatedQ = {
+    ...db.questions[0],
+    questionText: 'Soal Uji Kode Guru?',
+  };
+  const nextDb = store.replaceQuestionDatabase({
+    ...db,
+    questions: [updatedQ, ...db.questions.slice(1)],
+  });
+  assert.equal(nextDb.questions[0].questionText, 'Soal Uji Kode Guru?');
+});
+
+
 

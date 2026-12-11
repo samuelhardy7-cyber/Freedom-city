@@ -524,6 +524,36 @@ function buildServerElevatorSpecs(
       -3.8,
     );
   }
+  if (buildingId === 'zoo_oceanarium') {
+    const ocnLabels: Record<number, string> = {
+      [-10]: 'B10 · Dasar Palung Mariana',
+      [-9]: 'B9 · Zona Abisal Midnight',
+      [-8]: 'B8 · Padang Mola Samudra',
+      [-7]: 'B7 · Zona Senja Bioluminesensi',
+      [-6]: 'B6 · Laut Arktik & Narwhal',
+      [-5]: 'B5 · Raksasa Paus Biru & Orca',
+      [-4]: 'B4 · Zona Hiu & Pedang',
+      [-3]: 'B3 · Laguna Pari Manta',
+      [-2]: 'B2 · Hutan Kelp Pasifik',
+      [-1]: 'B1 · Terumbu Karang Tropis',
+    };
+    const floors: InteriorElevatorFloor[] = [];
+    for (let f = -10; f <= -1; f++) {
+      floors.push({
+        floorNumber: f,
+        y: Number((f * 3.8).toFixed(2)),
+        label: ocnLabels[f] || `B${Math.abs(f)} · Seabed`,
+        exitX: -8.2,
+        exitZ: 7.6,
+        exitYaw: Math.PI,
+      });
+    }
+    floors.push(
+      { floorNumber: 1, y: 0, label: 'Floor 1 · Terowongan 360°', exitX: -8.2, exitZ: 7.6, exitYaw: Math.PI },
+      { floorNumber: 2, y: 4.2, label: 'Floor 2 · Galeri Pelagis', exitX: -8.2, exitZ: 7.6, exitYaw: Math.PI },
+    );
+    return { floors };
+  }
   if (elevatorId === 'bldg_elev') {
     const isModernHouse = /_h_[13]$/.test(buildingId);
     const hasTwoFloors = isModernHouse || TWO_FLOOR_BLDG_ELEV_IDS.has(buildingId);
@@ -597,7 +627,7 @@ export function validatePlayerTransformUpdate(
   nextMovementState?: PlayerMovementState,
 ): { x: number; y: number; z: number; clamped: boolean } {
   const safeX = Number.isFinite(nextPos.x) ? Math.max(-525, Math.min(525, nextPos.x)) : prev.position.x;
-  const safeY = Number.isFinite(nextPos.y) ? Math.max(-20, Math.min(270, nextPos.y)) : prev.position.y;
+  const safeY = Number.isFinite(nextPos.y) ? Math.max(-220, Math.min(270, nextPos.y)) : prev.position.y;
   const safeZ = Number.isFinite(nextPos.z) ? Math.max(-385, Math.min(645, nextPos.z)) : prev.position.z;
 
   // Switching between exterior city and building interior legitimately swaps coordinate space
@@ -2055,7 +2085,7 @@ export class GameBackendStore {
     player.vehicleKind = patch.vehicleKind;
     player.currentBuilding = patch.currentBuilding;
     const rawFloor = Number.isFinite(patch.currentFloor) ? Math.round(patch.currentFloor) : 1;
-    player.currentFloor = rawFloor === 0 ? 1 : Math.max(-3, Math.min(45, rawFloor));
+    player.currentFloor = rawFloor === 0 ? 1 : Math.max(-35, Math.min(45, rawFloor));
     player.currentActivity = String(patch.currentActivity || 'Exploring').slice(0, 64);
     if (patch.avatar) {
       const prof = this.profilesByPlayer.get(playerId);

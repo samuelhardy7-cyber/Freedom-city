@@ -36,6 +36,7 @@ import {
   getExpandedLandGroundHeight,
   getExpansionTerraceAt,
   getUninhabitedIslandAt,
+  GOLDEN_ZOO_JUNCTION_PIER,
   isOnNewCivicMilitaryIsland,
   isOnNewCivicMilitaryRoad,
   isOnZooDryLand,
@@ -1967,6 +1968,48 @@ function createCityLayout(): CityLayout {
       deckHeight: 6.4,
       towerPositions: [106, 130],
       cableColor: 0x10b981,
+    },
+    {
+      id: 'bridge_jayakarta_zoo',
+      name: 'Jembatan Jayakarta–Kebun Binatang',
+      axis: 'z',
+      start: 84,
+      end: 112,
+      crossCenter: -242,
+      roadWidth: 10,
+      sidewalkWidth: 2,
+      rampLength: 9,
+      deckHeight: 6.4,
+      towerPositions: [92, 108],
+      cableColor: 0x22c55e,
+    },
+    {
+      id: 'bridge_golden_zoo_ew',
+      name: 'Jembatan Golden Horizon–Selat Kebun Binatang',
+      axis: 'x',
+      start: -135,
+      end: -84,
+      crossCenter: 220,
+      roadWidth: 10,
+      sidewalkWidth: 2,
+      rampLength: 10,
+      deckHeight: 5.2,
+      towerPositions: [-126, -109],
+      cableColor: 0xeab308,
+    },
+    {
+      id: 'bridge_golden_zoo_ns',
+      name: 'Jembatan Gerbang Selatan Kebun Binatang',
+      axis: 'z',
+      start: 171,
+      end: 220,
+      crossCenter: -135,
+      roadWidth: 8,
+      sidewalkWidth: 1.5,
+      rampLength: 10,
+      deckHeight: 3.6,
+      towerPositions: [184, 206],
+      cableColor: 0x0ea5e9,
     },
   ];
 
@@ -4640,22 +4683,22 @@ function createCityLayout(): CityLayout {
   pushCollider(colliders, 'sea_c3_w_s', -95.5, -254.0, 0.8, 89.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c3_w_n', -95.5, -334.0, 0.8, 49.0, 0, 4, 'barrier', false);
 
-  // City 4 (Golden Horizon) perimeter seawalls (open at North z=210 x=-7..7, West Airport x=-95.5 z=257..267, East Bridge z=255..269, South Minang Bridge x=-7..7)
+  // City 4 (Golden Horizon) perimeter seawalls (open at North z=210 x=-7..7, West Zoo z=213..227, West Airport z=257..267, East Bridge z=255..269, South Minang Bridge x=-7..7)
   pushCollider(colliders, 'sea_c4_n_w', -51.25, 210.0, 88.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c4_n_e', 51.25, 210.0, 88.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c4_s_w', -51.25, 358.0, 88.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c4_s_e', 51.25, 358.0, 88.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c4_e_n', 95.5, 232.5, 0.8, 45.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c4_e_s', 95.5, 313.5, 0.8, 89.0, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c4_w_n', -95.5, 233.5, 0.8, 47.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c4_w_n', -95.5, 242.0, 0.8, 30.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c4_w_s', -95.5, 312.5, 0.8, 91.0, 0, 4, 'barrier', false);
 
-  // City 5 (Kota Jayakarta) perimeter seawalls (open at East z=-7..7, West x=-390 z=-5..5, South x=-333..-319 for Jembatan Jayakarta-Cendekia)
+  // City 5 (Kota Jayakarta) perimeter seawalls (open at East z=-7..7, West x=-390 z=-5..5, South x=-333..-319 for Jembatan Jayakarta-Cendekia & x=-249..-235 for Jembatan Jayakarta-Zoo)
   pushCollider(colliders, 'sea_c5_e_n', -235.0, -51.25, 0.8, 88.5, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c5_e_s', -235.0, 51.25, 0.8, 88.5, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c5_n', -312.5, -95.2, 155.0, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c5_s_w', -361.5, 95.2, 57.0, 0.8, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c5_s_e', -277.0, 95.2, 84.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c5_s_e', -284.0, 95.2, 70.0, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c5_w_n', -390.0, -50.5, 0.8, 89.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c5_w_s', -390.0, 50.5, 0.8, 89.0, 0, 4, 'barrier', false);
 
@@ -5183,7 +5226,7 @@ function createCityLayout(): CityLayout {
     entrances.push({
       id: `ent_${ocSpec.id}`,
       buildingId: ocSpec.id,
-      name: 'Oseanarium & Koleksi Bawah Laut (2F)',
+      name: 'Oseanarium & Koleksi Bawah Laut (B10–2F)',
       category: 'business',
       subtype: 'zoo_oceanarium',
       doorX: ocSpec.x,
@@ -6549,6 +6592,16 @@ export function isPointOnAnyRoadOrIntersection(
   }
 
   if (isOnNewCivicMilitaryRoad(x, z, margin)) {
+    return true;
+  }
+
+  const jp = GOLDEN_ZOO_JUNCTION_PIER;
+  if (
+    x >= jp.minX - margin &&
+    x <= jp.maxX + margin &&
+    z >= jp.minZ - margin &&
+    z <= jp.maxZ + margin
+  ) {
     return true;
   }
 

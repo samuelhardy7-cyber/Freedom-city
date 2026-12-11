@@ -13,7 +13,11 @@ import type { BuildingSpec, CityLayout, HouseSpec, ParkedVehicleSpec, TrafficSig
 import { getSingleBridgeHeight, OCEAN_SEABED_Y, WATER_SURFACE_Y } from './worldData';
 import { computeAirportAircraftStands } from './airportAircraftLayout';
 import { createAircraftAssetLibrary } from './aircraftMesh';
-import { NEW_CIVIC_MILITARY_ISLAND } from './islandExpansion';
+import {
+  CENDEKIA_ZOO_CONNECTOR,
+  GOLDEN_ZOO_JUNCTION_PIER,
+  NEW_CIVIC_MILITARY_ISLAND,
+} from './islandExpansion';
 
 export interface BuiltCity {
   group: THREE.Group;
@@ -1044,6 +1048,37 @@ export function buildCityScene(
       slab.position.set((blk.minX + blk.maxX) * 0.5, (ncm.groundY - 0.04) * 0.5, (blk.minZ + blk.maxZ) * 0.5);
       slab.receiveShadow = enableShadows;
       group.add(slab);
+    }
+
+    // Cendekia East Zoo Road Connector (x=-288..-274, z=135.5..142.5) & Golden-Zoo Junction Pier
+    const czc = CENDEKIA_ZOO_CONNECTOR;
+    const czcAsph = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(czc.maxX - czc.minX, 0.06, czc.maxZ - czc.minZ)),
+      roadMat,
+    );
+    czcAsph.position.set((czc.minX + czc.maxX) * 0.5, 0.02, (czc.minZ + czc.maxZ) * 0.5);
+    czcAsph.receiveShadow = enableShadows;
+    group.add(czcAsph);
+
+    const gjp = GOLDEN_ZOO_JUNCTION_PIER;
+    const gjpW = gjp.maxX - gjp.minX;
+    const gjpD = gjp.maxZ - gjp.minZ;
+    const gjpCx = (gjp.minX + gjp.maxX) * 0.5;
+    const gjpCz = (gjp.minZ + gjp.maxZ) * 0.5;
+    const gjpDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(gjpW, 0.44, gjpD)), bridgeConcreteMat);
+    gjpDeck.position.set(gjpCx, gjp.y - 0.22, gjpCz);
+    gjpDeck.receiveShadow = enableShadows;
+    const gjpTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(gjpW - 0.8, 0.05, gjpD - 0.8)), bridgeAsphaltMat);
+    gjpTop.position.set(gjpCx, gjp.y - 0.01, gjpCz);
+    gjpTop.receiveShadow = enableShadows;
+    group.add(gjpDeck, gjpTop);
+    const pierPileGeo = trackGeo(new THREE.CylinderGeometry(0.42, 0.5, 4.8, 10));
+    for (const px of [gjp.minX + 1.8, gjp.maxX - 1.8]) {
+      for (const pz of [gjp.minZ + 1.8, gjp.maxZ - 1.8]) {
+        const pile = new THREE.Mesh(pierPileGeo, seawallEdgeMat);
+        pile.position.set(px, -2.2, pz);
+        group.add(pile);
+      }
     }
   }
 

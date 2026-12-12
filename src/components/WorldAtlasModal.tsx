@@ -28,6 +28,14 @@ import {
   UNDERGROUND_MALL_FLOORS,
   UNDERGROUND_MALL_GATES,
 } from '../game/undergroundMall';
+import {
+  GEO_SURFACE_PORTAL_PLAZA,
+  UNDERGROUND_CITY_BOUNDS,
+} from '../game/undergroundCity';
+import {
+  KOSMODROM_PAD_BOUNDS,
+  SPACE_CITY_BOUNDS,
+} from '../game/spaceCity';
 import { CITY_LAYOUT } from '../game/worldData';
 
 interface WorldAtlasModalProps {
@@ -108,6 +116,24 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
         kind: 'Pulau Baru',
         accent: '#f59e0b',
       },
+      {
+        id: 'geo_portal_plaza',
+        name: 'Portal Kota Bawah Tanah Geo-Kristal',
+        sub: `Terhubung Jembatan Timur Liberty → Kota Kavern (${UNDERGROUND_CITY_BOUNDS.floorY}m)`,
+        x: 152,
+        z: -80,
+        kind: 'Bawah Tanah',
+        accent: '#34d399',
+      },
+      {
+        id: 'kosmodrom_pad',
+        name: 'Kosmodrom Nusantara & Roket Antariksa',
+        sub: `Landasan Peluncuran Roket → Koloni Orbit (+${SPACE_CITY_BOUNDS.floorY}m)`,
+        x: KOSMODROM_PAD_BOUNDS.launchPadX,
+        z: KOSMODROM_PAD_BOUNDS.launchPadZ,
+        kind: 'Luar Angkasa',
+        accent: '#f59e0b',
+      },
       ...UNINHABITED_ISLANDS.map((isl) => ({
         id: isl.id,
         name: isl.name,
@@ -163,7 +189,13 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
               </h2>
               <p className="text-[11px] font-mono tabular-nums text-slate-400 truncate">
                 Posisi: ({Math.round(playerX)}, {Math.round(playerZ)}) · Elevasi {playerY.toFixed(1)}m ·{' '}
-                {activeMallFloor ? `Mall Chengdu B${activeMallFloor}` : snapshot.cityName || 'Liberty Metro'}
+                {snapshot.worldRealm === 'underground'
+                  ? 'Kota Bawah Tanah Geo-Kristal'
+                  : snapshot.worldRealm === 'space'
+                    ? 'Koloni Orbit Antariksa'
+                    : activeMallFloor
+                      ? `Mall Chengdu B${activeMallFloor}`
+                      : snapshot.cityName || 'Liberty Metro'}
               </p>
             </div>
           </div>
@@ -497,6 +529,41 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
                   />
                   <rect x="-360" y="160" width="29" height="60" rx="2" fill="#2d4930" />
                   <rect x="-321" y="160" width="28" height="60" rx="2" fill="#1e4068" />
+
+                  {/* Geo-Kristal Surface Portal Plaza & Liberty East Bridge */}
+                  <rect x="103.5" y="-85" width="26.5" height="10" fill="#334155" stroke="#34d399" strokeWidth="1" />
+                  <rect
+                    x={GEO_SURFACE_PORTAL_PLAZA.minX}
+                    y={GEO_SURFACE_PORTAL_PLAZA.minZ}
+                    width={GEO_SURFACE_PORTAL_PLAZA.maxX - GEO_SURFACE_PORTAL_PLAZA.minX}
+                    height={GEO_SURFACE_PORTAL_PLAZA.maxZ - GEO_SURFACE_PORTAL_PLAZA.minZ}
+                    rx="5"
+                    fill="#115e59"
+                    stroke="#34d399"
+                    strokeWidth="2"
+                  />
+
+                  {/* Kosmodrom Rocket Launchpad & Minang East Bridge */}
+                  <rect x="95" y="517" width="50" height="10" fill="#334155" stroke="#fbbf24" strokeWidth="1" />
+                  <rect
+                    x={KOSMODROM_PAD_BOUNDS.minX}
+                    y={KOSMODROM_PAD_BOUNDS.minZ}
+                    width={KOSMODROM_PAD_BOUNDS.maxX - KOSMODROM_PAD_BOUNDS.minX}
+                    height={KOSMODROM_PAD_BOUNDS.maxZ - KOSMODROM_PAD_BOUNDS.minZ}
+                    rx="6"
+                    fill="#1e293b"
+                    stroke="#f59e0b"
+                    strokeWidth="2"
+                  />
+                  <circle
+                    cx={KOSMODROM_PAD_BOUNDS.launchPadX}
+                    cy={KOSMODROM_PAD_BOUNDS.launchPadZ}
+                    r="14"
+                    fill="#f59e0b"
+                    fillOpacity="0.28"
+                    stroke="#fde68a"
+                    strokeWidth="1.6"
+                  />
 
                   {/* Uninhabited Islands */}
                   {UNINHABITED_ISLANDS.map((isl) => (

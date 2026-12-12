@@ -45,6 +45,26 @@ import {
   ZOO_OCEANARIUM_PLAZA,
 } from './islandExpansion.ts';
 import { getZooEnclosureColliders } from './zooSystem.ts';
+import {
+  getUndergroundCityColliders,
+  getUndergroundCityGroundAt,
+  isInsideUndergroundCity,
+  isOnGeoSurfacePortalPlaza,
+  UNDERGROUND_CITY_BOUNDS,
+  UNDERGROUND_CITY_BUILDINGS,
+  UNDERGROUND_CITY_LANDMARKS,
+} from './undergroundCity.ts';
+import {
+  getSpaceCityColliders,
+  getSpaceCityGroundAt,
+  isInsideSpaceCity,
+  isOnKosmodromPad,
+  KOSMODROM_BUILDINGS,
+  resolveSpaceCityCollision,
+  SPACE_CITY_BOUNDS,
+  SPACE_CITY_BUILDINGS,
+  SPACE_CITY_LANDMARKS,
+} from './spaceCity.ts';
 
 export const DISTRICT_LABELS: Record<DistrictId, string> = {
   downtown: 'Downtown Core',
@@ -63,6 +83,9 @@ export const DISTRICT_LABELS: Record<DistrictId, string> = {
   island_expansion: 'Pulau Ekspansi Kota',
   new_island_military: 'Pangkalan Militer Garuda',
   new_island_campus: 'Kawasan Pendidikan & Universitas',
+  underground_city: 'Kota Bawah Tanah Geo-Kristal',
+  spaceport: 'Kosmodrom Nusantara (Landasan Roket)',
+  space_city: 'Koloni Orbit Antariksa Nusantara',
   airport: 'International Airport',
   bridge: 'Grand Skyway Crossing',
 };
@@ -1253,6 +1276,22 @@ function createCityLayout(): CityLayout {
       label: '↑ KEBUN BINATANG & OSEANARIUM →',
       sublabel: 'JEMBATAN PEJALAN KAKI TIMUR KE TAMAN MARGASATWA',
     },
+    {
+      x: 84,
+      z: -66.0,
+      rotY: 0,
+      kind: 'highway_dir',
+      label: '→ TERMINAL KOTA BAWAH TANAH GEO-KRISTAL',
+      sublabel: 'JEMBATAN DERMAGA UTARA Z=-80 KE KAPSUL EKSPRE (-168M)',
+    },
+    {
+      x: 42,
+      z: 522.0,
+      rotY: -Math.PI * 0.5,
+      kind: 'highway_dir',
+      label: '→ KOSMODROM NUSANTARA (LANDASAN ROKET)',
+      sublabel: 'JEMBATAN TIMUR MINANG KE PELUNCURAN ANTARIKSA (440M)',
+    },
   ];
   signSpots.forEach((sp, i) => {
     const sy = isOnNewCivicMilitaryIsland(sp.x, sp.z) ? NEW_CIVIC_MILITARY_ISLAND.groundY : SIDEWALK_HEIGHT;
@@ -2010,6 +2049,34 @@ function createCityLayout(): CityLayout {
       deckHeight: 3.6,
       towerPositions: [184, 206],
       cableColor: 0x0ea5e9,
+    },
+    {
+      id: 'bridge_liberty_geoportal',
+      name: 'Jembatan Terminal Geo-Kristal',
+      axis: 'x',
+      start: 103.5,
+      end: 130,
+      crossCenter: -80,
+      roadWidth: 6,
+      sidewalkWidth: 1.5,
+      rampLength: 6,
+      deckHeight: 2.2,
+      towerPositions: [112, 122],
+      cableColor: 0x10b981,
+    },
+    {
+      id: 'bridge_minang_spaceport',
+      name: 'Jembatan Kosmodrom Antariksa',
+      axis: 'x',
+      start: 95,
+      end: 145,
+      crossCenter: 522,
+      roadWidth: 10,
+      sidewalkWidth: 2,
+      rampLength: 16,
+      deckHeight: 4.5,
+      towerPositions: [110, 130],
+      cableColor: 0xef4444,
     },
   ];
 
@@ -4648,7 +4715,8 @@ function createCityLayout(): CityLayout {
   // City 1 East coast: wharf (z -85..-14), East bridge opening (z -7..7), open ocean beach & pier (z 7..94)
   pushCollider(colliders, 'sea_c1_e_top', 95.3, -90.5, 0.8, 9.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_e_mid', 95.3, -10.5, 0.8, 6.5, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c1_wharf_e_n', 103.3, -55.5, 0.8, 61.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c1_wharf_e_top', 103.3, -85.25, 0.8, 1.5, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c1_wharf_e_n', 103.3, -50.25, 0.8, 50.5, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_wharf_e_s', 103.3, -15.5, 0.8, 3.0, 0, 4, 'barrier', false);
   // Harbor Ferry Terminal Concierge Pavilion on Liberty Wharf (clear of roads, crane & containers)
   pushCollider(colliders, 'harbor_ferry_terminal', 96.4, -21.0, 5.4, 8.6, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 5.2, 'building', true);
@@ -4724,7 +4792,8 @@ function createCityLayout(): CityLayout {
   pushCollider(colliders, 'sea_c8_n_w', -51.25, 470.0, 88.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c8_n_e', 51.25, 470.0, 88.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c8_s', 0.0, 618.0, 191.0, 0.8, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c8_e', 95.5, 544.0, 0.8, 149.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c8_e_n', 95.5, 492.5, 0.8, 45.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c8_e_s', 95.5, 573.5, 0.8, 89.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c8_w_n', -95.5, 493.5, 0.8, 47.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c8_w_s', -95.5, 572.5, 0.8, 91.0, 0, 4, 'barrier', false);
 
@@ -4879,6 +4948,8 @@ function createCityLayout(): CityLayout {
     { id: 'lm_mil_hq', label: 'Pangkalan Militer Garuda', shortCode: 'MIL', district: 'new_island_military', x: -346, z: 205, color: '#22c55e' },
     { id: 'lm_school_complex', label: 'Sekolah SD·SMP·SMA Nusantara', shortCode: 'SCH', district: 'new_island_campus', x: -308, z: 169, color: '#facc15' },
     { id: 'lm_university', label: 'Universitas Cendekia Nusantara', shortCode: 'UNI', district: 'new_island_campus', x: -311.5, z: 209, color: '#3b82f6' },
+    ...UNDERGROUND_CITY_LANDMARKS,
+    ...SPACE_CITY_LANDMARKS,
   );
 
   // Additional Rooftops for City 2, City 3 & City 4 iconic towers
@@ -5239,6 +5310,12 @@ function createCityLayout(): CityLayout {
       accentColor: ocSpec.accentColor,
     });
   }
+
+  // Register Underground City (Geo-Kristal -168m), Kosmodrom Nusantara, & Orbital Space Colony entrances + colliders
+  for (const b of [...UNDERGROUND_CITY_BUILDINGS, ...KOSMODROM_BUILDINGS, ...SPACE_CITY_BUILDINGS]) {
+    entrances.push(b.entrance);
+  }
+  colliders.push(...getUndergroundCityColliders(), ...getSpaceCityColliders());
 
   // =========================================================================
   // PULAU CENDEKIA & PERTAHANAN (MILITARY BASE + SD/SMP/SMA + UNIVERSITAS)
@@ -5969,6 +6046,9 @@ export function isOverDryLand(
       return true;
     }
   }
+  if (isOnGeoSurfacePortalPlaza(x, z, 0) || isOnKosmodromPad(x, z, 0)) {
+    return true;
+  }
   if (isPointOverExpandedDryLand(x, z)) return true;
   return false;
 }
@@ -6004,10 +6084,16 @@ export function getWaterInfoAt(
   referenceY = 0,
   layout: CityLayout = CITY_LAYOUT,
 ): WaterQueryResult {
+  if (isInsideSpaceCity(x, referenceY, z) || referenceY >= 120) {
+    return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
+  }
   if (isInsideDrySubterraneanSpace(x, referenceY, z)) {
     return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
   }
   if (isOnBridgeSurface(x, z, referenceY, layout)) {
+    return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
+  }
+  if (isOnGeoSurfacePortalPlaza(x, z, referenceY) || isOnKosmodromPad(x, z, referenceY)) {
     return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
   }
   // Standing on pier / wharf / harbor ferry pontoon / dry beach / city islands above water
@@ -6127,6 +6213,14 @@ export function getGroundHeightAt(
   if (ugMallGround.onMallFloor) {
     return ugMallGround.y;
   }
+  const geoCityGround = getUndergroundCityGroundAt(x, z, currentY);
+  if (geoCityGround.onGeoGround) {
+    return geoCityGround.y;
+  }
+  const spaceGround = getSpaceCityGroundAt(x, z, currentY);
+  if (spaceGround.onSpaceGround) {
+    return spaceGround.y;
+  }
   const lrtPlatform = getLrtStationPlatformGroundAt(x, z, currentY);
   if (lrtPlatform.onPlatform) {
     return lrtPlatform.y;
@@ -6206,7 +6300,21 @@ export function getDistrictAt(
   x: number,
   z: number,
   layout: CityLayout = CITY_LAYOUT,
+  currentY = 0,
 ): { id: DistrictId; name: string } {
+  if (isInsideUndergroundCity(x, currentY, z)) {
+    return { id: 'underground_city', name: DISTRICT_LABELS.underground_city };
+  }
+  if (isInsideSpaceCity(x, currentY, z) || currentY >= 380) {
+    return { id: 'space_city', name: DISTRICT_LABELS.space_city };
+  }
+  if (isOnKosmodromPad(x, z, currentY)) {
+    return { id: 'spaceport', name: DISTRICT_LABELS.spaceport };
+  }
+  if (isOnGeoSurfacePortalPlaza(x, z, currentY)) {
+    return { id: 'underground_city', name: 'Terminal Kota Bawah Tanah Geo-Kristal' };
+  }
+
   for (const br of layout.bridges) {
     const halfSpan = br.roadWidth * 0.5 + br.sidewalkWidth + 0.5;
     if (br.axis === 'x') {
@@ -6427,6 +6535,13 @@ export function resolveCircleAABBCollision(
     collided = true;
   }
 
+  const spacePush = resolveSpaceCityCollision(nx, playerY, nz, radius);
+  if (spacePush.collided) {
+    nx = spacePush.x;
+    nz = spacePush.z;
+    collided = true;
+  }
+
   return { x: nx, z: nz, collided };
 }
 
@@ -6541,7 +6656,14 @@ export function raycastCameraCollision(
 
   if (bestT < 1.0) {
     const pullT = Math.max(0.05, bestT - margin / segLen);
-    const minCamY = oy < WATER_SURFACE_Y ? OCEAN_SEABED_Y + 0.45 : 0.65;
+    const minCamY =
+      oy <= -120
+        ? UNDERGROUND_CITY_BOUNDS.floorY + 0.45
+        : oy >= 420
+          ? SPACE_CITY_BOUNDS.floorY + 0.45
+          : oy < WATER_SURFACE_Y
+            ? OCEAN_SEABED_Y + 0.45
+            : 0.65;
     const clampedTunnel = clampTunnelCamera(
       ox,
       oy,

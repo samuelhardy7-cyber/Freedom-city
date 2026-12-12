@@ -1,4 +1,6 @@
+import { SPACE_CITY_ROVER_SPAWNS } from './spaceCity.ts';
 import type { CityLayout, VehicleKind, VehicleSpec, VehicleState } from './types.ts';
+import { UNDERGROUND_CITY_ROVER_SPAWNS } from './undergroundCity.ts';
 import {
   CITY_LAYOUT,
   findNearestOffRoadParkingPos,
@@ -980,6 +982,16 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
   addPlayerVehicle('veh_c2_yacht', 'yacht', 222.0, 34.0, Math.PI * 0.55, 0x1e3a8a);
   addPlayerVehicle('veh_c2_submarine', 'submarine', 194.0, 48.0, Math.PI * 0.4, 0xf59e0b);
   addPlayerVehicle('veh_island_speedboat', 'speedboat', 110.5, 141.0, Math.PI * 0.5, 0x14b8a6);
+
+  // Underground Geo-Kristal City Roving 4x4 Vehicles (Y = -168m)
+  for (const r of UNDERGROUND_CITY_ROVER_SPAWNS) {
+    addPlayerVehicle(r.id, 'offroad', r.x, r.z, r.yaw, r.color, r.y + 0.02);
+  }
+
+  // Outer Space Colony Orbital 4x4 Moon Rovers (Y = 440m)
+  for (const r of SPACE_CITY_ROVER_SPAWNS) {
+    addPlayerVehicle(r.id, 'offroad', r.x, r.z, r.yaw, r.color, r.y + 0.02);
+  }
 
   // Rooftop Helipad Tactical Helicopters on multi-story buildings across the cities
   const helipadCenterMap: Record<string, [number, number]> = {

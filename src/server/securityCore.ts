@@ -627,11 +627,11 @@ export function validatePlayerTransformUpdate(
   nextMovementState?: PlayerMovementState,
 ): { x: number; y: number; z: number; clamped: boolean } {
   const safeX = Number.isFinite(nextPos.x) ? Math.max(-525, Math.min(525, nextPos.x)) : prev.position.x;
-  const safeY = Number.isFinite(nextPos.y) ? Math.max(-220, Math.min(270, nextPos.y)) : prev.position.y;
+  const safeY = Number.isFinite(nextPos.y) ? Math.max(-220, Math.min(620, nextPos.y)) : prev.position.y;
   const safeZ = Number.isFinite(nextPos.z) ? Math.max(-385, Math.min(645, nextPos.z)) : prev.position.z;
 
-  // Switching between exterior city and building interior legitimately swaps coordinate space
-  if (prev.currentBuilding !== nextBuilding) {
+  // Switching between exterior city and building interior, or using portals/rockets across realms, swaps vertical coordinate space
+  if (prev.currentBuilding !== nextBuilding || Math.abs(safeY - prev.position.y) > 45) {
     return { x: safeX, y: safeY, z: safeZ, clamped: false };
   }
 

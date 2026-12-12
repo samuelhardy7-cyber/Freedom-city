@@ -15,7 +15,9 @@ import type {
   VehicleState,
   VehicleUpgradeLevels,
 } from './types';
+import { resolveSpaceCityCollision } from './spaceCity';
 import { VEHICLE_SPECS } from './vehicleData';
+import { resolveUndergroundCityCollision } from './undergroundCity';
 import {
   CITY_LAYOUT,
   getGroundHeightAt,
@@ -76,6 +78,39 @@ export function resolveVehicleWorldCollision(
       if (pushMag > 1e-5) {
         totalHitNormalX += dx / pushMag;
         totalHitNormalZ += dz / pushMag;
+      }
+    }
+  }
+
+  // Enforce strict realm perimeter containment on vehicle hull center
+  if (vehicle.y >= 380) {
+    const hullPad = Math.max(circleRadius, spec.length * 0.45);
+    const spaceEdge = resolveSpaceCityCollision(vehicle.x, vehicle.y, vehicle.z, hullPad);
+    if (spaceEdge.collided) {
+      collided = true;
+      const dx = spaceEdge.x - vehicle.x;
+      const dz = spaceEdge.z - vehicle.z;
+      const mag = Math.hypot(dx, dz);
+      vehicle.x = spaceEdge.x;
+      vehicle.z = spaceEdge.z;
+      if (mag > 1e-5) {
+        totalHitNormalX += dx / mag;
+        totalHitNormalZ += dz / mag;
+      }
+    }
+  } else if (vehicle.y <= -120) {
+    const hullPad = Math.max(circleRadius, spec.length * 0.45);
+    const ugEdge = resolveUndergroundCityCollision(vehicle.x, vehicle.y, vehicle.z, hullPad);
+    if (ugEdge.collided) {
+      collided = true;
+      const dx = ugEdge.x - vehicle.x;
+      const dz = ugEdge.z - vehicle.z;
+      const mag = Math.hypot(dx, dz);
+      vehicle.x = ugEdge.x;
+      vehicle.z = ugEdge.z;
+      if (mag > 1e-5) {
+        totalHitNormalX += dx / mag;
+        totalHitNormalZ += dz / mag;
       }
     }
   }
@@ -593,8 +628,9 @@ export function findSafeVehicleExitPos(
     const wz = vehicle.z - sinY * lx - cosY * lz;
     const wy = computeExitY(wx, wz);
     const res = resolveCircleAABBCollision(wx, wz, 0.45, wy, 1.78, layout);
-    if (!res.collided) {
-      return { x: res.x, y: wy, z: res.z };
+    const spaceEdge = resolveSpaceCityCollision(res.x, wy, res.z, 0.45);
+    if (!res.collided && !spaceEdge.collided) {
+      return { x: spaceEdge.x, y: wy, z: spaceEdge.z };
     }
   }
 
@@ -602,7 +638,8 @@ export function findSafeVehicleExitPos(
   const fallbackZ = vehicle.z - sinY * spec.exitOffsetX;
   const fallbackY = computeExitY(fallbackX, fallbackZ);
   const res = resolveCircleAABBCollision(fallbackX, fallbackZ, 0.45, fallbackY, 1.78, layout);
-  return { x: res.x, y: computeExitY(res.x, res.z), z: res.z };
+  const safeSpace = resolveSpaceCityCollision(res.x, fallbackY, res.z, 0.45);
+  return { x: safeSpace.x, y: computeExitY(safeSpace.x, safeSpace.z), z: safeSpace.z };
 }
 
 export function findNearestGaragePortal(

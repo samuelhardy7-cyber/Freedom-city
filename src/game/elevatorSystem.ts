@@ -252,7 +252,7 @@ export function stepElevatorRuntime(
     return events;
   }
 
-  // Dynamic express speed for megatall shafts (>80m vertical span) while keeping standard 22F speed exact
+  // Dynamic express speed for deep/tall shafts (>=40m vertical span, e.g. B10 Oceanarium & megatall towers)
   let minY = floors[0].y;
   let maxY = floors[0].y;
   for (let i = 1; i < floors.length; i++) {
@@ -261,8 +261,8 @@ export function stepElevatorRuntime(
   }
   const span = maxY - minY;
   const cruiseSpeed =
-    span > 80 ? Math.min(20, Math.max(ELEVATOR_CRUISE_SPEED, span * 0.16)) : ELEVATOR_CRUISE_SPEED;
-  const easeDist = Math.max(2.4, cruiseSpeed * 0.38);
+    span >= 40 ? Math.min(20, Math.max(ELEVATOR_CRUISE_SPEED, span * 0.22)) : ELEVATOR_CRUISE_SPEED;
+  const easeDist = Math.max(2.4, cruiseSpeed * 0.35);
 
   // Smooth ease near destination while keeping brisk express cruise speed across megatall shafts
   const speedScale = absDiff < easeDist ? Math.max(0.28, absDiff / easeDist) : 1.0;

@@ -314,8 +314,9 @@ export function stepPlayerPhysics(
     state.vy *= Math.pow(0.45, dt * 15);
   }
 
-  // Gravity
-  state.vy += GRAVITY * dt;
+  // Gravity (low-gravity feel in Orbital Space Colony above 380m!)
+  const effectiveGravity = state.y >= 380 ? GRAVITY * 0.58 : GRAVITY;
+  state.vy += effectiveGravity * dt;
 
   // Horizontal integration + collision push-out (skipping low vaultable prop mid-vault)
   const nextX = state.x + state.vx * dt;

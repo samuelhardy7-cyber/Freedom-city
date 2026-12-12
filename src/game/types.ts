@@ -21,6 +21,9 @@ export type DistrictId =
   | 'island_expansion'
   | 'new_island_military'
   | 'new_island_campus'
+  | 'underground_city'
+  | 'spaceport'
+  | 'space_city'
   | 'airport'
   | 'bridge';
 
@@ -112,7 +115,9 @@ export type BuildingSubtype =
   | 'military_hq'
   | 'school_campus'
   | 'university'
-  | 'zoo_oceanarium';
+  | 'zoo_oceanarium'
+  | 'geo_lab'
+  | 'space_station';
 
 export interface BuildingEntranceSpec {
   id: string;
@@ -157,7 +162,9 @@ export interface BuildingSpec {
     | 'military_hq'
     | 'school_campus'
     | 'university'
-    | 'zoo_oceanarium';
+    | 'zoo_oceanarium'
+    | 'geo_lab'
+    | 'space_station';
   primaryColor: number;
   accentColor: number;
   hasAwning?: boolean;
@@ -1097,6 +1104,13 @@ export interface HudSnapshot {
   playerMode: PlayerControlMode;
   currentVehicleKind: VehicleKind | null;
   currentVehicleLabel: string | null;
+  worldRealm?: 'surface' | 'underground' | 'space';
+  activeRocketFlight?: {
+    direction: 'launch' | 'return';
+    altitudeM: number;
+    progress: number;
+    phaseLabel: string;
+  } | null;
   interactPrompt: {
     kind:
       | 'vehicle'
@@ -1120,6 +1134,9 @@ export interface HudSnapshot {
       | 'transit_station'
       | 'transit_board'
       | 'mall_portal'
+      | 'underground_portal'
+      | 'rocket_launch'
+      | 'space_return'
       | 'billboard'
       | 'garage_enter'
       | 'garage_exit';

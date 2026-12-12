@@ -3545,6 +3545,199 @@ function buildUniversity(
   };
 }
 
+function buildGeoLab(
+  buildingId: string,
+  name: string,
+  accentColor: number,
+): InteriorBlueprint {
+  const minX = -8.5;
+  const maxX = 8.5;
+  const minZ = -6.5;
+  const maxZ = 6.5;
+  const FLOOR_H = 3.6;
+  const walls: InteriorWallBox[] = [];
+  const floorSlabs: InteriorFloorSlab[] = [];
+  const staircases: InteriorStaircase[] = [];
+  const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 2.4, 2.6, maxZ, 'glass', accentColor)];
+  const furniture: InteriorFurnitureProp[] = [
+    { id: 'geo_rec', kind: 'reception_desk', x: -2.4, y: 0, z: -2.0, rotY: 0, width: 3.4, height: 1.06, depth: 0.95, primaryColor: 0x292524, accentColor },
+    { id: 'geo_wb1', kind: 'workbench', x: -4.8, y: 0, z: 1.5, rotY: 0, width: 3.2, height: 0.95, depth: 1.0, primaryColor: 0x1c1917, accentColor: 0xf59e0b },
+    { id: 'geo_disp1', kind: 'display_case', x: 1.8, y: 0, z: -4.2, rotY: 0, width: 2.8, height: 1.35, depth: 0.85, primaryColor: 0x1e293b, accentColor: 0x10b981 },
+    { id: 'geo_pl1', kind: 'plant', x: -7.1, y: 0, z: 5.0, rotY: 0, width: 0.75, height: 1.65, depth: 0.75, primaryColor: 0x10b981, blocksCamera: false },
+  ];
+  const lights: InteriorLightSpec[] = [
+    { x: -1.8, y: 3.25, z: 0.4, color: 0xfde68a, intensity: 2.6, distance: 16 },
+  ];
+
+  for (let f = 1; f <= 3; f++) {
+    const fy = Number(((f - 1) * FLOOR_H).toFixed(2));
+    const ceilY = Number((fy + FLOOR_H).toFixed(2));
+    addPerimeterBox(walls, `geo_f${f}`, minX, maxX, minZ, maxZ, fy, ceilY, 0x292524, f === 1 ? 2.4 : 0, 2.6, true, true);
+    floorSlabs.push({
+      id: `geo_fl_${f}`,
+      floorNumber: f,
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      y: fy,
+      ceilingY: ceilY,
+      surface: f === 1 ? 'marble' : 'tile',
+    });
+    if (f >= 2) {
+      carveFloorSlabsHole(floorSlabs, f, 4.4, 7.6, -3.3, 3.3);
+      walls.push(
+        { id: `geo_rail_w_${f}`, minX: 4.32, maxX: 4.46, minY: fy, maxY: fy + 1.05, minZ: -3.3, maxZ: 3.3, color: 0xf59e0b, kind: 'railing', blocksCamera: false },
+        { id: `geo_rail_s_${f}`, minX: 4.4, maxX: 7.6, minY: fy, maxY: fy + 1.05, minZ: 3.24, maxZ: 3.38, color: 0xf59e0b, kind: 'railing', blocksCamera: false },
+      );
+      lights.push({ x: -2.0, y: fy + 3.25, z: 0, color: 0xa7f3d0, intensity: 2.5, distance: 15 });
+    }
+    if (f === 2) {
+      furniture.push(
+        { id: 'geo_f2_lab', kind: 'workbench', x: -4.2, y: fy, z: -2.2, rotY: 0, width: 3.8, height: 0.96, depth: 1.05, primaryColor: 0x1c1917, accentColor: 0x2dd4bf },
+        { id: 'geo_f2_rack', kind: 'shelf_rack', x: -6.8, y: fy, z: 1.8, rotY: Math.PI * 0.5, width: 1.0, height: 2.0, depth: 3.0, primaryColor: 0x44403c, accentColor: 0xfbbf24 },
+      );
+    } else if (f === 3) {
+      furniture.push(
+        { id: 'geo_f3_conf', kind: 'conference_table', x: -3.4, y: fy, z: 0, rotY: 0, width: 3.6, height: 0.84, depth: 1.6, primaryColor: 0x451a03, accentColor: 0x10b981 },
+      );
+    }
+    if (f < 3) {
+      staircases.push({
+        id: `geo_st_${f}`,
+        fromFloor: f,
+        toFloor: f + 1,
+        minX: 4.5,
+        maxX: 7.5,
+        minZ: -3.2,
+        maxZ: 3.2,
+        yStart: fy,
+        yEnd: ceilY,
+        axis: 'z',
+        direction: -1,
+      });
+    }
+  }
+
+  return {
+    id: `int_${buildingId}`,
+    buildingId,
+    name,
+    category: 'business',
+    subtype: 'geo_lab',
+    floorsCount: 3,
+    bounds: { minX, maxX, minZ, maxZ },
+    spawn: { x: 0, y: 0, z: maxZ - 2.05, yaw: 0 },
+    floorSlabs,
+    staircases,
+    elevators: [],
+    walls,
+    doors,
+    furniture,
+    lights,
+    ambientColor: 0xfef3c7,
+    wallColor: 0x292524,
+    ceilingColor: 0x1c1917,
+    accentColor,
+  };
+}
+
+function buildSpaceStation(
+  buildingId: string,
+  name: string,
+  accentColor: number,
+): InteriorBlueprint {
+  const minX = -8.5;
+  const maxX = 8.5;
+  const minZ = -6.5;
+  const maxZ = 6.5;
+  const FLOOR_H = 3.6;
+  const walls: InteriorWallBox[] = [];
+  const floorSlabs: InteriorFloorSlab[] = [];
+  const staircases: InteriorStaircase[] = [];
+  const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 2.4, 2.6, maxZ, 'glass', accentColor)];
+  const furniture: InteriorFurnitureProp[] = [
+    { id: 'spc_cmd', kind: 'reception_desk', x: -2.4, y: 0, z: -2.2, rotY: 0, width: 3.8, height: 1.06, depth: 0.95, primaryColor: 0xe2e8f0, accentColor: 0x38bdf8 },
+    { id: 'spc_wb1', kind: 'workbench', x: -4.8, y: 0, z: 1.8, rotY: 0, width: 3.2, height: 0.96, depth: 1.0, primaryColor: 0x0f172a, accentColor },
+    { id: 'spc_disp', kind: 'display_case', x: 1.8, y: 0, z: -4.2, rotY: 0, width: 2.8, height: 1.35, depth: 0.85, primaryColor: 0x1e293b, accentColor: 0x38bdf8 },
+  ];
+  const lights: InteriorLightSpec[] = [
+    { x: -1.8, y: 3.25, z: 0.4, color: 0xe0f2fe, intensity: 2.7, distance: 17 },
+  ];
+
+  for (let f = 1; f <= 3; f++) {
+    const fy = Number(((f - 1) * FLOOR_H).toFixed(2));
+    const ceilY = Number((fy + FLOOR_H).toFixed(2));
+    addPerimeterBox(walls, `spc_f${f}`, minX, maxX, minZ, maxZ, fy, ceilY, 0xe2e8f0, f === 1 ? 2.4 : 0, 2.6, true, true);
+    floorSlabs.push({
+      id: `spc_fl_${f}`,
+      floorNumber: f,
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      y: fy,
+      ceilingY: ceilY,
+      surface: 'tile',
+    });
+    if (f >= 2) {
+      carveFloorSlabsHole(floorSlabs, f, 4.4, 7.6, -3.3, 3.3);
+      walls.push(
+        { id: `spc_rail_w_${f}`, minX: 4.32, maxX: 4.46, minY: fy, maxY: fy + 1.05, minZ: -3.3, maxZ: 3.3, color: 0x38bdf8, kind: 'railing', blocksCamera: false },
+        { id: `spc_rail_s_${f}`, minX: 4.4, maxX: 7.6, minY: fy, maxY: fy + 1.05, minZ: 3.24, maxZ: 3.38, color: 0x38bdf8, kind: 'railing', blocksCamera: false },
+      );
+      lights.push({ x: -2.0, y: fy + 3.25, z: 0, color: 0xbae6fd, intensity: 2.6, distance: 16 });
+    }
+    if (f === 2) {
+      furniture.push(
+        { id: 'spc_f2_wb', kind: 'workbench', x: -4.2, y: fy, z: -2.2, rotY: 0, width: 3.8, height: 0.96, depth: 1.05, primaryColor: 0x1e293b, accentColor: 0x22d3ee },
+        { id: 'spc_f2_sofa', kind: 'sofa', x: -2.5, y: fy, z: 2.0, rotY: Math.PI, width: 2.6, height: 0.9, depth: 0.95, primaryColor: 0x0284c7 },
+      );
+    } else if (f === 3) {
+      furniture.push(
+        { id: 'spc_f3_conf', kind: 'conference_table', x: -3.4, y: fy, z: 0, rotY: 0, width: 3.8, height: 0.84, depth: 1.6, primaryColor: 0xf1f5f9, accentColor: 0x38bdf8 },
+      );
+    }
+    if (f < 3) {
+      staircases.push({
+        id: `spc_st_${f}`,
+        fromFloor: f,
+        toFloor: f + 1,
+        minX: 4.5,
+        maxX: 7.5,
+        minZ: -3.2,
+        maxZ: 3.2,
+        yStart: fy,
+        yEnd: ceilY,
+        axis: 'z',
+        direction: -1,
+      });
+    }
+  }
+
+  return {
+    id: `int_${buildingId}`,
+    buildingId,
+    name,
+    category: 'business',
+    subtype: 'space_station',
+    floorsCount: 3,
+    bounds: { minX, maxX, minZ, maxZ },
+    spawn: { x: 0, y: 0, z: maxZ - 2.05, yaw: 0 },
+    floorSlabs,
+    staircases,
+    elevators: [],
+    walls,
+    doors,
+    furniture,
+    lights,
+    ambientColor: 0xe0f2fe,
+    wallColor: 0xf1f5f9,
+    ceilingColor: 0xf8fafc,
+    accentColor,
+  };
+}
+
 export interface OceanariumSeabedFloorSpec {
   floorNumber: number;
   depthLabel: string;
@@ -4417,6 +4610,8 @@ function getBasementAndElevLayout(bp: InteriorBlueprint): BasementAndElevLayout 
     case 'military_hq':
     case 'school_campus':
     case 'university':
+    case 'geo_lab':
+    case 'space_station':
       return {
         baseMinX: bounds.minX,
         baseMaxX: bounds.maxX,
@@ -4997,6 +5192,12 @@ export function createInteriorBlueprintForEntrance(
     case 'zoo_oceanarium':
       bp = buildZooOceanarium(buildingId, name, accentColor);
       break;
+    case 'geo_lab':
+      bp = buildGeoLab(buildingId, name, accentColor);
+      break;
+    case 'space_station':
+      bp = buildSpaceStation(buildingId, name, accentColor);
+      break;
   }
   return attachBasementsAndUniversalElevator(bp);
 }
@@ -5020,4 +5221,6 @@ export const ALL_BUILDING_SUBTYPES: BuildingSubtype[] = [
   'school_campus',
   'university',
   'zoo_oceanarium',
+  'geo_lab',
+  'space_station',
 ];

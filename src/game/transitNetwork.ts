@@ -1,5 +1,10 @@
 import type { CityId, CityZoneSpec, ColliderBox } from './types.ts';
 import {
+  clampUndergroundCityCamera,
+  isInsideUndergroundCity,
+  resolveUndergroundCityCollision,
+} from './undergroundCity.ts';
+import {
   clampUndergroundMallCamera,
   getMallFloorIndexAtY,
   getMallZoneForFloor,
@@ -1418,6 +1423,10 @@ export function isInsideDrySubterraneanSpace(x: number, y: number, z: number): b
   if (isInsideUndergroundMall3D(x, y, z)) {
     return true;
   }
+  // 4. Inside Kota Bawah Tanah Geo-Kristal (-168m cavern city)
+  if (isInsideUndergroundCity(x, y, z)) {
+    return true;
+  }
   return false;
 }
 
@@ -1492,6 +1501,14 @@ export function resolveTunnelWallCollision(
       nz = mallRes.z;
       collided = true;
     }
+
+    // Resolve Kota Bawah Tanah Geo-Kristal cavern walls
+    const geoRes = resolveUndergroundCityCollision(nx, y, nz, radius);
+    if (geoRes.collided) {
+      nx = geoRes.x;
+      nz = geoRes.z;
+      collided = true;
+    }
   }
 
   return { x: nx, z: nz, collided };
@@ -1548,6 +1565,11 @@ export function clampTunnelCamera(
         return { x, y, z, clamped };
       }
     }
+  }
+
+  // Clamp inside Kota Bawah Tanah Geo-Kristal cavern first when deep underground
+  if (oy < -130 && isInsideUndergroundCity(ox, oy, oz)) {
+    return clampUndergroundCityCamera(ox, oy, oz, tx, ty, tz);
   }
 
   // Clamp inside Grand Mall Bawah Tanah first if exploring underground mall

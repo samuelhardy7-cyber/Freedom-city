@@ -27,6 +27,7 @@ import {
   Music,
   Pause,
   Plane,
+  Rocket,
   Shirt,
   ShoppingBag,
   Sparkles,
@@ -166,7 +167,6 @@ export const GameHud: FC<GameHudProps> = ({
   const [sprintLocked, setSprintLocked] = useState(false);
   const [objectivesExpanded, setObjectivesExpanded] = useState(false);
   const [dailyExpanded, setDailyExpanded] = useState(false);
-  const [constructionExpanded, setConstructionExpanded] = useState(false);
   const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const hudRootRef = useRef<HTMLDivElement | null>(null);
   const joyBaseRef = useRef<HTMLDivElement | null>(null);
@@ -403,12 +403,18 @@ export const GameHud: FC<GameHudProps> = ({
                       ? 'LRT Layang'
                       : 'Kereta Api'
                   : isFlying
-                  ? 'In Flight'
+                  ? snapshot.activeRocketFlight
+                    ? 'Roket Nusantara'
+                    : 'In Flight'
                   : isDriving
                     ? 'Vehicle'
                     : interior
                       ? interiorCategoryLabel
-                      : (snapshot.cityName ?? 'Liberty Metro')}
+                      : snapshot.worldRealm === 'underground'
+                        ? 'Bawah Tanah'
+                        : snapshot.worldRealm === 'space'
+                          ? 'Luar Angkasa'
+                          : (snapshot.cityName ?? 'Liberty Metro')}
               </span>
               <span className="inline-flex items-center gap-1 text-[9.5px] sm:text-[11px] font-mono-hud text-slate-300 shrink-0">
                 {renderWeatherIcon(snapshot.weather, 'w-3 h-3 shrink-0')}
@@ -429,6 +435,10 @@ export const GameHud: FC<GameHudProps> = ({
             >
               {snapshot.activeTransitRide
                 ? snapshot.activeTransitRide.lineName
+                : isFlying && snapshot.activeRocketFlight
+                ? snapshot.activeRocketFlight.direction === 'launch'
+                  ? 'Bumi → Koloni Orbit'
+                  : 'Koloni Orbit → Kosmodrom'
                 : isFlying && snapshot.activeFlight
                 ? `${snapshot.activeFlight.fromCityName} → ${snapshot.activeFlight.toCityName}`
                 : isDriving && snapshot.currentVehicleLabel
@@ -618,12 +628,14 @@ export const GameHud: FC<GameHudProps> = ({
             {/* Speed & Stamina / Vehicle Speedometer / Flight Telemetry */}
             {isFlying ? (
               <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-200 font-mono-hud border-t border-white/10 pt-1.5">
-                <span className="inline-flex items-center gap-1 text-sky-300 whitespace-nowrap shrink-0">
-                  <Plane className="w-3.5 h-3.5" />
-                  <span data-testid="hud-speed">{speedKmh} km/h</span>
+                <span className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${snapshot.activeRocketFlight ? 'text-amber-300' : 'text-sky-300'}`}>
+                  {snapshot.activeRocketFlight ? <Rocket className="w-3.5 h-3.5" /> : <Plane className="w-3.5 h-3.5" />}
+                  <span data-testid="hud-speed">
+                    {speedKmh} km/h{snapshot.activeRocketFlight ? ` · ${snapshot.activeRocketFlight.altitudeM}m` : ''}
+                  </span>
                 </span>
-                <span className="text-[10px] text-sky-300 truncate min-w-0 text-right">
-                  {snapshot.activeFlight?.phaseLabel ?? 'Airborne'}
+                <span className={`text-[10px] truncate min-w-0 text-right ${snapshot.activeRocketFlight ? 'text-amber-300' : 'text-sky-300'}`}>
+                  {snapshot.activeRocketFlight?.phaseLabel ?? snapshot.activeFlight?.phaseLabel ?? 'Airborne'}
                 </span>
               </div>
             ) : isDriving ? (
@@ -679,6 +691,38 @@ export const GameHud: FC<GameHudProps> = ({
                   className="h-full bg-sky-400 transition-transform duration-100 origin-left"
                   style={{
                     transform: `scaleX(${Math.max(0.04, Math.min(1, snapshot.activeFlight.progress))})`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Active Rocket Launch / Space Return Progress Card */}
+          {snapshot.activeRocketFlight && (
+            <div
+              data-testid="hud-rocket-banner"
+              className="rounded-lg border border-amber-400/50 px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-md max-w-[215px] sm:max-w-[265px]"
+              style={{ backgroundColor: 'rgba(15, 23, 42, 0.92)' }}
+            >
+              <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px]">
+                <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wide text-amber-300">
+                  <Rocket className="w-3 h-3" />
+                  <span>{snapshot.activeRocketFlight.phaseLabel}</span>
+                </span>
+                <span className="font-mono-hud text-slate-200 font-semibold">
+                  Alt {snapshot.activeRocketFlight.altitudeM}m
+                </span>
+              </div>
+              <div className="mt-1 text-xs font-display font-bold text-white truncate">
+                {snapshot.activeRocketFlight.direction === 'launch'
+                  ? 'Kosmodrom → Koloni Orbit Antariksa'
+                  : 'Koloni Orbit → Kosmodrom Nusantara'}
+              </div>
+              <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-700 overflow-hidden">
+                <div
+                  className="h-full bg-amber-400 transition-transform duration-100 origin-left"
+                  style={{
+                    transform: `scaleX(${Math.max(0.04, Math.min(1, snapshot.activeRocketFlight.progress))})`,
                   }}
                 />
               </div>
@@ -1013,71 +1057,6 @@ export const GameHud: FC<GameHudProps> = ({
               </div>
             );
           })()}
-
-          {/* Autonomous NPC City Construction Live Tracker */}
-          {snapshot.cityConstruction && snapshot.cityConstruction.sites.length > 0 && !joyMetrics.compactLandscape && (
-            <div
-              data-testid="city-construction-panel"
-              className="pointer-events-auto rounded-lg border border-sky-400/25 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-md max-w-[214px] sm:max-w-[264px]"
-              style={{ backgroundColor: 'rgba(15, 23, 42, 0.9)' }}
-            >
-              <button
-                type="button"
-                tabIndex={-1}
-                data-testid="city-construction-toggle"
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  setConstructionExpanded((prev) => !prev);
-                }}
-                className="w-full flex items-center justify-between gap-1.5 text-left text-[10px] sm:text-[11px] font-semibold text-slate-100 hover:text-white"
-              >
-                <span className="inline-flex items-center gap-1 min-w-0">
-                  <Wrench className="w-3 h-3 text-sky-400 shrink-0" />
-                  <span className="truncate">
-                    <span className="sm:hidden">Konstruksi</span>
-                    <span className="hidden sm:inline">Konstruksi NPC</span>
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1 font-mono-hud text-[10px] text-sky-300 shrink-0">
-                  <span>{snapshot.cityConstruction.totalBuildingsCompleted} selesai</span>
-                  {constructionExpanded ? (
-                    <ChevronUp className="w-3 h-3 text-slate-300" />
-                  ) : (
-                    <ChevronDown className="w-3 h-3 text-slate-300" />
-                  )}
-                </span>
-              </button>
-
-              {constructionExpanded ? (
-                <div className="mt-1.5 space-y-1.5 border-t border-white/15 pt-1.5 max-h-32 overflow-y-auto pr-0.5">
-                  {snapshot.cityConstruction.sites.map((site) => (
-                    <div key={site.id} className="space-y-0.5 text-[9.5px]">
-                      <div className="flex items-center justify-between gap-1.5 text-slate-200">
-                        <span className="font-semibold truncate">{site.name}</span>
-                        <span className="font-mono-hud text-sky-300 shrink-0">
-                          T{site.tier} · {Math.round(site.progressPct)}%
-                        </span>
-                      </div>
-                      <div className="h-1 w-full rounded-full bg-slate-800 overflow-hidden">
-                        <div
-                          className="h-full bg-sky-400 transition-all duration-300"
-                          style={{ width: `${Math.max(2, Math.min(100, site.progressPct))}%` }}
-                        />
-                      </div>
-                      <div className="text-[9px] text-slate-400 truncate">{site.taskLabel}</div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="mt-0.5 flex items-center justify-between gap-2 text-[9.5px] text-slate-300">
-                  <span className="truncate">{snapshot.cityConstruction.sites[0].name}</span>
-                  <span className="font-mono-hud text-sky-300 shrink-0">
-                    {Math.round(snapshot.cityConstruction.sites[0].progressPct)}%
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Top-Right Minimap, Garage/Style Shortcuts & Utility Actions */}
@@ -1196,6 +1175,7 @@ export const GameHud: FC<GameHudProps> = ({
               playerX={snapshot.playerX}
               playerY={snapshot.playerY}
               playerZ={snapshot.playerZ}
+              worldRealm={snapshot.worldRealm}
               cameraYaw={snapshot.cameraYaw}
               wantedLevel={snapshot.wantedLevel}
               districtName={snapshot.districtName}
@@ -1435,6 +1415,13 @@ export const GameHud: FC<GameHudProps> = ({
               </span>
               {snapshot.interactPrompt.kind === 'board_flight' && (
                 <Plane className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+              )}
+              {(snapshot.interactPrompt.kind === 'rocket_launch' ||
+                snapshot.interactPrompt.kind === 'space_return') && (
+                <Rocket className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              )}
+              {snapshot.interactPrompt.kind === 'underground_portal' && (
+                <ArrowUpDown className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
               )}
               {snapshot.interactPrompt.kind === 'npc_talk' && (
                 <MessageSquare className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -1859,10 +1846,14 @@ export const GameHud: FC<GameHudProps> = ({
             className="px-4 py-1.5 rounded-lg border border-white/10 text-xs text-slate-200/90 tracking-wide"
             style={{ backgroundColor: 'rgba(15, 23, 42, 0.72)' }}
           >
-            {isFlying
-              ? 'Skyline Air Charter · Enjoy the flight view across the bay · Landing automatically at destination airport'
-              : isAirplane
-                ? `W/S Gas & Kecepatan · A/D Belok/Miring · Space Naik/Lepas Landas · Q/Shift Turun · Alt ${Math.max(0, Math.round(snapshot.playerY ?? 0))}m · E Keluar · Esc Pause`
+            {snapshot.activeRocketFlight
+              ? snapshot.activeRocketFlight.direction === 'launch'
+                ? 'Roket Nusantara-1 · Meluncur menuju Koloni Orbit Antariksa (440m) · Pendaratan otomatis'
+                : 'Shuttle Orbit Nusantara · Kembali menuju Kosmodrom Bumi · Pendaratan otomatis'
+              : isFlying
+                ? 'Skyline Air Charter · Enjoy the flight view across the bay · Landing automatically at destination airport'
+                : isAirplane
+                  ? `W/S Gas & Kecepatan · A/D Belok/Miring · Space Naik/Lepas Landas · Q/Shift Turun · Alt ${Math.max(0, Math.round(snapshot.playerY ?? 0))}m · E Keluar · Esc Pause`
                 : isAircraft
                   ? `W/S Terbang Maju/Mundur · A/D Belok · Space Naik · Shift/Q Turun · Alt ${Math.max(0, Math.round(snapshot.playerY ?? 0))}m · E Keluar · Esc Pause`
                 : isSubmarine

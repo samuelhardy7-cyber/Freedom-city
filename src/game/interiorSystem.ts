@@ -82,12 +82,16 @@ export function findNearestExteriorEntrance(
   z: number,
   entrances: BuildingEntranceSpec[],
   maxDistance = 3.1,
+  playerY?: number,
 ): BuildingEntranceSpec | null {
   let best: BuildingEntranceSpec | null = null;
   let bestDistSq = maxDistance * maxDistance;
 
   for (let i = 0; i < entrances.length; i++) {
     const e = entrances[i];
+    if (typeof playerY === 'number' && Math.abs(e.doorY - playerY) > 6.5) {
+      continue;
+    }
     const outX = Math.sin(e.yaw);
     const outZ = Math.cos(e.yaw);
     const tx = e.doorX + outX * 0.95;
@@ -109,7 +113,7 @@ export function findSafeOutdoorExitPos(
   const outZ = Math.cos(entrance.yaw);
   const rawX = entrance.doorX + outX * 1.9;
   const rawZ = entrance.doorZ + outZ * 1.9;
-  const groundY = getGroundHeightAt(rawX, rawZ, layout);
+  const groundY = getGroundHeightAt(rawX, rawZ, layout, entrance.doorY);
   const resolved = resolveCircleAABBCollision(
     rawX,
     rawZ,

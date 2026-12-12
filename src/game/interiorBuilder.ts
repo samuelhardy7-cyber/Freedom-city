@@ -1557,14 +1557,10 @@ export function buildInteriorScene(
       }),
     );
     const waterVolumeMat = tMat(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshBasicMaterial({
         color: 0x0ea5e9,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.28,
-        roughness: 0.1,
-        metalness: 0.15,
         transparent: true,
-        opacity: 0.24,
+        opacity: 0.16,
         depthWrite: false,
       }),
     );
@@ -1576,7 +1572,7 @@ export function buildInteriorScene(
         roughness: 0.08,
         metalness: 0.2,
         transparent: true,
-        opacity: 0.3,
+        opacity: 0.26,
         side: THREE.DoubleSide,
         depthWrite: false,
       }),
@@ -1599,7 +1595,7 @@ export function buildInteriorScene(
 
     // 6A. Vaulted 360° Acrylic Tunnel Dome above Floor 1 walkway (x: -3.12..3.12, z: -7.35..4.35, apex y=4.02 < 4.2)
     const domeGeo = tGeo(
-      new THREE.CylinderGeometry(3.12, 3.12, 11.7, 24, 1, true, -Math.PI * 0.5, Math.PI),
+      new THREE.CylinderGeometry(3.12, 3.12, 11.7, 16, 1, true, -Math.PI * 0.5, Math.PI),
     );
     const tunnelDome = new THREE.Mesh(domeGeo, tunnelAcrylicMat);
     tunnelDome.rotation.x = Math.PI * 0.5;
@@ -1607,7 +1603,7 @@ export function buildInteriorScene(
     tunnelDome.position.set(0, 2.75, -1.5);
     ocnHost.add(tunnelDome);
 
-    const archRibGeo = tGeo(new THREE.TorusGeometry(3.12, 0.075, 8, 28, Math.PI));
+    const archRibGeo = tGeo(new THREE.TorusGeometry(3.12, 0.075, 6, 18, Math.PI));
     for (const rz of [-7.2, -4.9, -2.6, -0.3, 2.0, 4.2]) {
       const rib = new THREE.Mesh(archRibGeo, archSteelMat);
       rib.position.set(0, 2.75, rz);
@@ -1622,12 +1618,13 @@ export function buildInteriorScene(
       ocnHost.add(strip);
     }
 
-    // Overhead pelagic water slice above tunnel dome (strictly y <= 4.10 so Floor 2 slab y=4.2 stays clean)
+    // Overhead pelagic water surface tint above tunnel dome (single plane avoids 6-face BoxGeometry overdraw)
     const overTunnelWater = new THREE.Mesh(
-      tGeo(new THREE.BoxGeometry(6.35, 0.95, 11.6)),
+      tGeo(new THREE.PlaneGeometry(6.35, 11.6)),
       waterVolumeMat,
     );
-    overTunnelWater.position.set(0, 3.6, -1.5);
+    overTunnelWater.rotation.x = Math.PI * 0.5;
+    overTunnelWater.position.set(0, 4.02, -1.5);
     ocnHost.add(overTunnelWater);
 
     // Illuminated Header Mural on Floor 1 North Gallery Wall
@@ -1711,24 +1708,23 @@ export function buildInteriorScene(
       seabed.position.set(centerX, 0.05, -1.5);
       ocnHost.add(seabed);
 
-      // Luminous Pelagic Water Volume (visible from Floor 1 tunnel & Floor 2 open gallery down-look)
-      const waterBox = new THREE.Mesh(
-        tGeo(new THREE.BoxGeometry(tankW - 0.12, 5.45, 11.3)),
+      // Single inner water tint plane facing the walkway (avoids 6-sided transparent BoxGeometry overdraw)
+      const waterTintPlane = new THREE.Mesh(
+        tGeo(new THREE.PlaneGeometry(11.3, 4.15)),
         waterVolumeMat,
       );
-      waterBox.position.set(centerX, 2.8, -1.5);
-      ocnHost.add(waterBox);
+      waterTintPlane.rotation.y = sideSign === -1 ? Math.PI * 0.5 : -Math.PI * 0.5;
+      waterTintPlane.position.set(sideSign === -1 ? -3.45 : 3.45, 2.1, -1.5);
+      ocnHost.add(waterTintPlane);
 
       // Glowing Cyan Water Surface Plane around y=5.55 (visible looking from Floor 2 y=4.2 balustrade!)
       const surfaceShimmer = new THREE.Mesh(
         tGeo(new THREE.PlaneGeometry(tankW - 0.14, 11.25)),
         tMat(
-          new THREE.MeshStandardMaterial({
-            color: 0x7dd3fc,
-            emissive: 0x0ea5e9,
-            emissiveIntensity: 0.38,
+          new THREE.MeshBasicMaterial({
+            color: 0x38bdf8,
             transparent: true,
-            opacity: 0.34,
+            opacity: 0.28,
             side: THREE.DoubleSide,
             depthWrite: false,
           }),
@@ -1780,15 +1776,12 @@ export function buildInteriorScene(
     buildTankHabitat(-1, -7.5, 8.35);
     buildTankHabitat(1, 7.5, 8.35);
 
-    // Rising Bubble Columns inside both tanks
+    // Rising Bubble Columns inside both tanks (lightweight unlit material for fast transparent batching)
     const bubbleMat = tMat(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshBasicMaterial({
         color: 0xe0f2fe,
-        emissive: 0x7dd3fc,
-        emissiveIntensity: 0.7,
         transparent: true,
         opacity: 0.68,
-        roughness: 0.1,
       }),
     );
     const bubbleGeo = buildOrganicLatheDome(0.065, 1.0, 0.065, 7, 0.05, tGeo);
@@ -1892,30 +1885,30 @@ export function buildInteriorScene(
     const makeZoneBannerTex = (title: string, subtitle: string, depthLabel: string, accentHex: string): THREE.CanvasTexture | null => {
       if (typeof document === 'undefined') return null;
       const c = document.createElement('canvas');
-      c.width = 768;
-      c.height = 144;
+      c.width = 512;
+      c.height = 96;
       const ctx = c.getContext('2d');
       if (ctx) {
         ctx.fillStyle = '#071426';
-        ctx.fillRect(0, 0, 768, 144);
+        ctx.fillRect(0, 0, 512, 96);
         ctx.strokeStyle = accentHex;
-        ctx.lineWidth = 4;
-        ctx.strokeRect(5, 5, 758, 134);
+        ctx.lineWidth = 3;
+        ctx.strokeRect(4, 4, 504, 88);
         ctx.fillStyle = '#e0f2fe';
-        ctx.font = 'bold 28px Inter, system-ui, sans-serif';
+        ctx.font = 'bold 20px Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`${title}  (${depthLabel})`, 384, 50);
+        ctx.fillText(`${title}  (${depthLabel})`, 256, 34);
         ctx.fillStyle = accentHex;
-        ctx.font = 'bold 19px Inter, system-ui, sans-serif';
-        ctx.fillText(subtitle, 384, 102);
+        ctx.font = 'bold 14px Inter, system-ui, sans-serif';
+        ctx.fillText(subtitle, 256, 68);
       }
       const tx = new THREE.CanvasTexture(c);
       tx.colorSpace = THREE.SRGBColorSpace;
       return tTex(tx);
     };
 
-    const deepWaterBoxGeo = tGeo(new THREE.BoxGeometry(7.15, 3.55, 14.0));
+    const deepWaterTintGeo = tGeo(new THREE.PlaneGeometry(14.0, 3.55));
     const deepFloorPlaneGeo = tGeo(new THREE.PlaneGeometry(7.25, 14.1));
     const deepBackWallGeo = tGeo(new THREE.PlaneGeometry(14.1, 3.6));
     const bannerGeo = tGeo(new THREE.PlaneGeometry(6.8, 1.15));
@@ -1951,13 +1944,10 @@ export function buildInteriorScene(
       fHost.add(bannerMesh);
 
       const zoneWaterMat = tMat(
-        new THREE.MeshStandardMaterial({
+        new THREE.MeshBasicMaterial({
           color: spec.waterColor,
-          emissive: spec.emissiveColor,
-          emissiveIntensity: d >= 7 ? 0.38 : 0.26,
-          roughness: 0.12,
           transparent: true,
-          opacity: d >= 8 ? 0.3 : 0.24,
+          opacity: d >= 8 ? 0.22 : 0.16,
           depthWrite: false,
         }),
       );
@@ -1979,9 +1969,10 @@ export function buildInteriorScene(
         floorPlane.position.set(tankCenterX, fy + 0.05, tankCenterZ);
         fHost.add(floorPlane);
 
-        const wVol = new THREE.Mesh(deepWaterBoxGeo, zoneWaterMat);
-        wVol.position.set(tankCenterX, fy + 1.84, tankCenterZ);
-        fHost.add(wVol);
+        const wTint = new THREE.Mesh(deepWaterTintGeo, zoneWaterMat);
+        wTint.rotation.y = sideSign === -1 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        wTint.position.set(sideSign === -1 ? -4.58 : 4.58, fy + 1.84, tankCenterZ);
+        fHost.add(wTint);
 
         const bWall = new THREE.Mesh(deepBackWallGeo, zoneBackMat);
         bWall.rotation.y = sideSign === -1 ? Math.PI * 0.5 : -Math.PI * 0.5;

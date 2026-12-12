@@ -84,7 +84,7 @@ test('connected open-world includes 8 cities, 8 international airports, and driv
     CITY_LAYOUT.airports.map((a) => a.code),
     ['LBY', 'EMB', 'HLD', 'GZH', 'JKT', 'MTR', 'DWT', 'MNG'],
   );
-  assert.equal(CITY_LAYOUT.bridges.length, 14);
+  assert.equal(CITY_LAYOUT.bridges.length, 16);
 
   assert.equal(getCityAt(0, 0).id, 'liberty_metro');
   assert.equal(getCityAt(300, 0).id, 'emerald_bay');
@@ -111,6 +111,8 @@ test('connected open-world includes 8 cities, 8 international airports, and driv
   const jayakartaZooBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_jayakarta_zoo');
   const goldenZooEwBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_golden_zoo_ew');
   const goldenZooNsBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_golden_zoo_ns');
+  const geoPortalBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_liberty_geoportal');
+  const spaceportBridge = CITY_LAYOUT.bridges.find((b) => b.id === 'bridge_minang_spaceport');
   assert.ok(
     eastBridge &&
       northBridge &&
@@ -118,6 +120,8 @@ test('connected open-world includes 8 cities, 8 international airports, and driv
       westBridge &&
       southMinangBridge &&
       cendekiaBridge &&
+      geoPortalBridge &&
+      spaceportBridge &&
       jayakartaZooBridge &&
       goldenZooEwBridge &&
       goldenZooNsBridge,

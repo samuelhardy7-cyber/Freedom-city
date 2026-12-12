@@ -231,6 +231,24 @@ import {
   UNDERGROUND_MALL_FLOORS,
   UNDERGROUND_MALL_FLOOR_COUNT,
 } from './undergroundMall';
+import {
+  findNearestUndergroundPortal,
+  GEO_SURFACE_PORTAL_PLAZA,
+  UNDERGROUND_CITY_BOUNDS,
+} from './undergroundCity';
+import {
+  buildUndergroundCityMeshes,
+  type UndergroundCityRig,
+} from './undergroundCityMesh';
+import {
+  findNearestRocketOrShuttle,
+  KOSMODROM_PAD_BOUNDS,
+  SPACE_CITY_BOUNDS,
+} from './spaceCity';
+import {
+  buildSpaceCityMeshes,
+  type SpaceCityRig,
+} from './spaceCityMesh';
 import type {
   AccessoryId,
   AirportSpec,
@@ -557,7 +575,19 @@ export class UrbanWorldEngine {
   private billboardStore: BillboardStoreMap = loadBillboardStore();
   private zooParkRig!: BuiltZooPark;
   private marineLifeRig!: BuiltMarineLife;
+  private undergroundCityRig!: UndergroundCityRig;
+  private spaceCityRig!: SpaceCityRig;
+  private currentRealm: 'surface' | 'underground' | 'space' = 'surface';
+  private normalCameraFar = 1650;
+  private rocketSequence: {
+    mode: 'launch_to_space' | 'return_to_earth';
+    startY: number;
+    endY: number;
+    timer: number;
+    duration: number;
+  } | null = null;
   private cityConstructionState: CityConstructionState = createInitialCityConstructionState();
+  private cityConstructionTimer = 0;
   private dailyMissionsState: DailyMissionsState = createDailyMissionsState();
   private offlineConstructionSummary: string | null = null;
   private dailyCycleCheckTimer = 0;
@@ -706,8 +736,8 @@ export class UrbanWorldEngine {
     this.sunLight = new THREE.DirectionalLight(0xfff3dc, 2.05);
     this.sunLight.position.set(52, 86, 42);
     this.sunLight.castShadow = !this.isSoftwareGl;
-    this.sunLight.shadow.mapSize.width = 2048;
-    this.sunLight.shadow.mapSize.height = 2048;
+    this.sunLight.shadow.mapSize.width = 1024;
+    this.sunLight.shadow.mapSize.height = 1024;
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 210;
     const shadowBound = 46;
@@ -748,6 +778,17 @@ export class UrbanWorldEngine {
     this.scene.add(this.zooParkRig.group);
     this.marineLifeRig = buildMarineLifeSystem();
     this.scene.add(this.marineLifeRig.group);
+    this.undergroundCityRig = buildUndergroundCityMeshes(textures, !this.isSoftwareGl);
+    this.scene.add(this.undergroundCityRig.surfaceGroup);
+    this.scene.add(this.undergroundCityRig.cavernGroup);
+    this.spaceCityRig = buildSpaceCityMeshes(textures, !this.isSoftwareGl);
+    this.scene.add(this.spaceCityRig.kosmodromGroup);
+    this.scene.add(this.spaceCityRig.spaceColonyGroup);
+    this.scene.add(this.spaceCityRig.cosmicBackdropGroup);
+    this.scene.add(this.spaceCityRig.rocketVehicle);
+    this.spaceCityRig.rocketVehicle.visible = false;
+    this.scene.add(this.spaceCityRig.shuttleVehicle);
+    this.spaceCityRig.shuttleVehicle.visible = false;
     const bootSaved = loadGameFromStorage();
     if (bootSaved?.dailyMissions) {
       this.dailyMissionsState = normalizeDailyMissionsState(bootSaved.dailyMissions, Date.now());
@@ -756,9 +797,7 @@ export class UrbanWorldEngine {
       const normalizedCons = normalizeCityConstructionState(bootSaved.cityConstruction, Date.now());
       const offlineRes = applyOfflineCityWork(normalizedCons, Date.now());
       this.cityConstructionState = offlineRes.state;
-      if (offlineRes.report) {
-        this.offlineConstructionSummary = offlineRes.report.summaryText;
-      }
+      this.offlineConstructionSummary = null;
     }
     this.constructionWorldRig.update(this.cityConstructionState, 0);
 
@@ -914,6 +953,8 @@ export class UrbanWorldEngine {
       this.billboardRig.dispose();
       this.zooParkRig.dispose();
       this.marineLifeRig.dispose();
+      this.undergroundCityRig.dispose();
+      this.spaceCityRig.dispose();
       this.playerRig.dispose();
       this.npcRigs.forEach((nr) => nr.dispose());
       this.vehicleRigs.forEach((vr) => vr.dispose());
@@ -939,7 +980,7 @@ export class UrbanWorldEngine {
       const enterId = params?.get('enter');
       const floorParam = Number(params?.get('floor'));
       const initialFloor =
-        Number.isFinite(floorParam) && floorParam >= -3 && floorParam !== 0
+        Number.isFinite(floorParam) && floorParam >= -30 && floorParam <= 45 && floorParam !== 0
           ? Math.floor(floorParam)
           : undefined;
       const spawnPreset = params?.get('spawn');
@@ -1211,6 +1252,42 @@ export class UrbanWorldEngine {
         this.playerState.cameraPitch = 0.14;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'geo_portal') {
+        this.playerState.x = GEO_SURFACE_PORTAL_PLAZA.spawnX;
+        this.playerState.z = GEO_SURFACE_PORTAL_PLAZA.spawnZ;
+        this.playerState.y = getGroundHeightAt(GEO_SURFACE_PORTAL_PLAZA.spawnX, GEO_SURFACE_PORTAL_PLAZA.spawnZ, CITY_LAYOUT);
+        this.playerState.yaw = GEO_SURFACE_PORTAL_PLAZA.spawnYaw;
+        this.playerState.cameraYaw = GEO_SURFACE_PORTAL_PLAZA.spawnYaw;
+        this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'underground_city') {
+        this.playerState.x = UNDERGROUND_CITY_BOUNDS.spawnX;
+        this.playerState.y = UNDERGROUND_CITY_BOUNDS.spawnY;
+        this.playerState.z = UNDERGROUND_CITY_BOUNDS.spawnZ;
+        this.playerState.yaw = UNDERGROUND_CITY_BOUNDS.spawnYaw;
+        this.playerState.cameraYaw = UNDERGROUND_CITY_BOUNDS.spawnYaw;
+        this.playerState.cameraPitch = 0.12;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'rocket_pad') {
+        this.playerState.x = KOSMODROM_PAD_BOUNDS.spawnX;
+        this.playerState.z = KOSMODROM_PAD_BOUNDS.spawnZ;
+        this.playerState.y = getGroundHeightAt(KOSMODROM_PAD_BOUNDS.spawnX, KOSMODROM_PAD_BOUNDS.spawnZ, CITY_LAYOUT);
+        this.playerState.yaw = KOSMODROM_PAD_BOUNDS.spawnYaw;
+        this.playerState.cameraYaw = KOSMODROM_PAD_BOUNDS.spawnYaw;
+        this.playerState.cameraPitch = -0.32;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'space_city') {
+        this.playerState.x = SPACE_CITY_BOUNDS.spawnX;
+        this.playerState.y = SPACE_CITY_BOUNDS.spawnY;
+        this.playerState.z = SPACE_CITY_BOUNDS.spawnZ;
+        this.playerState.yaw = SPACE_CITY_BOUNDS.spawnYaw;
+        this.playerState.cameraYaw = SPACE_CITY_BOUNDS.spawnYaw;
+        this.playerState.cameraPitch = 0.04;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
       } else {
         this.snapCameraBehindPlayer();
       }
@@ -1218,12 +1295,13 @@ export class UrbanWorldEngine {
       this.updateTitleCamera(0);
     }
 
-    if (autostart) {
-      this.pushHudSnapshot(true);
+    this.syncRealmVisibility(true);
+    if (!this.activeBlueprint && this.currentRealm !== 'surface') {
+      this.applyTimeOfDayImmediate(this.timeOfDay);
     }
 
-    if (autostart && this.offlineConstructionSummary) {
-      this.showActivityToast(this.offlineConstructionSummary, 5.0);
+    if (autostart) {
+      this.pushHudSnapshot(true);
     }
 
     this.transitRig.updateTrains(this.trains, 0, this.playerState.y);
@@ -1351,7 +1429,13 @@ export class UrbanWorldEngine {
 
   private updateWeatherEffects(dt: number, cameraSubmerged: boolean): void {
     if (!this.weatherEffectsGroup) return;
-    if (this.activeBlueprint || cameraSubmerged) {
+    if (
+      this.activeBlueprint ||
+      cameraSubmerged ||
+      this.playerState.y <= -120 ||
+      this.playerState.y >= 120 ||
+      Boolean(this.rocketSequence)
+    ) {
       this.weatherEffectsGroup.visible = false;
       return;
     }
@@ -1478,6 +1562,37 @@ export class UrbanWorldEngine {
       m.emissiveIntensity = p.windowEmissiveIntensity * 0.72;
     }
     this.renderer.toneMappingExposure = p.exposure;
+
+    if (!this.activeBlueprint && this.playerState.y <= -120) {
+      (this.scene.background as THREE.Color).setHex(0x161210);
+      fog.color.setHex(0x161210);
+      fog.density = 0.0028;
+      this.sunLight.color.setHex(0xf59e0b);
+      this.sunLight.intensity = 0.55;
+      this.hemiLight.color.setHex(0x34d399);
+      this.hemiLight.groundColor.setHex(0x3f2e21);
+      this.hemiLight.intensity = 1.05;
+      this.fillLight.color.setHex(0xfbbf24);
+      this.fillLight.intensity = 0.45;
+      this.scene.environmentIntensity = 0.42;
+      this.renderer.toneMappingExposure = 1.08;
+    } else if (!this.activeBlueprint && (this.playerState.y >= 120 || (Boolean(this.rocketSequence) && this.playerState.y >= 90))) {
+      (this.scene.background as THREE.Color).setHex(0x02040c);
+      this.builtCity.skyUniforms.topColor.value.setHex(0x02040c);
+      this.builtCity.skyUniforms.horizonColor.value.setHex(0x050918);
+      this.builtCity.skyUniforms.sunColor.value.setHex(0x0f172a);
+      fog.color.setHex(0x02040c);
+      fog.density = 0;
+      this.sunLight.color.setHex(0xf8fafc);
+      this.sunLight.intensity = 1.65;
+      this.hemiLight.color.setHex(0xbae6fd);
+      this.hemiLight.groundColor.setHex(0x0f172a);
+      this.hemiLight.intensity = 0.95;
+      this.fillLight.color.setHex(0x7dd3fc);
+      this.fillLight.intensity = 0.48;
+      this.scene.environmentIntensity = 0.55;
+      this.renderer.toneMappingExposure = 1.12;
+    }
   }
 
   private updateTimeOfDayLighting(dt: number): void {
@@ -1533,8 +1648,63 @@ export class UrbanWorldEngine {
     );
     this.builtCity.skyUniforms.sunDir.value.normalize();
 
+    const inGeoCavern =
+      !this.activeBlueprint &&
+      this.phase === 'playing' &&
+      this.playerState.y <= -120;
+    const inSpaceOrbit =
+      !this.activeBlueprint &&
+      this.phase === 'playing' &&
+      (this.playerState.y >= 120 || (Boolean(this.rocketSequence) && this.playerState.y >= 90));
+
     const fog = this.scene.fog as THREE.FogExp2;
-    if (cameraSubmerged) {
+    if (inGeoCavern) {
+      const cavAlpha = 1 - Math.exp(-8.5 * dt);
+      _tmpColor.setHex(0x161210);
+      (this.scene.background as THREE.Color).lerp(_tmpColor, cavAlpha);
+      fog.color.lerp(_tmpColor, cavAlpha);
+      fog.density = dampValue(fog.density, 0.0028, 8.5, dt);
+
+      _tmpColor.setHex(0xf59e0b);
+      this.sunLight.color.lerp(_tmpColor, cavAlpha);
+      this.sunLight.intensity = dampValue(this.sunLight.intensity, 0.55, 8.5, dt);
+
+      _tmpColor.setHex(0x34d399);
+      this.hemiLight.color.lerp(_tmpColor, cavAlpha);
+      _tmpColor.setHex(0xfbbf24);
+      this.fillLight.color.lerp(_tmpColor, cavAlpha);
+      _tmpColor.setHex(0x3f2e21);
+      this.hemiLight.groundColor.lerp(_tmpColor, cavAlpha);
+      this.hemiLight.intensity = dampValue(this.hemiLight.intensity, 1.05, 8.5, dt);
+      this.fillLight.intensity = dampValue(this.fillLight.intensity, 0.45, 8.5, dt);
+      this.scene.environmentIntensity = dampValue(this.scene.environmentIntensity, 0.42, 8.5, dt);
+    } else if (inSpaceOrbit) {
+      const spAlpha = 1 - Math.exp(-9.0 * dt);
+      _tmpColor.setHex(0x02040c);
+      (this.scene.background as THREE.Color).lerp(_tmpColor, spAlpha);
+      this.builtCity.skyUniforms.topColor.value.lerp(_tmpColor, spAlpha);
+      _tmpColor.setHex(0x050918);
+      this.builtCity.skyUniforms.horizonColor.value.lerp(_tmpColor, spAlpha);
+      _tmpColor.setHex(0x0f172a);
+      this.builtCity.skyUniforms.sunColor.value.lerp(_tmpColor, spAlpha);
+      _tmpColor.setHex(0x02040c);
+      fog.color.lerp(_tmpColor, spAlpha);
+      fog.density = dampValue(fog.density, 0, 9.0, dt);
+
+      _tmpColor.setHex(0xf8fafc);
+      this.sunLight.color.lerp(_tmpColor, spAlpha);
+      this.sunLight.intensity = dampValue(this.sunLight.intensity, 1.65, 9.0, dt);
+
+      _tmpColor.setHex(0xbae6fd);
+      this.hemiLight.color.lerp(_tmpColor, spAlpha);
+      _tmpColor.setHex(0x7dd3fc);
+      this.fillLight.color.lerp(_tmpColor, spAlpha);
+      _tmpColor.setHex(0x0f172a);
+      this.hemiLight.groundColor.lerp(_tmpColor, spAlpha);
+      this.hemiLight.intensity = dampValue(this.hemiLight.intensity, 0.95, 9.0, dt);
+      this.fillLight.intensity = dampValue(this.fillLight.intensity, 0.48, 9.0, dt);
+      this.scene.environmentIntensity = dampValue(this.scene.environmentIntensity, 0.55, 9.0, dt);
+    } else if (cameraSubmerged) {
       const subAlpha = 1 - Math.exp(-9.5 * dt);
       _tmpColor.setHex(0x0b4f6c);
       (this.scene.background as THREE.Color).lerp(_tmpColor, subAlpha);
@@ -1612,7 +1782,7 @@ export class UrbanWorldEngine {
     const rainLambda = p.rainOpacity < this.weatherRainStrength ? 8.5 : lambda;
     this.weatherRainStrength = dampValue(this.weatherRainStrength, p.rainOpacity, rainLambda, dt);
     this.weatherMistStrength = dampValue(this.weatherMistStrength, p.mistOpacity, lambda, dt);
-    this.updateWeatherEffects(dt, cameraSubmerged || cameraInTunnel);
+    this.updateWeatherEffects(dt, cameraSubmerged || cameraInTunnel || inGeoCavern || inSpaceOrbit);
 
     this.sunOffset.x = dampValue(this.sunOffset.x, p.sunPosition[0], lambda, dt);
     this.sunOffset.y = dampValue(this.sunOffset.y, p.sunPosition[1], lambda, dt);
@@ -1721,7 +1891,8 @@ export class UrbanWorldEngine {
       this.renderer.setPixelRatio(0.55);
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
-      this.camera.far = 240;
+      this.normalCameraFar = 240;
+      this.camera.far = this.playerState.y >= 160 ? 1650 : 240;
       this.camera.updateProjectionMatrix();
       return;
     }
@@ -1731,28 +1902,29 @@ export class UrbanWorldEngine {
       this.renderer.setPixelRatio(1);
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
-      this.camera.far = 480;
+      this.normalCameraFar = 480;
     } else if (quality === 'medium') {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.25));
+      this.renderer.setPixelRatio(Math.min(dpr, 1.15));
       this.renderer.shadowMap.enabled = true;
       this.sunLight.castShadow = true;
       this.sunLight.shadow.mapSize.set(1024, 1024);
-      this.camera.far = 820;
+      this.normalCameraFar = 820;
     } else if (quality === 'high') {
+      this.renderer.setPixelRatio(Math.min(dpr, 1.5));
+      this.renderer.shadowMap.enabled = true;
+      this.sunLight.castShadow = true;
+      this.sunLight.shadow.mapSize.set(1024, 1024);
+      this.normalCameraFar = 1150;
+    } else {
+      // UHD quality tier: crisp DPR up to 1.75, soft 1536 shadows, full view range
       this.renderer.setPixelRatio(Math.min(dpr, 1.75));
       this.renderer.shadowMap.enabled = true;
       this.sunLight.castShadow = true;
       this.sunLight.shadow.mapSize.set(1536, 1536);
-      this.camera.far = 1150;
-    } else {
-      // UHD quality tier: native crisp DPR up to 2.0, soft 2048 shadows, full view range
-      this.renderer.setPixelRatio(Math.min(dpr, 2.0));
-      this.renderer.shadowMap.enabled = true;
-      this.sunLight.castShadow = true;
-      this.sunLight.shadow.mapSize.set(2048, 2048);
-      this.camera.far = 1550;
+      this.normalCameraFar = 1550;
       this.scene.environmentIntensity = 1.05;
     }
+    this.camera.far = this.playerState.y >= 160 ? 1650 : this.normalCameraFar;
     this.camera.updateProjectionMatrix();
     if (this.sunLight.shadow.map && prevShadowSize !== this.sunLight.shadow.mapSize.width) {
       this.sunLight.shadow.map.dispose();
@@ -1907,7 +2079,7 @@ export class UrbanWorldEngine {
 
   public applyServerCityConstruction(
     remoteState: CityConstructionState,
-    offlineSummary?: string | null,
+    _offlineSummary?: string | null,
   ): void {
     const normalizedRemote = normalizeCityConstructionState(remoteState, Date.now());
     if (
@@ -1916,12 +2088,6 @@ export class UrbanWorldEngine {
     ) {
       this.cityConstructionState = normalizedRemote;
       this.constructionWorldRig.update(this.cityConstructionState, this.worldElapsed);
-    }
-    if (offlineSummary && !this.offlineConstructionSummary) {
-      this.offlineConstructionSummary = offlineSummary;
-      if (this.phase === 'playing') {
-        this.showActivityToast(offlineSummary, 5.0);
-      }
     }
     this.pushHudSnapshot(true);
   }
@@ -3272,7 +3438,7 @@ export class UrbanWorldEngine {
     const normalizedCons = normalizeCityConstructionState(saved.cityConstruction, nowMs);
     const offlineWork = applyOfflineCityWork(normalizedCons, nowMs);
     this.cityConstructionState = offlineWork.state;
-    this.offlineConstructionSummary = offlineWork.report ? offlineWork.report.summaryText : null;
+    this.offlineConstructionSummary = null;
     this.constructionWorldRig.update(this.cityConstructionState, this.worldElapsed);
     this.lastDailyTravelDistance = this.progression.totalDistance;
 
@@ -3836,6 +4002,8 @@ export class UrbanWorldEngine {
       this.playerState.x,
       this.playerState.z,
       CITY_LAYOUT.entrances,
+      3.1,
+      this.playerState.y,
     );
     const nearVehicle = findNearestInteractableVehicle(
       this.playerState.x,
@@ -3897,11 +4065,35 @@ export class UrbanWorldEngine {
       this.playerState.z,
       1.95,
     );
+    const nearGeoPortal = findNearestUndergroundPortal(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      4.2,
+    );
+    const nearRocket = findNearestRocketOrShuttle(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      8.8,
+    );
 
     const candidates: Array<{
-      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'garage_enter' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station' | 'mall_portal' | 'billboard';
+      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'garage_enter' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station' | 'mall_portal' | 'geo_portal' | 'rocket_flight' | 'billboard';
       dist: number;
     }> = [];
+    if (nearRocket) {
+      candidates.push({
+        kind: 'rocket_flight',
+        dist: nearRocket.distance * 0.45,
+      });
+    }
+    if (nearGeoPortal) {
+      candidates.push({
+        kind: 'geo_portal',
+        dist: nearGeoPortal.distance * 0.55,
+      });
+    }
     if (nearTrain) {
       candidates.push({
         kind: 'transit_board',
@@ -3938,7 +4130,7 @@ export class UrbanWorldEngine {
         dist: Math.hypot(nearGaragePortal.apronX - this.playerState.x, nearGaragePortal.apronZ - this.playerState.z) * 0.9,
       });
     }
-    if (nearEntrance && Math.abs(this.playerState.y - CITY_LAYOUT.sidewalkHeight) < 2.2) {
+    if (nearEntrance && Math.abs(this.playerState.y - nearEntrance.doorY) < 2.4) {
       candidates.push({
         kind: 'entrance',
         dist: Math.hypot(nearEntrance.doorX - this.playerState.x, nearEntrance.doorZ - this.playerState.z),
@@ -3977,7 +4169,40 @@ export class UrbanWorldEngine {
     candidates.sort((a, b) => a.dist - b.dist);
 
     const chosen = candidates[0]?.kind;
-    if (chosen === 'transit_board' && nearTrain) {
+    if (chosen === 'rocket_flight' && nearRocket) {
+      this.startRocketSequence(nearRocket.mode);
+    } else if (chosen === 'geo_portal' && nearGeoPortal) {
+      this.activeSitSpot = null;
+      this.activeLadder = null;
+      if (nearGeoPortal.mode === 'descend') {
+        this.playerState.x = UNDERGROUND_CITY_BOUNDS.spawnX;
+        this.playerState.y = UNDERGROUND_CITY_BOUNDS.spawnY;
+        this.playerState.z = UNDERGROUND_CITY_BOUNDS.spawnZ;
+        this.playerState.yaw = UNDERGROUND_CITY_BOUNDS.spawnYaw;
+        this.playerState.cameraYaw = UNDERGROUND_CITY_BOUNDS.spawnYaw;
+        this.showActivityToast('Tiba di Kota Bawah Tanah Geo-Kristal Nusantara (-168m)!');
+      } else {
+        this.playerState.x = GEO_SURFACE_PORTAL_PLAZA.spawnX;
+        this.playerState.y = GEO_SURFACE_PORTAL_PLAZA.spawnY;
+        this.playerState.z = GEO_SURFACE_PORTAL_PLAZA.spawnZ;
+        this.playerState.yaw = GEO_SURFACE_PORTAL_PLAZA.spawnYaw;
+        this.playerState.cameraYaw = GEO_SURFACE_PORTAL_PLAZA.spawnYaw;
+        this.showActivityToast('Kembali ke Pulau Terminal Permukaan Geo-Kristal!');
+      }
+      this.playerState.vx = 0;
+      this.playerState.vy = 0;
+      this.playerState.vz = 0;
+      this.playerState.grounded = true;
+      this.playerState.inWater = false;
+      this.playerState.isUnderwater = false;
+      this.syncRealmVisibility(true);
+      this.applyTimeOfDayImmediate(this.timeOfDay);
+      this.camInitialized = false;
+      this.snapCameraBehindPlayer();
+      this.audio.playDoorLatch(true);
+      this.audio.playCheckpoint();
+      this.pushHudSnapshot(true);
+    } else if (chosen === 'transit_board' && nearTrain) {
       this.activeSitSpot = null;
       this.activeTransitTrainId = nearTrain.id;
       this.playerRig.root.visible = false;
@@ -4236,6 +4461,119 @@ export class UrbanWorldEngine {
     this.pushHudSnapshot(true);
   }
 
+  private syncRealmVisibility(force = false): void {
+    const inInteriorEnclosed = Boolean(this.activeBlueprint);
+    const inCavern = !inInteriorEnclosed && this.playerState.y <= -120;
+    const inSpaceHigh = !inInteriorEnclosed && (this.playerState.y >= 160 || (Boolean(this.rocketSequence) && this.playerState.y >= 120));
+    const showSurface = !inInteriorEnclosed && !inCavern && !inSpaceHigh;
+    const nextRealm: 'surface' | 'underground' | 'space' = inCavern
+      ? 'underground'
+      : inSpaceHigh
+        ? 'space'
+        : 'surface';
+
+    const targetFar = inSpaceHigh || (Boolean(this.rocketSequence) && this.playerState.y >= 120)
+      ? 1650
+      : this.normalCameraFar;
+    if (Math.abs(this.camera.far - targetFar) > 1) {
+      this.camera.far = targetFar;
+      this.camera.updateProjectionMatrix();
+    }
+
+    if (!force && nextRealm === this.currentRealm && !inInteriorEnclosed) {
+      return;
+    }
+    this.currentRealm = nextRealm;
+
+    if (!inInteriorEnclosed) {
+      this.builtCity.group.visible = showSurface;
+      this.skyLifeRig.group.visible = showSurface;
+      this.zooParkRig.group.visible = showSurface;
+      this.marineLifeRig.group.visible = showSurface;
+      this.constructionWorldRig.group.visible = showSurface;
+      this.billboardRig.group.visible = showSurface;
+      this.transitRig.group.visible = showSurface;
+      this.outdoorKioskRigs.forEach((kr) => {
+        kr.group.visible = showSurface;
+      });
+    }
+
+    this.undergroundCityRig.surfaceGroup.visible = showSurface;
+    this.undergroundCityRig.cavernGroup.visible = inCavern;
+    this.spaceCityRig.kosmodromGroup.visible = showSurface;
+    this.spaceCityRig.spaceColonyGroup.visible = inSpaceHigh;
+    this.spaceCityRig.cosmicBackdropGroup.visible = inSpaceHigh;
+  }
+
+  private startRocketSequence(mode: 'launch_to_space' | 'return_to_earth'): void {
+    if (this.phase !== 'playing' || this.rocketSequence) return;
+    this.setPreviewMode('none');
+    if (this.activeBlueprint) {
+      this.exitInteriorToCity();
+    }
+    this.clearHeldInputs();
+    this.activeTransitTrainId = null;
+    this.activeLadder = null;
+    this.activeSitSpot = null;
+    this.buildingTransition = null;
+    this.transitionFade = 0;
+
+    this.playerMode = 'flying';
+    document.body.dataset.mode = this.playerMode;
+    this.playerRig.root.visible = false;
+    const isLaunch = mode === 'launch_to_space';
+    this.spaceCityRig.setRocketVisibleOnPad(!isLaunch);
+    this.spaceCityRig.setShuttleVisibleOnPad(isLaunch);
+    this.spaceCityRig.rocketVehicle.visible = isLaunch;
+    this.spaceCityRig.shuttleVehicle.visible = !isLaunch;
+    this.spaceCityRig.rocketVehicle.rotation.set(0, 0, 0);
+    this.spaceCityRig.shuttleVehicle.rotation.set(0, 0, 0);
+
+    const startY = isLaunch
+      ? KOSMODROM_PAD_BOUNDS.launchPadY
+      : SPACE_CITY_BOUNDS.returnPadY;
+    const endY = isLaunch
+      ? SPACE_CITY_BOUNDS.returnPadY
+      : KOSMODROM_PAD_BOUNDS.launchPadY;
+
+    this.rocketSequence = {
+      mode,
+      startY,
+      endY,
+      timer: 0,
+      duration: 4.4,
+    };
+
+    const padX = isLaunch ? KOSMODROM_PAD_BOUNDS.launchPadX : SPACE_CITY_BOUNDS.returnPadX;
+    const padZ = isLaunch ? KOSMODROM_PAD_BOUNDS.launchPadZ : SPACE_CITY_BOUNDS.returnPadZ;
+    this.playerState.x = padX;
+    this.playerState.y = startY;
+    this.playerState.z = padZ;
+    this.playerState.yaw = 0;
+
+    if (isLaunch) {
+      this.spaceCityRig.rocketVehicle.position.set(padX, startY, padZ);
+      this.camPos.set(padX + 32, startY + 12, padZ + 42);
+      this.camTarget.set(padX, startY + 11, padZ);
+    } else {
+      this.spaceCityRig.shuttleVehicle.position.set(padX, startY, padZ);
+      this.camPos.set(padX + 16, startY + 8.5, padZ + 20);
+      this.camTarget.set(padX, startY + 3.5, padZ);
+    }
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camTarget);
+    this.camInitialized = true;
+
+    this.syncRealmVisibility(true);
+    this.audio.playCheckpoint();
+    this.showActivityToast(
+      mode === 'launch_to_space'
+        ? 'Roket Nusantara-1 meluncur ke Koloni Orbit Antariksa!'
+        : 'Shuttle Orbit meluncur kembali ke Kosmodrom Bumi!',
+    );
+    this.pushHudSnapshot(true);
+  }
+
   private beginEnterBuilding(entrance: BuildingEntranceSpec, targetFloor?: number): void {
     this.clearHeldInputs();
     this.activeLadder = null;
@@ -4459,7 +4797,15 @@ export class UrbanWorldEngine {
       this.weatherEffectsGroup.visible = false;
     }
     this.skyLifeRig.group.visible = false;
+    this.zooParkRig.group.visible = false;
+    this.marineLifeRig.group.visible = false;
+    this.billboardRig.group.visible = false;
     this.constructionWorldRig.group.visible = false;
+    this.undergroundCityRig.surfaceGroup.visible = false;
+    this.undergroundCityRig.cavernGroup.visible = false;
+    this.spaceCityRig.kosmodromGroup.visible = false;
+    this.spaceCityRig.spaceColonyGroup.visible = false;
+    this.spaceCityRig.cosmicBackdropGroup.visible = false;
     this.outdoorKioskRigs.forEach((kr) => {
       kr.group.visible = false;
     });
@@ -4693,6 +5039,8 @@ export class UrbanWorldEngine {
     this.playerState.speed = 0;
     this.playerState.isMoving = false;
     this.playerRig.root.visible = true;
+    this.syncRealmVisibility(true);
+    this.applyTimeOfDayImmediate(this.timeOfDay);
 
     const isNightOrDusk = this.timeOfDay === 'malam' || this.timeOfDay === 'sore';
     for (let i = 0; i < this.vehicles.length; i++) {
@@ -4702,16 +5050,22 @@ export class UrbanWorldEngine {
         rig.root.visible = false;
         continue;
       }
+      const sameRealm = Math.abs(v.y - this.playerState.y) < 35;
+      if (!sameRealm && v.occupant !== 'player') {
+        rig.root.visible = false;
+        continue;
+      }
       const dx = v.x - this.playerState.x;
       const dz = v.z - this.playerState.z;
       const isImportant =
         v.occupant === 'player' ||
-        v.id === 'veh_player_garage' ||
-        v.kind === 'helicopter' ||
-        v.kind === 'prop_plane' ||
-        v.kind === 'fighter_jet' ||
-        (v.isPolice && this.missionRuntime.wantedLevel > 0);
-      const visible = isImportant || dx * dx + dz * dz <= 185 * 185;
+        (sameRealm &&
+          (v.id === 'veh_player_garage' ||
+            v.kind === 'helicopter' ||
+            v.kind === 'prop_plane' ||
+            v.kind === 'fighter_jet' ||
+            (v.isPolice && this.missionRuntime.wantedLevel > 0)));
+      const visible = isImportant || (sameRealm && dx * dx + dz * dz <= 185 * 185);
       rig.root.visible = visible;
       if (visible) {
         animateVehicleRig(rig, v, this.missionRuntime.wantedLevel, isNightOrDusk);
@@ -4721,7 +5075,7 @@ export class UrbanWorldEngine {
       const npc = this.npcs[i];
       const rig = this.npcRigs[i];
       const distSq = (npc.x - this.playerState.x) ** 2 + (npc.z - this.playerState.z) ** 2;
-      const visible = distSq <= 135 * 135;
+      const visible = this.currentRealm === 'surface' && distSq <= 135 * 135;
       rig.root.visible = visible;
       if (visible) {
         animateNpcRig(rig, npc, this.worldElapsed, distSq <= 100);
@@ -5390,8 +5744,9 @@ export class UrbanWorldEngine {
   private pushHudSnapshot(force = false): void {
     const now = performance.now();
     const coordX = this.activeEntrance ? this.activeEntrance.doorX : this.playerState.x;
+    const coordY = this.activeEntrance ? this.activeEntrance.doorY : this.playerState.y;
     const coordZ = this.activeEntrance ? this.activeEntrance.doorZ : this.playerState.z;
-    const district = getDistrictAt(coordX, coordZ, CITY_LAYOUT);
+    const district = getDistrictAt(coordX, coordZ, CITY_LAYOUT, coordY);
     if (!force && now - this.lastHudPushTime < 100 && district.id === this.lastDistrictId) {
       return;
     }
@@ -5521,6 +5876,8 @@ export class UrbanWorldEngine {
           this.playerState.x,
           this.playerState.z,
           CITY_LAYOUT.entrances,
+          3.1,
+          this.playerState.y,
         );
         const nearMission = findNearestMissionStart(
           this.playerState.x,
@@ -5560,6 +5917,18 @@ export class UrbanWorldEngine {
           this.playerState.z,
           1.95,
         );
+        const nearGeoPortal = findNearestUndergroundPortal(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          4.2,
+        );
+        const nearRocket = findNearestRocketOrShuttle(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          8.8,
+        );
         const nearNpc = findNearestTalkableNpc(
           this.playerState.x,
           this.playerState.y,
@@ -5573,6 +5942,20 @@ export class UrbanWorldEngine {
           label: string;
           dist: number;
         }> = [];
+        if (nearRocket) {
+          prompts.push({
+            kind: nearRocket.mode === 'launch_to_space' ? 'rocket_launch' : 'space_return',
+            label: nearRocket.label,
+            dist: nearRocket.distance * 0.45,
+          });
+        }
+        if (nearGeoPortal) {
+          prompts.push({
+            kind: 'underground_portal',
+            label: nearGeoPortal.label,
+            dist: nearGeoPortal.distance * 0.55,
+          });
+        }
         if (nearTrain) {
           prompts.push({
             kind: 'transit_board',
@@ -5627,7 +6010,7 @@ export class UrbanWorldEngine {
             dist: nearLadder.distance,
           });
         }
-        if (nearEntrance && Math.abs(this.playerState.y - CITY_LAYOUT.sidewalkHeight) < 2.2) {
+        if (nearEntrance && Math.abs(this.playerState.y - nearEntrance.doorY) < 2.4) {
           prompts.push({
             kind: 'building_enter',
             label: `Enter ${nearEntrance.name}`,
@@ -5834,6 +6217,29 @@ export class UrbanWorldEngine {
       playerMode: this.playerMode,
       currentVehicleKind: activeVehicle ? activeVehicle.kind : null,
       currentVehicleLabel: activeVehicle ? activeVehicle.label : null,
+      worldRealm: this.currentRealm,
+      activeRocketFlight: this.rocketSequence
+        ? (() => {
+            const prog = Math.min(1, this.rocketSequence.timer / this.rocketSequence.duration);
+            const isLaunch = this.rocketSequence.mode === 'launch_to_space';
+            return {
+              direction: isLaunch ? ('launch' as const) : ('return' as const),
+              altitudeM: Math.round(this.playerState.y),
+              progress: prog,
+              phaseLabel: isLaunch
+                ? prog < 0.25
+                  ? 'Peluncuran Tahap 1'
+                  : prog < 0.78
+                    ? 'Menuju Orbit Antariksa'
+                    : 'Merapat di Koloni Orbit'
+                : prog < 0.25
+                  ? 'De-orbit Shuttle'
+                  : prog < 0.78
+                    ? 'Masuk Atmosfer Bumi'
+                    : 'Mendarat di Kosmodrom',
+            };
+          })()
+        : null,
       interactPrompt,
       activeTransitRide: (() => {
         if (!this.activeTransitTrainId) return null;
@@ -5944,7 +6350,7 @@ export class UrbanWorldEngine {
         totalWorkActions: this.cityConstructionState.totalWorkActions,
         sites: getSiteSummaryList(this.cityConstructionState),
       },
-      offlineConstructionSummary: this.offlineConstructionSummary,
+      offlineConstructionSummary: null,
     });
   }
 
@@ -6280,8 +6686,29 @@ export class UrbanWorldEngine {
   }
 
   private afterDraw(cb: () => void): void {
-    // Give CPU software-WebGL (SwiftShader) smooth pacing without starving browser inputs
-    this.frameId = window.setTimeout(cb, 140);
+    const gl = this.renderer.getContext() as WebGL2RenderingContext | null;
+    if (gl && typeof gl.fenceSync === 'function' && typeof gl.flush === 'function') {
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (sync) {
+        gl.flush();
+        const poll = () => {
+          if (this.isDisposed) {
+            gl.deleteSync(sync);
+            return;
+          }
+          const state = gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (state === gl.UNSIGNALED) {
+            this.frameId = window.setTimeout(poll, 5);
+          } else {
+            gl.deleteSync(sync);
+            this.frameId = window.setTimeout(cb, 80);
+          }
+        };
+        this.frameId = window.setTimeout(poll, 5);
+        return;
+      }
+    }
+    this.frameId = window.setTimeout(cb, 120);
   }
 
   private startLoop(): void {
@@ -6292,6 +6719,7 @@ export class UrbanWorldEngine {
       const rawDt = Math.max(0.001, (now - this.lastTickTime) / 1000);
       this.lastTickTime = now;
       const dt = Math.min(rawDt, 0.05);
+      const elevDt = Math.min(rawDt, 0.1);
       const transitionDt = Math.min(rawDt, 0.25);
       const isNightOrDusk = this.timeOfDay === 'malam' || this.timeOfDay === 'sore';
 
@@ -6310,20 +6738,23 @@ export class UrbanWorldEngine {
         this.updateTimeOfDayLighting(dt);
       }
 
-      // Autonomous NPC City Construction runs continuously across title, indoor & outdoor states
-      const consStep = stepCityConstruction(this.cityConstructionState, dt, Date.now());
-      this.cityConstructionState = consStep.state;
-      if (consStep.newlyCompletedSiteNames.length > 0 && this.phase === 'playing') {
-        this.showActivityToast(
-          `Pekerja NPC merampungkan: ${consStep.newlyCompletedSiteNames[0]}!`,
-          4.0,
+      // Autonomous NPC City Construction advances silently without HUD console/toast spam
+      this.cityConstructionTimer += dt;
+      if (this.cityConstructionTimer >= 0.5) {
+        const consStep = stepCityConstruction(
+          this.cityConstructionState,
+          this.cityConstructionTimer,
+          Date.now(),
         );
+        this.cityConstructionState = consStep.state;
+        this.cityConstructionTimer = 0;
       }
-      if (!this.activeBlueprint) {
-        this.constructionWorldRig.group.visible = true;
-        this.billboardRig.group.visible = true;
-        this.zooParkRig.group.visible = true;
-        this.marineLifeRig.group.visible = true;
+      const showSurfaceDetails = !this.activeBlueprint && this.currentRealm === 'surface';
+      this.constructionWorldRig.group.visible = showSurfaceDetails;
+      this.billboardRig.group.visible = showSurfaceDetails;
+      this.zooParkRig.group.visible = showSurfaceDetails;
+      this.marineLifeRig.group.visible = showSurfaceDetails;
+      if (showSurfaceDetails) {
         this.constructionWorldRig.update(
           this.cityConstructionState,
           this.worldElapsed,
@@ -6334,11 +6765,6 @@ export class UrbanWorldEngine {
         const cullMul = this.getCullingMultiplier();
         this.zooParkRig.update(this.worldElapsed, this.playerState.x, this.playerState.z, cullMul);
         this.marineLifeRig.update(this.worldElapsed, this.playerState.x, this.playerState.z, cullMul);
-      } else {
-        this.constructionWorldRig.group.visible = false;
-        this.billboardRig.group.visible = false;
-        this.zooParkRig.group.visible = false;
-        this.marineLifeRig.group.visible = false;
       }
 
       // Periodically verify 24h UTC Daily Missions reset while active
@@ -6558,7 +6984,7 @@ export class UrbanWorldEngine {
 
           if (this.playerMode === 'driving') {
             if (this.activeElevatorState && elevBlueprint) {
-              stepElevatorRuntime(this.activeElevatorState, dt, elevBlueprint.floors);
+              stepElevatorRuntime(this.activeElevatorState, elevDt, elevBlueprint.floors);
               this.activeBuiltInterior.syncElevator(this.activeElevatorState);
             }
             this.playerState.elapsedTime += dt;
@@ -6651,7 +7077,7 @@ export class UrbanWorldEngine {
             }
           } else if (this.playerMode === 'entering') {
             if (this.activeElevatorState && elevBlueprint) {
-              stepElevatorRuntime(this.activeElevatorState, dt, elevBlueprint.floors);
+              stepElevatorRuntime(this.activeElevatorState, elevDt, elevBlueprint.floors);
               this.activeBuiltInterior.syncElevator(this.activeElevatorState);
             }
             this.playerState.elapsedTime += dt;
@@ -6690,7 +7116,7 @@ export class UrbanWorldEngine {
             }
           } else if (this.playerMode === 'exiting') {
             if (this.activeElevatorState && elevBlueprint) {
-              stepElevatorRuntime(this.activeElevatorState, dt, elevBlueprint.floors);
+              stepElevatorRuntime(this.activeElevatorState, elevDt, elevBlueprint.floors);
               this.activeBuiltInterior.syncElevator(this.activeElevatorState);
             }
             this.playerState.elapsedTime += dt;
@@ -6742,7 +7168,7 @@ export class UrbanWorldEngine {
                 this.activeElevatorState.currentY,
                 0.2,
               );
-              const elevEvents = stepElevatorRuntime(this.activeElevatorState, dt, elevBlueprint.floors);
+              const elevEvents = stepElevatorRuntime(this.activeElevatorState, elevDt, elevBlueprint.floors);
               this.activeBuiltInterior.syncElevator(this.activeElevatorState);
               if (elevEvents.arrivedFloor !== null) {
                 this.audio.playElevatorChime();
@@ -6986,17 +7412,25 @@ export class UrbanWorldEngine {
             }
           });
 
-          // Step Sky Wildlife, Aircraft, Boats, Airport Radar & Intercity Rail Trains (MRT/LRT/KA)
-          this.skyLifeRig.group.visible = true;
-          stepSkyLifeState(this.skyLifeState, dt);
-          this.skyLifeRig.update(this.skyLifeState);
-          this.builtCity.updateEnvironment(
+          // Step Sky Wildlife, Aircraft, Boats, Realms & Intercity Rail Trains (MRT/LRT/KA)
+          this.syncRealmVisibility(false);
+          if (this.currentRealm === 'surface') {
+            this.skyLifeRig.group.visible = true;
+            stepSkyLifeState(this.skyLifeState, dt);
+            this.skyLifeRig.update(this.skyLifeState);
+            this.builtCity.updateEnvironment(
+              this.worldElapsed,
+              this.playerState.x,
+              this.playerState.z,
+            );
+            stepTrains(this.trains, dt);
+            this.transitRig.updateTrains(this.trains, this.worldElapsed, this.playerState.y, dt);
+          }
+          this.undergroundCityRig.update(this.worldElapsed, this.currentRealm === 'underground');
+          this.spaceCityRig.update(
             this.worldElapsed,
-            this.playerState.x,
-            this.playerState.z,
+            this.currentRealm === 'space' || Boolean(this.rocketSequence),
           );
-          stepTrains(this.trains, dt);
-          this.transitRig.updateTrains(this.trains, this.worldElapsed, this.playerState.y, dt);
 
           if (this.activeTransitTrainId) {
             const ridingTrain = this.trains.find((t) => t.id === this.activeTransitTrainId);
@@ -7104,13 +7538,15 @@ export class UrbanWorldEngine {
               CITY_LAYOUT,
             );
 
-            stepNpcs(this.npcs, dt, this.playerState.x, this.playerState.z, CITY_LAYOUT, {
-              weather: this.weather,
-              timeOfDay: this.timeOfDay,
-            });
-            resolvePlayerVsNpcs(this.playerState, this.npcs, NPC_RADIUS, {
-              playerYieldWeight: 0.2,
-            });
+            if (this.currentRealm === 'surface') {
+              stepNpcs(this.npcs, dt, this.playerState.x, this.playerState.z, CITY_LAYOUT, {
+                weather: this.weather,
+                timeOfDay: this.timeOfDay,
+              });
+              resolvePlayerVsNpcs(this.playerState, this.npcs, NPC_RADIUS, {
+                playerYieldWeight: 0.2,
+              });
+            }
             this.resolvePedestrianVsVehicles();
 
             if (events.jumped) this.audio.playJump();
@@ -7466,29 +7902,134 @@ export class UrbanWorldEngine {
               this.showActivityToast(`Landed at ${fl.destAirportName} (${fl.destAirportCode})!`);
               this.pushHudSnapshot(true);
             }
+          } else if (this.playerMode === 'flying' && this.rocketSequence) {
+            const rs = this.rocketSequence;
+            rs.timer += dt;
+            const rawT = Math.min(1, rs.timer / rs.duration);
+            const easeT = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+            const y = rs.startY + (rs.endY - rs.startY) * easeT;
+            const thrustJitter = rawT < 0.3 || rawT > 0.7 ? Math.sin(rs.timer * 48) * 0.14 : 0;
+            const isLaunch = rs.mode === 'launch_to_space';
+
+            this.playerState.x = KOSMODROM_PAD_BOUNDS.launchPadX;
+            this.playerState.y = y;
+            this.playerState.z = KOSMODROM_PAD_BOUNDS.launchPadZ;
+            this.playerState.yaw = 0;
+            this.playerState.speed = Math.max(8, 120 * Math.sin(rawT * Math.PI));
+
+            this.syncRealmVisibility(false);
+            this.spaceCityRig.rocketVehicle.visible = isLaunch;
+            this.spaceCityRig.shuttleVehicle.visible = !isLaunch;
+
+            if (isLaunch) {
+              const dockZ = KOSMODROM_PAD_BOUNDS.launchPadZ + 4.8 * easeT;
+              this.spaceCityRig.rocketVehicle.position.set(
+                KOSMODROM_PAD_BOUNDS.launchPadX + thrustJitter,
+                y,
+                dockZ,
+              );
+              const targetCamX = KOSMODROM_PAD_BOUNDS.launchPadX + 32;
+              const targetCamY = y + 12;
+              const targetCamZ = dockZ + 42;
+              this.camPos.x = dampValue(this.camPos.x, targetCamX, 8, dt);
+              this.camPos.y = dampValue(this.camPos.y, targetCamY, 8, dt);
+              this.camPos.z = dampValue(this.camPos.z, targetCamZ, 8, dt);
+              this.camTarget.x = dampValue(this.camTarget.x, KOSMODROM_PAD_BOUNDS.launchPadX, 12, dt);
+              this.camTarget.y = dampValue(this.camTarget.y, y + 11, 12, dt);
+              this.camTarget.z = dampValue(this.camTarget.z, dockZ, 12, dt);
+            } else {
+              const entryPitch = Math.sin(rawT * Math.PI) * 0.22;
+              this.spaceCityRig.shuttleVehicle.position.set(
+                SPACE_CITY_BOUNDS.returnPadX + thrustJitter * 0.75,
+                y,
+                SPACE_CITY_BOUNDS.returnPadZ,
+              );
+              this.spaceCityRig.shuttleVehicle.rotation.set(entryPitch, 0, 0);
+              const targetCamX = SPACE_CITY_BOUNDS.returnPadX + 16;
+              const targetCamY = y + 8.5;
+              const targetCamZ = SPACE_CITY_BOUNDS.returnPadZ + 20;
+              this.camPos.x = dampValue(this.camPos.x, targetCamX, 8, dt);
+              this.camPos.y = dampValue(this.camPos.y, targetCamY, 8, dt);
+              this.camPos.z = dampValue(this.camPos.z, targetCamZ, 8, dt);
+              this.camTarget.x = dampValue(this.camTarget.x, SPACE_CITY_BOUNDS.returnPadX, 12, dt);
+              this.camTarget.y = dampValue(this.camTarget.y, y + 3.5, 12, dt);
+              this.camTarget.z = dampValue(this.camTarget.z, SPACE_CITY_BOUNDS.returnPadZ, 12, dt);
+            }
+            this.camera.position.copy(this.camPos);
+            this.camera.lookAt(this.camTarget);
+            this.audio.updateEngineSound(true, 32, 36);
+
+            if (rawT >= 1) {
+              this.spaceCityRig.rocketVehicle.visible = false;
+              this.spaceCityRig.shuttleVehicle.visible = false;
+              this.spaceCityRig.setRocketVisibleOnPad(true);
+              this.spaceCityRig.setShuttleVisibleOnPad(true);
+              this.rocketSequence = null;
+              this.playerMode = 'on_foot';
+              document.body.dataset.mode = this.playerMode;
+              if (isLaunch) {
+                this.playerState.x = SPACE_CITY_BOUNDS.spawnX;
+                this.playerState.y = SPACE_CITY_BOUNDS.spawnY;
+                this.playerState.z = SPACE_CITY_BOUNDS.spawnZ;
+                this.playerState.yaw = SPACE_CITY_BOUNDS.spawnYaw;
+                this.playerState.cameraYaw = SPACE_CITY_BOUNDS.spawnYaw;
+                this.playerState.cameraPitch = 0.04;
+                this.showActivityToast('Tiba di Koloni Orbit Antariksa Nusantara (Gravitasi 0.58x)!');
+              } else {
+                this.playerState.x = KOSMODROM_PAD_BOUNDS.spawnX;
+                this.playerState.y = KOSMODROM_PAD_BOUNDS.spawnY;
+                this.playerState.z = KOSMODROM_PAD_BOUNDS.spawnZ;
+                this.playerState.yaw = KOSMODROM_PAD_BOUNDS.spawnYaw;
+                this.playerState.cameraYaw = KOSMODROM_PAD_BOUNDS.spawnYaw;
+                this.playerState.cameraPitch = -0.32;
+                this.showActivityToast('Mendarat di Kosmodrom Nusantara!');
+              }
+              this.playerState.speed = 0;
+              this.playerState.vx = 0;
+              this.playerState.vy = 0;
+              this.playerState.vz = 0;
+              this.playerState.grounded = true;
+              this.playerState.inWater = false;
+              this.playerState.isUnderwater = false;
+              this.playerRig.root.visible = true;
+              this.syncRealmVisibility(true);
+              this.applyTimeOfDayImmediate(this.timeOfDay);
+              this.camInitialized = false;
+              this.snapCameraBehindPlayer();
+              this.audio.updateEngineSound(false, 0, 1);
+              this.audio.playCheckpoint();
+              this.pushHudSnapshot(true);
+            }
           }
 
-          // Step ambient NPCs when not on foot (already stepped above when on_foot)
-          if (this.playerMode !== 'on_foot') {
+          // Step ambient NPCs when not on foot (surface realm only)
+          if (this.currentRealm === 'surface' && this.playerMode !== 'on_foot') {
             stepNpcs(this.npcs, dt, this.playerState.x, this.playerState.z, CITY_LAYOUT, {
               weather: this.weather,
               timeOfDay: this.timeOfDay,
             });
           }
 
-          // Step NPC Traffic & Police Pursuit
-          stepTrafficAndPolice(
-            this.vehicles,
-            dt,
-            this.worldElapsed,
-            this.missionRuntime.wantedLevel,
-            this.playerState.x,
-            this.playerState.z,
-            this.playerMode === 'driving',
-            CITY_LAYOUT,
-          );
+          // Step NPC Traffic & Police Pursuit (surface realm only — eliminates lag in Space/Underground)
+          if (this.currentRealm === 'surface') {
+            stepTrafficAndPolice(
+              this.vehicles,
+              dt,
+              this.worldElapsed,
+              this.missionRuntime.wantedLevel,
+              this.playerState.x,
+              this.playerState.z,
+              this.playerMode === 'driving',
+              CITY_LAYOUT,
+            );
+          }
 
-          const vehicleImpacts = resolveVehiclesPairwise(this.vehicles);
+          const vehicleImpacts =
+            this.currentRealm === 'surface'
+              ? resolveVehiclesPairwise(this.vehicles)
+              : resolveVehiclesPairwise(
+                  this.vehicles.filter((v) => Math.abs(v.y - this.playerState.y) < 35),
+                );
           for (let i = 0; i < vehicleImpacts.length; i++) {
             const imp = vehicleImpacts[i];
             const involvesPlayer = imp.a.occupant === 'player' || imp.b.occupant === 'player';
@@ -7518,15 +8059,17 @@ export class UrbanWorldEngine {
             }
           }
 
-          // Realistic vehicle vs pedestrian NPC collisions (knockdown launch & ragdoll recovery)
-          const npcImpacts = resolveVehiclesVsNpcsCollision(this.vehicles, this.npcs, CITY_LAYOUT);
-          for (let i = 0; i < npcImpacts.length; i++) {
-            const imp = npcImpacts[i];
-            this.audio.playCollision(Math.min(1, imp.impactSpeed / 18));
-            this.spawnImpactParticles(imp.npc.x, imp.npc.y + 0.55, imp.npc.z, 5);
-            if (imp.vehicle.occupant === 'player') {
-              this.cameraTrauma = Math.min(1, this.cameraTrauma + Math.min(0.45, imp.impactSpeed / 26));
-              addWantedHeat(this.missionRuntime, 0.75);
+          // Realistic vehicle vs pedestrian NPC collisions (surface realm only)
+          if (this.currentRealm === 'surface') {
+            const npcImpacts = resolveVehiclesVsNpcsCollision(this.vehicles, this.npcs, CITY_LAYOUT);
+            for (let i = 0; i < npcImpacts.length; i++) {
+              const imp = npcImpacts[i];
+              this.audio.playCollision(Math.min(1, imp.impactSpeed / 18));
+              this.spawnImpactParticles(imp.npc.x, imp.npc.y + 0.55, imp.npc.z, 5);
+              if (imp.vehicle.occupant === 'player') {
+                this.cameraTrauma = Math.min(1, this.cameraTrauma + Math.min(0.45, imp.impactSpeed / 26));
+                addWantedHeat(this.missionRuntime, 0.75);
+              }
             }
           }
 
@@ -7585,7 +8128,12 @@ export class UrbanWorldEngine {
           }
 
           // District discovery, street activity payday & automatic challenge rewards
-          const curDistrict = getDistrictAt(this.playerState.x, this.playerState.z, CITY_LAYOUT);
+          const curDistrict = getDistrictAt(
+            this.playerState.x,
+            this.playerState.z,
+            CITY_LAYOUT,
+            this.playerState.y,
+          );
           if (recordVisitedDistrict(this.progression, curDistrict.id)) {
             this.missionRuntime.money += 50;
             this.audio.playCash();
@@ -7643,7 +8191,7 @@ export class UrbanWorldEngine {
             const dx = npc.x - this.playerState.x;
             const dz = npc.z - this.playerState.z;
             const distSq = dx * dx + dz * dz;
-            const visible = i < maxActiveNpcs && distSq <= npcCullDistSq;
+            const visible = this.currentRealm === 'surface' && i < maxActiveNpcs && distSq <= npcCullDistSq;
             rig.root.visible = visible;
             if (visible) {
               animateNpcRig(
@@ -7662,16 +8210,22 @@ export class UrbanWorldEngine {
               rig.root.visible = false;
               continue;
             }
+            const sameRealm = Math.abs(v.y - this.playerState.y) < 35;
+            if (!sameRealm && v.occupant !== 'player') {
+              rig.root.visible = false;
+              continue;
+            }
             const dx = v.x - this.playerState.x;
             const dz = v.z - this.playerState.z;
             const isImportant =
               v.occupant === 'player' ||
-              v.id === 'veh_player_garage' ||
-              v.kind === 'helicopter' ||
-              v.kind === 'prop_plane' ||
-              v.kind === 'fighter_jet' ||
-              (v.isPolice && this.missionRuntime.wantedLevel > 0);
-            const visible = isImportant || dx * dx + dz * dz <= vehCullDistSq;
+              (sameRealm &&
+                (v.id === 'veh_player_garage' ||
+                  v.kind === 'helicopter' ||
+                  v.kind === 'prop_plane' ||
+                  v.kind === 'fighter_jet' ||
+                  (v.isPolice && this.missionRuntime.wantedLevel > 0)));
+            const visible = isImportant || (sameRealm && dx * dx + dz * dz <= vehCullDistSq);
             rig.root.visible = visible;
             if (visible) {
               animateVehicleRig(rig, v, this.missionRuntime.wantedLevel, isNightOrDusk);
@@ -7684,24 +8238,24 @@ export class UrbanWorldEngine {
             const snapZ = Math.round(this.playerState.z / shadowTexel) * shadowTexel;
             this.sunLight.position.set(
               snapX + this.sunOffset.x,
-              this.sunOffset.y,
+              this.playerState.y + this.sunOffset.y,
               snapZ + this.sunOffset.z,
             );
-            this.sunLight.target.position.set(snapX, 0, snapZ);
+            this.sunLight.target.position.set(snapX, this.playerState.y, snapZ);
           }
           this.fillLight.position.set(
             this.playerState.x - this.sunOffset.x * 0.8,
-            Math.max(24, this.sunOffset.y * 0.55),
+            this.playerState.y + Math.max(24, this.sunOffset.y * 0.55),
             this.playerState.z - this.sunOffset.z * 0.8,
           );
-          this.fillLight.target.position.set(this.playerState.x, 1.2, this.playerState.z);
+          this.fillLight.target.position.set(this.playerState.x, this.playerState.y + 1.2, this.playerState.z);
 
           this.pushHudSnapshot(false);
         }
       }
 
-      // Animate 3D Mission Start Beacons & Active Objective Beacon (only outdoors)
-      const showOutdoorBeacons = !this.activeBlueprint;
+      // Animate 3D Mission Start Beacons & Active Objective Beacon (only outdoors on surface)
+      const showOutdoorBeacons = !this.activeBlueprint && this.currentRealm === 'surface';
       const showStarts = showOutdoorBeacons && !this.missionRuntime.activeMission;
       const pulseScale = 1 + Math.sin(now * 0.005) * 0.08;
       for (let i = 0; i < this.missionBeacons.length; i++) {
@@ -7767,7 +8321,16 @@ export class UrbanWorldEngine {
         this.stepRemoteAvatars(dt, this.worldElapsed);
       }
 
-      if (this.previewMode !== 'shop') {
+      const skipModalRender =
+        this.previewMode === 'shop' ||
+        (this.isSoftwareGl &&
+          (this.previewMode === 'teacher' ||
+            this.previewMode === 'pin' ||
+            this.previewMode === 'session' ||
+            this.previewMode === 'quiz' ||
+            this.previewMode === 'billboard' ||
+            this.previewMode === 'flight'));
+      if (!skipModalRender) {
         this.renderer.render(this.scene, this.camera);
       }
 

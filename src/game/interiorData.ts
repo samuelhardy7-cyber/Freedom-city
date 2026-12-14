@@ -3550,29 +3550,103 @@ function buildGeoLab(
   name: string,
   accentColor: number,
 ): InteriorBlueprint {
-  const minX = -8.5;
-  const maxX = 8.5;
-  const minZ = -6.5;
-  const maxZ = 6.5;
+  const isCaveHouse =
+    buildingId === 'geo_rumah_gua_barat' || buildingId === 'geo_rumah_gua_timur';
+  const isBazaar = buildingId === 'geo_crystal_bazaar';
+  const isGranary = buildingId === 'geo_hydro_dome';
+  const isTemple = buildingId === 'geo_reactor_hall';
+  const isTavern = buildingId === 'geo_warung_makan_s';
+  const isGuildhall = buildingId === 'geo_balai_tani_s';
+
+  const minX = isCaveHouse ? -7.0 : -8.5;
+  const maxX = isCaveHouse ? 7.0 : 8.5;
+  const minZ = isCaveHouse ? -5.0 : -6.5;
+  const maxZ = isCaveHouse ? 5.0 : 6.5;
   const FLOOR_H = 3.6;
+  const floorsCount = isCaveHouse || isTavern ? 2 : 3;
   const walls: InteriorWallBox[] = [];
   const floorSlabs: InteriorFloorSlab[] = [];
   const staircases: InteriorStaircase[] = [];
-  const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 2.4, 2.6, maxZ, 'glass', accentColor)];
-  const furniture: InteriorFurnitureProp[] = [
-    { id: 'geo_rec', kind: 'reception_desk', x: -2.4, y: 0, z: -2.0, rotY: 0, width: 3.4, height: 1.06, depth: 0.95, primaryColor: 0x292524, accentColor },
-    { id: 'geo_wb1', kind: 'workbench', x: -4.8, y: 0, z: 1.5, rotY: 0, width: 3.2, height: 0.95, depth: 1.0, primaryColor: 0x1c1917, accentColor: 0xf59e0b },
-    { id: 'geo_disp1', kind: 'display_case', x: 1.8, y: 0, z: -4.2, rotY: 0, width: 2.8, height: 1.35, depth: 0.85, primaryColor: 0x1e293b, accentColor: 0x10b981 },
-    { id: 'geo_pl1', kind: 'plant', x: -7.1, y: 0, z: 5.0, rotY: 0, width: 0.75, height: 1.65, depth: 0.75, primaryColor: 0x10b981, blocksCamera: false },
-  ];
+  const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 2.4, 2.6, maxZ, 'wood', accentColor)];
+  const furniture: InteriorFurnitureProp[] = [];
   const lights: InteriorLightSpec[] = [
-    { x: -1.8, y: 3.25, z: 0.4, color: 0xfde68a, intensity: 2.6, distance: 16 },
+    { x: -1.8, y: 3.25, z: 0.4, color: 0xfde68a, intensity: 2.8, distance: 17 },
   ];
 
-  for (let f = 1; f <= 3; f++) {
+  if (isCaveHouse) {
+    // Cozy Cave Dwelling (Rumah Gua Yaodong-Jawa): wooden dipan bed, bale-bale sofa, low tea table, hearth & shelves
+    furniture.push(
+      { id: `${buildingId}_bed1`, kind: 'bed', x: -4.6, y: 0, z: -2.8, rotY: Math.PI * 0.5, width: 2.0, height: 0.95, depth: 2.3, primaryColor: 0x991b1b, accentColor: 0xe7d3b0 },
+      { id: `${buildingId}_sofa1`, kind: 'sofa', x: 1.5, y: 0, z: -3.6, rotY: 0, width: 2.8, height: 0.9, depth: 1.0, primaryColor: 0x78350f, accentColor: 0xd97706 },
+      { id: `${buildingId}_tea1`, kind: 'coffee_table', x: 1.5, y: 0, z: -1.6, rotY: 0, width: 1.8, height: 0.5, depth: 1.0, primaryColor: 0x5c2d0c, accentColor: 0xb45309 },
+      { id: `${buildingId}_hearth`, kind: 'kitchen_counter', x: -4.8, y: 0, z: 2.8, rotY: Math.PI * 0.5, width: 2.6, height: 0.9, depth: 0.9, primaryColor: 0x57534e, accentColor: 0x9a4c28 },
+      { id: `${buildingId}_shelf`, kind: 'shelf_rack', x: 5.5, y: 0, z: -2.5, rotY: -Math.PI * 0.5, width: 1.0, height: 1.9, depth: 2.4, primaryColor: 0x451a03, accentColor: 0xd97706 },
+      { id: `${buildingId}_rack`, kind: 'clothing_rack', x: 5.5, y: 0, z: 2.2, rotY: -Math.PI * 0.5, width: 2.0, height: 1.8, depth: 0.75, primaryColor: 0x991b1b, accentColor: 0xd97706 },
+      { id: `${buildingId}_plant`, kind: 'plant', x: -2.8, y: 0, z: 3.6, rotY: 0, width: 0.75, height: 1.5, depth: 0.75, primaryColor: 0x3f6212, blocksCamera: false },
+    );
+  } else if (isBazaar) {
+    // Traditional Chinese-Nusantara Indoor Market: wooden stalls, batik/silk cloth racks, spice & ceramic shelves
+    furniture.push(
+      { id: 'baz_stall_1', kind: 'kiosk', x: -4.8, y: 0, z: -2.4, rotY: 0, width: 3.4, height: 2.4, depth: 1.6, primaryColor: 0x7c2d12, accentColor: 0x991b1b },
+      { id: 'baz_stall_2', kind: 'kiosk', x: 1.2, y: 0, z: -2.4, rotY: 0, width: 3.4, height: 2.4, depth: 1.6, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
+      { id: 'baz_cloth_1', kind: 'clothing_rack', x: -5.4, y: 0, z: 2.2, rotY: Math.PI * 0.5, width: 2.6, height: 1.85, depth: 0.8, primaryColor: 0x991b1b, accentColor: 0xf59e0b },
+      { id: 'baz_rack_1', kind: 'shelf_rack', x: 1.4, y: 0, z: 2.4, rotY: 0, width: 3.0, height: 1.8, depth: 0.85, primaryColor: 0x451a03, accentColor: 0x9a4c28 },
+      { id: 'baz_plant_1', kind: 'plant', x: -7.1, y: 0, z: 5.0, rotY: 0, width: 0.75, height: 1.65, depth: 0.75, primaryColor: 0x3f6212, blocksCamera: false },
+    );
+  } else if (isGranary) {
+    // Fujian Tulou & Lumbung Padi Granary: grain sorting benches, towering bamboo/wood grain racks
+    furniture.push(
+      { id: 'tul_wb1', kind: 'workbench', x: -4.2, y: 0, z: -2.0, rotY: 0, width: 3.2, height: 0.9, depth: 1.2, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
+      { id: 'tul_rack1', kind: 'shelf_rack', x: -5.8, y: 0, z: 2.2, rotY: Math.PI * 0.5, width: 1.1, height: 2.1, depth: 3.4, primaryColor: 0x451a03, accentColor: 0xca8a04 },
+      { id: 'tul_rack2', kind: 'shelf_rack', x: 1.2, y: 0, z: -4.0, rotY: 0, width: 3.4, height: 2.1, depth: 1.0, primaryColor: 0x451a03, accentColor: 0xd97706 },
+      { id: 'tul_tbl1', kind: 'dining_table', x: 0.5, y: 0, z: 1.2, rotY: 0, width: 2.8, height: 0.82, depth: 1.1, primaryColor: 0x78350f, accentColor: 0xb45309 },
+      { id: 'tul_pl1', kind: 'plant', x: -7.1, y: 0, z: 5.0, rotY: 0, width: 0.75, height: 1.65, depth: 0.75, primaryColor: 0x3f6212, blocksCamera: false },
+    );
+  } else if (isTemple) {
+    // Kelenteng & Candi Ancestral Hall: ceremonial wooden altar table, incense shelves, bamboo planters
+    furniture.push(
+      { id: 'tmp_altar', kind: 'conference_table', x: -1.8, y: 0, z: -3.2, rotY: 0, width: 4.4, height: 0.98, depth: 1.4, primaryColor: 0x991b1b, accentColor: 0xf59e0b },
+      { id: 'tmp_tea', kind: 'dining_table', x: -4.8, y: 0, z: 1.6, rotY: 0, width: 2.8, height: 0.78, depth: 1.1, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
+      { id: 'tmp_shelf', kind: 'shelf_rack', x: 2.2, y: 0, z: -4.8, rotY: 0, width: 2.6, height: 1.8, depth: 0.75, primaryColor: 0x451a03, accentColor: 0xf59e0b },
+      { id: 'tmp_pl1', kind: 'plant', x: -7.1, y: 0, z: -4.8, rotY: 0, width: 0.8, height: 1.8, depth: 0.8, primaryColor: 0x15803d, blocksCamera: false },
+      { id: 'tmp_pl2', kind: 'plant', x: 3.4, y: 0, z: 4.8, rotY: 0, width: 0.8, height: 1.8, depth: 0.8, primaryColor: 0x15803d, blocksCamera: false },
+    );
+  } else if (isTavern) {
+    // Kedai Mie, Tumpeng & Teh Hangat: open traditional hearth kitchen + timber dining tables
+    furniture.push(
+      { id: 'tav_hearth', kind: 'kitchen_counter', x: -4.6, y: 0, z: -4.0, rotY: 0, width: 3.6, height: 0.94, depth: 1.1, primaryColor: 0x57534e, accentColor: 0x9a4c28 },
+      { id: 'tav_tbl1', kind: 'dining_table', x: -4.6, y: 0, z: 1.4, rotY: 0, width: 2.8, height: 0.82, depth: 1.1, primaryColor: 0x78350f, accentColor: 0xd97706 },
+      { id: 'tav_tbl2', kind: 'dining_table', x: 0.6, y: 0, z: -1.4, rotY: 0, width: 2.8, height: 0.82, depth: 1.1, primaryColor: 0x5c2d0c, accentColor: 0xb45309 },
+      { id: 'tav_shelf', kind: 'shelf_rack', x: 1.2, y: 0, z: -4.6, rotY: 0, width: 2.6, height: 1.75, depth: 0.75, primaryColor: 0x451a03, accentColor: 0xd97706 },
+      { id: 'tav_pl', kind: 'plant', x: -7.1, y: 0, z: 5.0, rotY: 0, width: 0.75, height: 1.65, depth: 0.75, primaryColor: 0x3f6212, blocksCamera: false },
+    );
+  } else if (isGuildhall) {
+    // Balai Subak & Lumbung Rempah: spice drying workbench, storage racks, farmer council table
+    furniture.push(
+      { id: 'subak_tbl', kind: 'conference_table', x: -2.2, y: 0, z: -2.0, rotY: 0, width: 3.6, height: 0.85, depth: 1.5, primaryColor: 0x5c2d0c, accentColor: 0x15803d },
+      { id: 'subak_wb', kind: 'workbench', x: -5.2, y: 0, z: 2.2, rotY: 0, width: 3.0, height: 0.88, depth: 1.0, primaryColor: 0x78350f, accentColor: 0xd97706 },
+      { id: 'subak_rack', kind: 'shelf_rack', x: 1.6, y: 0, z: -4.5, rotY: 0, width: 2.8, height: 1.9, depth: 0.8, primaryColor: 0x451a03, accentColor: 0x15803d },
+      { id: 'subak_pl', kind: 'plant', x: -7.1, y: 0, z: 5.0, rotY: 0, width: 0.75, height: 1.65, depth: 0.75, primaryColor: 0x15803d, blocksCamera: false },
+    );
+  } else {
+    // Balai Teh, Jamu & Tabib Kuno (geo_research_hq): apothecary wood counter, tea tables, herbal racks
+    furniture.push(
+      { id: 'geo_rec', kind: 'reception_desk', x: -2.4, y: 0, z: -2.0, rotY: 0, width: 3.4, height: 1.02, depth: 0.95, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
+      { id: 'geo_wb1', kind: 'dining_table', x: -4.8, y: 0, z: 1.5, rotY: 0, width: 3.0, height: 0.85, depth: 1.1, primaryColor: 0x78350f, accentColor: 0xb45309 },
+      { id: 'geo_disp1', kind: 'shelf_rack', x: 1.8, y: 0, z: -4.2, rotY: 0, width: 2.8, height: 1.55, depth: 0.75, primaryColor: 0x451a03, accentColor: 0xd97706 },
+      { id: 'geo_pl1', kind: 'plant', x: -7.1, y: 0, z: 5.0, rotY: 0, width: 0.75, height: 1.65, depth: 0.75, primaryColor: 0x3f6212, blocksCamera: false },
+    );
+  }
+
+  const stairMinX = isCaveHouse ? 3.5 : 4.5;
+  const stairMaxX = isCaveHouse ? 6.2 : 7.5;
+  const stairMinZ = isCaveHouse ? -2.6 : -3.2;
+  const stairMaxZ = isCaveHouse ? 2.6 : 3.2;
+
+  for (let f = 1; f <= floorsCount; f++) {
     const fy = Number(((f - 1) * FLOOR_H).toFixed(2));
     const ceilY = Number((fy + FLOOR_H).toFixed(2));
-    addPerimeterBox(walls, `geo_f${f}`, minX, maxX, minZ, maxZ, fy, ceilY, 0x292524, f === 1 ? 2.4 : 0, 2.6, true, true);
+    addPerimeterBox(walls, `geo_f${f}`, minX, maxX, minZ, maxZ, fy, ceilY, 0x573b26, f === 1 ? 2.4 : 0, 2.6, true, true);
     floorSlabs.push({
       id: `geo_fl_${f}`,
       floorNumber: f,
@@ -3582,35 +3656,44 @@ function buildGeoLab(
       maxZ,
       y: fy,
       ceilingY: ceilY,
-      surface: f === 1 ? 'marble' : 'tile',
+      surface: 'wood',
     });
     if (f >= 2) {
-      carveFloorSlabsHole(floorSlabs, f, 4.4, 7.6, -3.3, 3.3);
+      carveFloorSlabsHole(floorSlabs, f, stairMinX - 0.1, stairMaxX + 0.1, stairMinZ - 0.1, stairMaxZ + 0.1);
       walls.push(
-        { id: `geo_rail_w_${f}`, minX: 4.32, maxX: 4.46, minY: fy, maxY: fy + 1.05, minZ: -3.3, maxZ: 3.3, color: 0xf59e0b, kind: 'railing', blocksCamera: false },
-        { id: `geo_rail_s_${f}`, minX: 4.4, maxX: 7.6, minY: fy, maxY: fy + 1.05, minZ: 3.24, maxZ: 3.38, color: 0xf59e0b, kind: 'railing', blocksCamera: false },
+        { id: `geo_rail_w_${f}`, minX: stairMinX - 0.18, maxX: stairMinX - 0.04, minY: fy, maxY: fy + 1.05, minZ: stairMinZ, maxZ: stairMaxZ, color: 0x991b1b, kind: 'railing', blocksCamera: false },
+        { id: `geo_rail_s_${f}`, minX: stairMinX - 0.1, maxX: stairMaxX + 0.1, minY: fy, maxY: fy + 1.05, minZ: stairMaxZ + 0.04, maxZ: stairMaxZ + 0.18, color: 0x991b1b, kind: 'railing', blocksCamera: false },
       );
-      lights.push({ x: -2.0, y: fy + 3.25, z: 0, color: 0xa7f3d0, intensity: 2.5, distance: 15 });
+      lights.push({ x: -2.0, y: fy + 3.25, z: 0, color: 0xfef3c7, intensity: 2.6, distance: 16 });
     }
     if (f === 2) {
-      furniture.push(
-        { id: 'geo_f2_lab', kind: 'workbench', x: -4.2, y: fy, z: -2.2, rotY: 0, width: 3.8, height: 0.96, depth: 1.05, primaryColor: 0x1c1917, accentColor: 0x2dd4bf },
-        { id: 'geo_f2_rack', kind: 'shelf_rack', x: -6.8, y: fy, z: 1.8, rotY: Math.PI * 0.5, width: 1.0, height: 2.0, depth: 3.0, primaryColor: 0x44403c, accentColor: 0xfbbf24 },
-      );
+      if (isCaveHouse) {
+        furniture.push(
+          { id: `${buildingId}_f2_bed`, kind: 'bed', x: -4.2, y: fy, z: -2.2, rotY: 0, width: 2.0, height: 0.95, depth: 2.2, primaryColor: 0x7c2d12, accentColor: 0xfef3c7 },
+          { id: `${buildingId}_f2_tea`, kind: 'coffee_table', x: -0.6, y: fy, z: 1.6, rotY: 0, width: 1.8, height: 0.52, depth: 1.0, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
+        );
+      } else {
+        furniture.push(
+          { id: `${buildingId}_f2_tea`, kind: 'dining_table', x: -4.2, y: fy, z: -2.2, rotY: 0, width: 3.4, height: 0.85, depth: 1.2, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
+          { id: `${buildingId}_f2_rack`, kind: 'shelf_rack', x: -6.8, y: fy, z: 1.8, rotY: Math.PI * 0.5, width: 1.0, height: 2.0, depth: 3.0, primaryColor: 0x451a03, accentColor: 0xd97706 },
+          { id: `${buildingId}_f2_bed`, kind: 'bed', x: 0.4, y: fy, z: 3.2, rotY: 0, width: 2.0, height: 0.95, depth: 2.1, primaryColor: 0x991b1b, accentColor: 0xfef3c7 },
+        );
+      }
     } else if (f === 3) {
       furniture.push(
-        { id: 'geo_f3_conf', kind: 'conference_table', x: -3.4, y: fy, z: 0, rotY: 0, width: 3.6, height: 0.84, depth: 1.6, primaryColor: 0x451a03, accentColor: 0x10b981 },
+        { id: `${buildingId}_f3_conf`, kind: 'conference_table', x: -3.4, y: fy, z: 0, rotY: 0, width: 3.6, height: 0.84, depth: 1.6, primaryColor: 0x451a03, accentColor: 0xd97706 },
+        { id: `${buildingId}_f3_sofa`, kind: 'sofa', x: 0.5, y: fy, z: -4.2, rotY: 0, width: 2.6, height: 0.9, depth: 0.95, primaryColor: 0x7c2d12, accentColor: 0xd97706 },
       );
     }
-    if (f < 3) {
+    if (f < floorsCount) {
       staircases.push({
         id: `geo_st_${f}`,
         fromFloor: f,
         toFloor: f + 1,
-        minX: 4.5,
-        maxX: 7.5,
-        minZ: -3.2,
-        maxZ: 3.2,
+        minX: stairMinX,
+        maxX: stairMaxX,
+        minZ: stairMinZ,
+        maxZ: stairMaxZ,
         yStart: fy,
         yEnd: ceilY,
         axis: 'z',
@@ -3625,7 +3708,7 @@ function buildGeoLab(
     name,
     category: 'business',
     subtype: 'geo_lab',
-    floorsCount: 3,
+    floorsCount,
     bounds: { minX, maxX, minZ, maxZ },
     spawn: { x: 0, y: 0, z: maxZ - 2.05, yaw: 0 },
     floorSlabs,
@@ -3636,8 +3719,8 @@ function buildGeoLab(
     furniture,
     lights,
     ambientColor: 0xfef3c7,
-    wallColor: 0x292524,
-    ceilingColor: 0x1c1917,
+    wallColor: 0x573b26,
+    ceilingColor: 0x3b2416,
     accentColor,
   };
 }
@@ -3734,6 +3817,102 @@ function buildSpaceStation(
     ambientColor: 0xe0f2fe,
     wallColor: 0xf1f5f9,
     ceilingColor: 0xf8fafc,
+    accentColor,
+  };
+}
+
+function buildAquaPalace(
+  buildingId: string,
+  name: string,
+  accentColor: number,
+): InteriorBlueprint {
+  const minX = -9.0;
+  const maxX = 9.0;
+  const minZ = -7.0;
+  const maxZ = 7.0;
+  const FLOOR_H = 3.6;
+  const walls: InteriorWallBox[] = [];
+  const floorSlabs: InteriorFloorSlab[] = [];
+  const staircases: InteriorStaircase[] = [];
+  const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 2.4, 2.7, maxZ, 'glass', accentColor)];
+  const furniture: InteriorFurnitureProp[] = [
+    { id: 'aq_rec', kind: 'reception_desk', x: -2.6, y: 0, z: -2.4, rotY: 0, width: 4.0, height: 1.06, depth: 0.95, primaryColor: 0x0c4a6e, accentColor },
+    { id: 'aq_disp1', kind: 'display_case', x: -5.2, y: 0, z: 2.2, rotY: 0, width: 2.9, height: 1.38, depth: 0.9, primaryColor: 0x164e63, accentColor: 0x22d3ee },
+    { id: 'aq_disp2', kind: 'display_case', x: 1.4, y: 0, z: -4.4, rotY: 0, width: 3.1, height: 1.38, depth: 0.9, primaryColor: 0x164e63, accentColor: 0x2dd4bf },
+  ];
+  const lights: InteriorLightSpec[] = [
+    { x: -1.6, y: 3.25, z: 0.2, color: 0xa5f3fc, intensity: 2.9, distance: 18 },
+  ];
+
+  for (let f = 1; f <= 3; f++) {
+    const fy = Number(((f - 1) * FLOOR_H).toFixed(2));
+    const ceilY = Number((fy + FLOOR_H).toFixed(2));
+    addPerimeterBox(walls, `aq_f${f}`, minX, maxX, minZ, maxZ, fy, ceilY, 0x134e4a, f === 1 ? 2.4 : 0, 2.7, true, true);
+    floorSlabs.push({
+      id: `aq_fl_${f}`,
+      floorNumber: f,
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      y: fy,
+      ceilingY: ceilY,
+      surface: 'tile',
+    });
+    if (f >= 2) {
+      carveFloorSlabsHole(floorSlabs, f, 4.6, 8.0, -3.5, 3.5);
+      walls.push(
+        { id: `aq_rail_w_${f}`, minX: 4.52, maxX: 4.66, minY: fy, maxY: fy + 1.05, minZ: -3.5, maxZ: 3.5, color: accentColor, kind: 'railing', blocksCamera: false },
+        { id: `aq_rail_s_${f}`, minX: 4.6, maxX: 8.0, minY: fy, maxY: fy + 1.05, minZ: 3.44, maxZ: 3.58, color: accentColor, kind: 'railing', blocksCamera: false },
+      );
+      lights.push({ x: -2.0, y: fy + 3.25, z: 0, color: 0x67e8f9, intensity: 2.7, distance: 17 });
+    }
+    if (f === 2) {
+      furniture.push(
+        { id: 'aq_f2_wb', kind: 'workbench', x: -4.4, y: fy, z: -2.2, rotY: 0, width: 3.8, height: 0.96, depth: 1.05, primaryColor: 0x0f172a, accentColor: 0x38bdf8 },
+        { id: 'aq_f2_sofa', kind: 'sofa', x: -2.4, y: fy, z: 2.2, rotY: Math.PI, width: 2.8, height: 0.9, depth: 0.95, primaryColor: 0x0284c7 },
+      );
+    } else if (f === 3) {
+      furniture.push(
+        { id: 'aq_f3_conf', kind: 'conference_table', x: -3.4, y: fy, z: 0, rotY: 0, width: 4.0, height: 0.84, depth: 1.65, primaryColor: 0xecfeff, accentColor },
+      );
+    }
+    if (f < 3) {
+      staircases.push({
+        id: `aq_st_${f}`,
+        fromFloor: f,
+        toFloor: f + 1,
+        minX: 4.7,
+        maxX: 7.9,
+        minZ: -3.4,
+        maxZ: 3.4,
+        yStart: fy,
+        yEnd: ceilY,
+        axis: 'z',
+        direction: -1,
+      });
+    }
+  }
+
+  return {
+    id: `int_${buildingId}`,
+    buildingId,
+    name,
+    category: 'business',
+    subtype: 'aqua_palace',
+    floorsCount: 3,
+    bounds: { minX, maxX, minZ, maxZ },
+    spawn: { x: 0, y: 0, z: maxZ - 2.05, yaw: 0 },
+    floorSlabs,
+    staircases,
+    elevators: [],
+    walls,
+    doors,
+    furniture,
+    lights,
+    ambientColor: 0xcffafe,
+    wallColor: 0x0e7490,
+    ceilingColor: 0x083344,
     accentColor,
   };
 }
@@ -4612,6 +4791,7 @@ function getBasementAndElevLayout(bp: InteriorBlueprint): BasementAndElevLayout 
     case 'university':
     case 'geo_lab':
     case 'space_station':
+    case 'aqua_palace':
       return {
         baseMinX: bounds.minX,
         baseMaxX: bounds.maxX,
@@ -5195,6 +5375,9 @@ export function createInteriorBlueprintForEntrance(
     case 'geo_lab':
       bp = buildGeoLab(buildingId, name, accentColor);
       break;
+    case 'aqua_palace':
+      bp = buildAquaPalace(buildingId, name, accentColor);
+      break;
     case 'space_station':
       bp = buildSpaceStation(buildingId, name, accentColor);
       break;
@@ -5222,5 +5405,6 @@ export const ALL_BUILDING_SUBTYPES: BuildingSubtype[] = [
   'university',
   'zoo_oceanarium',
   'geo_lab',
+  'aqua_palace',
   'space_station',
 ];

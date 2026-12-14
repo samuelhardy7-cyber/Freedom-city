@@ -466,9 +466,9 @@ export function buildCityScene(
     group.add(hill);
   }
 
-  // Distant Harbor Lighthouse (clear of tunnel_east_emerald corridor at z = -42)
+  // Distant Harbor Lighthouse (clear of tunnel_east_emerald corridor and Geo Terminal plaza)
   const lhGroup = new THREE.Group();
-  lhGroup.position.set(170, -0.4, -72);
+  lhGroup.position.set(188, -0.4, -68);
   const lhSubBase = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(8.5, 13.5, 14.0, 10)),
     underwaterRockWallMat,
@@ -922,7 +922,8 @@ export function buildCityScene(
 
   // Bay Ocean Ships (Cargo Freighter near Harbor + 3 Animated Coastal Sailboats, positioned clear of bridges)
   const cargoShip = new THREE.Group();
-  cargoShip.position.set(148, -0.1, -60);
+  cargoShip.position.set(188, -0.1, -30);
+  cargoShip.rotation.y = Math.PI * 0.5;
   const hullMesh = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(10.5, 4.0, 36)),
     trackMat(new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.7 })),

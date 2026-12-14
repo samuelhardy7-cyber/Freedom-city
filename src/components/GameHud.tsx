@@ -412,9 +412,11 @@ export const GameHud: FC<GameHudProps> = ({
                       ? interiorCategoryLabel
                       : snapshot.worldRealm === 'underground'
                         ? 'Bawah Tanah'
-                        : snapshot.worldRealm === 'space'
-                          ? 'Luar Angkasa'
-                          : (snapshot.cityName ?? 'Liberty Metro')}
+                        : snapshot.worldRealm === 'underwater'
+                          ? 'Bawah Laut'
+                          : snapshot.worldRealm === 'space'
+                            ? 'Luar Angkasa'
+                            : (snapshot.cityName ?? 'Liberty Metro')}
               </span>
               <span className="inline-flex items-center gap-1 text-[9.5px] sm:text-[11px] font-mono-hud text-slate-300 shrink-0">
                 {renderWeatherIcon(snapshot.weather, 'w-3 h-3 shrink-0')}

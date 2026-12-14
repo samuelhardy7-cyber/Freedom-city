@@ -57,6 +57,9 @@ const VALID_VEHICLES: VehicleKind[] = [
   'taxi',
   'box_truck',
   'muscle',
+  'carriage',
+  'rickshaw',
+  'oxcart',
 ];
 const VALID_OUTFITS: OutfitId[] = ['street_runner', 'urban_hoodie', 'metro_blazer', 'coast_polo'];
 const VALID_ACCESSORIES: AccessoryId[] = ['none', 'backpack', 'cap', 'shades', 'cap_backpack'];
@@ -80,6 +83,7 @@ const VALID_DISTRICTS: DistrictId[] = [
   'island_expansion',
   'airport',
   'bridge',
+  'underground_city',
 ];
 
 function clampInt(val: unknown, min: number, max: number, fallback: number): number {

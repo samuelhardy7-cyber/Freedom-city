@@ -48,6 +48,7 @@ import { getZooEnclosureColliders } from './zooSystem.ts';
 import {
   getUndergroundCityColliders,
   getUndergroundCityGroundAt,
+  getUndergroundZoneLabelAt,
   isInsideUndergroundCity,
   isOnGeoSurfacePortalPlaza,
   UNDERGROUND_CITY_BOUNDS,
@@ -65,6 +66,16 @@ import {
   SPACE_CITY_BUILDINGS,
   SPACE_CITY_LANDMARKS,
 } from './spaceCity.ts';
+import {
+  getUnderwaterCityColliders,
+  getUnderwaterCityGroundAt,
+  isInsideUnderwaterCity,
+  isInUnderwaterCityCanalWater,
+  isOnAquaSurfacePortalPlaza,
+  UNDERWATER_CITY_BOUNDS,
+  UNDERWATER_CITY_BUILDINGS,
+  UNDERWATER_CITY_LANDMARKS,
+} from './underwaterCity.ts';
 
 export const DISTRICT_LABELS: Record<DistrictId, string> = {
   downtown: 'Downtown Core',
@@ -83,7 +94,8 @@ export const DISTRICT_LABELS: Record<DistrictId, string> = {
   island_expansion: 'Pulau Ekspansi Kota',
   new_island_military: 'Pangkalan Militer Garuda',
   new_island_campus: 'Kawasan Pendidikan & Universitas',
-  underground_city: 'Kota Bawah Tanah Geo-Kristal',
+  underground_city: 'Desa Bawah Tanah Tradisional Cina',
+  underwater_city: 'Kota Bawah Laut Samudra',
   spaceport: 'Kosmodrom Nusantara (Landasan Roket)',
   space_city: 'Koloni Orbit Antariksa Nusantara',
   airport: 'International Airport',
@@ -1181,8 +1193,8 @@ function createCityLayout(): CityLayout {
     }
   }
 
-  // Harbor Industrial Wharf Streetlamps (x = 91.5, z = -76, -50, -14; clear of Ferry Terminal Plaza at z = -25..-17)
-  for (const z of [-76, -50, -14]) {
+  // Harbor Industrial Wharf Streetlamps (x = 91.5, z = -71.5, -50, -14; clear of Geo Bridge corridor z=-80 and Ferry Terminal z=-25..-17)
+  for (const z of [-71.5, -50, -14]) {
     lamps.push({ x: 91.5, y: SIDEWALK_HEIGHT, z, rotY: -Math.PI * 0.5 });
     pushCollider(colliders, `port_lamp_${z}`, 91.5, z, 0.4, 0.4, 0, 5.0, 'prop', false);
   }
@@ -1281,8 +1293,16 @@ function createCityLayout(): CityLayout {
       z: -66.0,
       rotY: 0,
       kind: 'highway_dir',
-      label: '→ TERMINAL KOTA BAWAH TANAH GEO-KRISTAL',
-      sublabel: 'JEMBATAN DERMAGA UTARA Z=-80 KE KAPSUL EKSPRE (-168M)',
+      label: '→ GERBANG DESA BAWAH TANAH TRADISIONAL',
+      sublabel: 'JEMBATAN UTARA Z=-80 KE KATROL DESA (-168M · 8 KOTA)',
+    },
+    {
+      x: 42,
+      z: 74.0,
+      rotY: 0,
+      kind: 'highway_dir',
+      label: '↓ KOTA BAWAH LAUT SAMUDRA NUSANTARA',
+      sublabel: 'JEMBATAN OVERPASS X=42 KE LIFT BATISFER (-232M)',
     },
     {
       x: 42,
@@ -2052,17 +2072,31 @@ function createCityLayout(): CityLayout {
     },
     {
       id: 'bridge_liberty_geoportal',
-      name: 'Jembatan Terminal Geo-Kristal',
+      name: 'Jembatan Gerbang Desa Tradisional',
       axis: 'x',
-      start: 103.5,
-      end: 130,
+      start: 103.0,
+      end: 130.5,
       crossCenter: -80,
-      roadWidth: 6,
+      roadWidth: 8,
       sidewalkWidth: 1.5,
-      rampLength: 6,
-      deckHeight: 2.2,
+      rampLength: 8,
+      deckHeight: 1.1,
       towerPositions: [112, 122],
-      cableColor: 0x10b981,
+      cableColor: 0xd97706,
+    },
+    {
+      id: 'bridge_liberty_aquaportal',
+      name: 'Jembatan Terminal Samudra Nusantara',
+      axis: 'z',
+      start: 86,
+      end: 130,
+      crossCenter: 42,
+      roadWidth: 8,
+      sidewalkWidth: 1.5,
+      rampLength: 10,
+      deckHeight: 5.8,
+      towerPositions: [104, 120],
+      cableColor: 0x0ea5e9,
     },
     {
       id: 'bridge_minang_spaceport',
@@ -4715,8 +4749,8 @@ function createCityLayout(): CityLayout {
   // City 1 East coast: wharf (z -85..-14), East bridge opening (z -7..7), open ocean beach & pier (z 7..94)
   pushCollider(colliders, 'sea_c1_e_top', 95.3, -90.5, 0.8, 9.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_e_mid', 95.3, -10.5, 0.8, 6.5, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c1_wharf_e_top', 103.3, -85.25, 0.8, 1.5, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c1_wharf_e_n', 103.3, -50.25, 0.8, 50.5, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c1_wharf_e_top', 103.3, -85.75, 0.8, 1.0, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c1_wharf_e_n', 103.3, -49.5, 0.8, 49.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_wharf_e_s', 103.3, -15.5, 0.8, 3.0, 0, 4, 'barrier', false);
   // Harbor Ferry Terminal Concierge Pavilion on Liberty Wharf (clear of roads, crane & containers)
   pushCollider(colliders, 'harbor_ferry_terminal', 96.4, -21.0, 5.4, 8.6, SIDEWALK_HEIGHT, SIDEWALK_HEIGHT + 5.2, 'building', true);
@@ -4724,12 +4758,13 @@ function createCityLayout(): CityLayout {
   pushCollider(colliders, 'sea_c1_n_e', 51.0, -95.2, 87.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_n_w1', -43.0, -95.2, 71.5, 0.8, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_n_w2', -92.0, -95.2, 6.0, 0.8, 0, 4, 'barrier', false);
-  // City 1 West & South coast (West split around z=-7..7 for Bridge and z=78.5..85.5 for Zoo Overpass; South split around x=-7..7)
+  // City 1 West & South coast (West split around z=-7..7 for Bridge and z=78.5..85.5 for Zoo Overpass; South split around x=-7..7 and x=35..49 for Samudra Bridge)
   pushCollider(colliders, 'sea_c1_w_n', -95.5, -51.25, 0.8, 88.5, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_w_s1', -95.5, 42.75, 0.8, 71.5, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_w_s2', -95.5, 90.5, 0.8, 10.0, 0, 4, 'barrier', false);
   pushCollider(colliders, 'sea_c1_s_w', -51.25, 95.2, 88.5, 0.8, 0, 4, 'barrier', false);
-  pushCollider(colliders, 'sea_c1_s_e', 57.5, 95.2, 101.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c1_s_e1', 21.0, 95.2, 28.0, 0.8, 0, 4, 'barrier', false);
+  pushCollider(colliders, 'sea_c1_s_e2', 78.5, 95.2, 59.0, 0.8, 0, 4, 'barrier', false);
 
   // City 2 (Emerald Bay) perimeter seawalls (open at East Bridge z=-7..7, Marina Ramp z=22..44, East Airport x=382 z=-5..5, North & South Bridges x=277..291)
   pushCollider(colliders, 'sea_c2_w_n', 233.0, -51.0, 0.8, 87.0, 0, 4, 'barrier', false);
@@ -4949,6 +4984,7 @@ function createCityLayout(): CityLayout {
     { id: 'lm_school_complex', label: 'Sekolah SD·SMP·SMA Nusantara', shortCode: 'SCH', district: 'new_island_campus', x: -308, z: 169, color: '#facc15' },
     { id: 'lm_university', label: 'Universitas Cendekia Nusantara', shortCode: 'UNI', district: 'new_island_campus', x: -311.5, z: 209, color: '#3b82f6' },
     ...UNDERGROUND_CITY_LANDMARKS,
+    ...UNDERWATER_CITY_LANDMARKS,
     ...SPACE_CITY_LANDMARKS,
   );
 
@@ -5311,11 +5347,20 @@ function createCityLayout(): CityLayout {
     });
   }
 
-  // Register Underground City (Geo-Kristal -168m), Kosmodrom Nusantara, & Orbital Space Colony entrances + colliders
-  for (const b of [...UNDERGROUND_CITY_BUILDINGS, ...KOSMODROM_BUILDINGS, ...SPACE_CITY_BUILDINGS]) {
+  // Register Underground City (-168m), Underwater City (-232m), Kosmodrom, & Orbital Space Colony entrances + colliders
+  for (const b of [
+    ...UNDERGROUND_CITY_BUILDINGS,
+    ...UNDERWATER_CITY_BUILDINGS,
+    ...KOSMODROM_BUILDINGS,
+    ...SPACE_CITY_BUILDINGS,
+  ]) {
     entrances.push(b.entrance);
   }
-  colliders.push(...getUndergroundCityColliders(), ...getSpaceCityColliders());
+  colliders.push(
+    ...getUndergroundCityColliders(),
+    ...getUnderwaterCityColliders(),
+    ...getSpaceCityColliders(),
+  );
 
   // =========================================================================
   // PULAU CENDEKIA & PERTAHANAN (MILITARY BASE + SD/SMP/SMA + UNIVERSITAS)
@@ -6046,7 +6091,7 @@ export function isOverDryLand(
       return true;
     }
   }
-  if (isOnGeoSurfacePortalPlaza(x, z, 0) || isOnKosmodromPad(x, z, 0)) {
+  if (isOnGeoSurfacePortalPlaza(x, z, 0) || isOnAquaSurfacePortalPlaza(x, z, 0) || isOnKosmodromPad(x, z, 0)) {
     return true;
   }
   if (isPointOverExpandedDryLand(x, z)) return true;
@@ -6087,13 +6132,26 @@ export function getWaterInfoAt(
   if (isInsideSpaceCity(x, referenceY, z) || referenceY >= 120) {
     return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
   }
-  if (isInsideDrySubterraneanSpace(x, referenceY, z)) {
+  if (isInsideUnderwaterCity(x, referenceY, z)) {
+    if (isInUnderwaterCityCanalWater(x, z, referenceY)) {
+      const depth = Math.max(0, UNDERWATER_CITY_BOUNDS.canalWaterY - UNDERWATER_CITY_BOUNDS.canalBedY);
+      return {
+        inWater: true,
+        isSubmerged: referenceY < UNDERWATER_CITY_BOUNDS.canalWaterY - 0.85,
+        waterSurfaceY: UNDERWATER_CITY_BOUNDS.canalWaterY,
+        seabedY: UNDERWATER_CITY_BOUNDS.canalBedY,
+        depth,
+      };
+    }
+    return { inWater: false, isSubmerged: false, waterSurfaceY: UNDERWATER_CITY_BOUNDS.canalWaterY, seabedY: UNDERWATER_CITY_BOUNDS.canalBedY, depth: 0 };
+  }
+  if (isInsideDrySubterraneanSpace(x, referenceY, z) || isInsideUndergroundCity(x, referenceY, z)) {
     return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
   }
   if (isOnBridgeSurface(x, z, referenceY, layout)) {
     return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
   }
-  if (isOnGeoSurfacePortalPlaza(x, z, referenceY) || isOnKosmodromPad(x, z, referenceY)) {
+  if (isOnGeoSurfacePortalPlaza(x, z, referenceY) || isOnAquaSurfacePortalPlaza(x, z, referenceY) || isOnKosmodromPad(x, z, referenceY)) {
     return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
   }
   // Standing on pier / wharf / harbor ferry pontoon / dry beach / city islands above water
@@ -6200,6 +6258,21 @@ export function getGroundHeightAt(
     }
   }
 
+  // Deep Realms (-168m Traditional Village, -232m Underwater Biodome, +440m Space Colony)
+  // Evaluate BEFORE shallower (-11m) road/MRT/mall levels so deep intercity tunnels never snap up.
+  const geoCityGround = getUndergroundCityGroundAt(x, z, currentY);
+  if (geoCityGround.onGeoGround) {
+    return geoCityGround.y;
+  }
+  const aquaCityGround = getUnderwaterCityGroundAt(x, z, currentY);
+  if (aquaCityGround.onAquaGround) {
+    return aquaCityGround.y;
+  }
+  const spaceGround = getSpaceCityGroundAt(x, z, currentY);
+  if (spaceGround.onSpaceGround) {
+    return spaceGround.y;
+  }
+
   // Underground/Underwater Expressway Road Tunnels + MRT Underground Platforms + LRT Elevated Platforms
   const tunnelGround = getRoadTunnelGroundAt(x, z, currentY);
   if (tunnelGround.onTunnel) {
@@ -6212,14 +6285,6 @@ export function getGroundHeightAt(
   const ugMallGround = getUndergroundMallGroundAt(x, z, currentY);
   if (ugMallGround.onMallFloor) {
     return ugMallGround.y;
-  }
-  const geoCityGround = getUndergroundCityGroundAt(x, z, currentY);
-  if (geoCityGround.onGeoGround) {
-    return geoCityGround.y;
-  }
-  const spaceGround = getSpaceCityGroundAt(x, z, currentY);
-  if (spaceGround.onSpaceGround) {
-    return spaceGround.y;
   }
   const lrtPlatform = getLrtStationPlatformGroundAt(x, z, currentY);
   if (lrtPlatform.onPlatform) {
@@ -6302,8 +6367,11 @@ export function getDistrictAt(
   layout: CityLayout = CITY_LAYOUT,
   currentY = 0,
 ): { id: DistrictId; name: string } {
+  if (isInsideUnderwaterCity(x, currentY, z) || currentY <= -185) {
+    return { id: 'underwater_city', name: DISTRICT_LABELS.underwater_city };
+  }
   if (isInsideUndergroundCity(x, currentY, z)) {
-    return { id: 'underground_city', name: DISTRICT_LABELS.underground_city };
+    return { id: 'underground_city', name: getUndergroundZoneLabelAt(x, z) };
   }
   if (isInsideSpaceCity(x, currentY, z) || currentY >= 380) {
     return { id: 'space_city', name: DISTRICT_LABELS.space_city };
@@ -6312,7 +6380,10 @@ export function getDistrictAt(
     return { id: 'spaceport', name: DISTRICT_LABELS.spaceport };
   }
   if (isOnGeoSurfacePortalPlaza(x, z, currentY)) {
-    return { id: 'underground_city', name: 'Terminal Kota Bawah Tanah Geo-Kristal' };
+    return { id: 'underground_city', name: 'Gerbang Katrol Desa Bawah Tanah' };
+  }
+  if (isOnAquaSurfacePortalPlaza(x, z, currentY)) {
+    return { id: 'underwater_city', name: 'Terminal Kota Bawah Laut Samudra' };
   }
 
   for (const br of layout.bridges) {
@@ -6657,13 +6728,15 @@ export function raycastCameraCollision(
   if (bestT < 1.0) {
     const pullT = Math.max(0.05, bestT - margin / segLen);
     const minCamY =
-      oy <= -120
-        ? UNDERGROUND_CITY_BOUNDS.floorY + 0.45
-        : oy >= 420
-          ? SPACE_CITY_BOUNDS.floorY + 0.45
-          : oy < WATER_SURFACE_Y
-            ? OCEAN_SEABED_Y + 0.45
-            : 0.65;
+      oy <= -185
+        ? UNDERWATER_CITY_BOUNDS.canalBedY + 0.45
+        : oy <= -120
+          ? UNDERGROUND_CITY_BOUNDS.floorY + 0.45
+          : oy >= 420
+            ? SPACE_CITY_BOUNDS.floorY + 0.45
+            : oy < WATER_SURFACE_Y
+              ? OCEAN_SEABED_Y + 0.45
+              : 0.65;
     const clampedTunnel = clampTunnelCamera(
       ox,
       oy,

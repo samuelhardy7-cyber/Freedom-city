@@ -22,6 +22,7 @@ export type DistrictId =
   | 'new_island_military'
   | 'new_island_campus'
   | 'underground_city'
+  | 'underwater_city'
   | 'spaceport'
   | 'space_city'
   | 'airport'
@@ -52,7 +53,10 @@ export type VehicleKind =
   | 'military_humvee'
   | 'military_truck'
   | 'prop_plane'
-  | 'fighter_jet';
+  | 'fighter_jet'
+  | 'carriage'
+  | 'rickshaw'
+  | 'oxcart';
 
 export type PlayerControlMode = 'on_foot' | 'entering' | 'driving' | 'exiting' | 'flying';
 
@@ -117,6 +121,7 @@ export type BuildingSubtype =
   | 'university'
   | 'zoo_oceanarium'
   | 'geo_lab'
+  | 'aqua_palace'
   | 'space_station';
 
 export interface BuildingEntranceSpec {
@@ -164,6 +169,7 @@ export interface BuildingSpec {
     | 'university'
     | 'zoo_oceanarium'
     | 'geo_lab'
+    | 'aqua_palace'
     | 'space_station';
   primaryColor: number;
   accentColor: number;
@@ -1104,7 +1110,7 @@ export interface HudSnapshot {
   playerMode: PlayerControlMode;
   currentVehicleKind: VehicleKind | null;
   currentVehicleLabel: string | null;
-  worldRealm?: 'surface' | 'underground' | 'space';
+  worldRealm?: 'surface' | 'underground' | 'underwater' | 'space';
   activeRocketFlight?: {
     direction: 'launch' | 'return';
     altitudeM: number;
@@ -1135,6 +1141,7 @@ export interface HudSnapshot {
       | 'transit_board'
       | 'mall_portal'
       | 'underground_portal'
+      | 'underwater_portal'
       | 'rocket_launch'
       | 'space_return'
       | 'billboard'

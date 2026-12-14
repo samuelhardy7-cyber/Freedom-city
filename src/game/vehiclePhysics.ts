@@ -18,6 +18,7 @@ import type {
 import { resolveSpaceCityCollision } from './spaceCity';
 import { VEHICLE_SPECS } from './vehicleData';
 import { resolveUndergroundCityCollision } from './undergroundCity';
+import { resolveUnderwaterCityCollision, UNDERWATER_CITY_BOUNDS } from './underwaterCity';
 import {
   CITY_LAYOUT,
   getGroundHeightAt,
@@ -93,6 +94,21 @@ export function resolveVehicleWorldCollision(
       const mag = Math.hypot(dx, dz);
       vehicle.x = spaceEdge.x;
       vehicle.z = spaceEdge.z;
+      if (mag > 1e-5) {
+        totalHitNormalX += dx / mag;
+        totalHitNormalZ += dz / mag;
+      }
+    }
+  } else if (vehicle.y <= -185) {
+    const hullPad = Math.max(circleRadius, spec.length * 0.45);
+    const aquaEdge = resolveUnderwaterCityCollision(vehicle.x, vehicle.y, vehicle.z, hullPad);
+    if (aquaEdge.collided) {
+      collided = true;
+      const dx = aquaEdge.x - vehicle.x;
+      const dz = aquaEdge.z - vehicle.z;
+      const mag = Math.hypot(dx, dz);
+      vehicle.x = aquaEdge.x;
+      vehicle.z = aquaEdge.z;
       if (mag > 1e-5) {
         totalHitNormalX += dx / mag;
         totalHitNormalZ += dz / mag;
@@ -480,9 +496,13 @@ export function stepPlayerVehiclePhysics(
   const col = resolveVehicleWorldCollision(vehicle, layout);
 
   if (isMarine) {
+    const inAquaCanalDepth = vehicle.y <= UNDERWATER_CITY_BOUNDS.ceilingY + 4;
     // Keep marine vessels in navigable water (prevent beaching onto dry land islands or bridge decks)
-    const waterCheck = getWaterInfoAt(vehicle.x, vehicle.z, WATER_SURFACE_Y - 1.0, layout);
-    if (!waterCheck.inWater || isOverDryLand(vehicle.x, vehicle.z, layout) || waterCheck.depth < 0.85) {
+    const waterCheck = inAquaCanalDepth
+      ? getWaterInfoAt(vehicle.x, vehicle.z, vehicle.y, layout)
+      : getWaterInfoAt(vehicle.x, vehicle.z, WATER_SURFACE_Y - 1.0, layout);
+    const beachedOnSurface = !inAquaCanalDepth && isOverDryLand(vehicle.x, vehicle.z, layout);
+    if (!waterCheck.inWater || beachedOnSurface || waterCheck.depth < 0.85) {
       vehicle.x = prevX;
       vehicle.z = prevZ;
       vehicle.speed *= -0.18;
@@ -629,8 +649,10 @@ export function findSafeVehicleExitPos(
     const wy = computeExitY(wx, wz);
     const res = resolveCircleAABBCollision(wx, wz, 0.45, wy, 1.78, layout);
     const spaceEdge = resolveSpaceCityCollision(res.x, wy, res.z, 0.45);
-    if (!res.collided && !spaceEdge.collided) {
-      return { x: spaceEdge.x, y: wy, z: spaceEdge.z };
+    const ugEdge = resolveUndergroundCityCollision(spaceEdge.x, wy, spaceEdge.z, 0.45);
+    const aquaEdge = resolveUnderwaterCityCollision(ugEdge.x, wy, ugEdge.z, 0.45);
+    if (!res.collided && !spaceEdge.collided && !ugEdge.collided && !aquaEdge.collided) {
+      return { x: aquaEdge.x, y: wy, z: aquaEdge.z };
     }
   }
 
@@ -639,7 +661,9 @@ export function findSafeVehicleExitPos(
   const fallbackY = computeExitY(fallbackX, fallbackZ);
   const res = resolveCircleAABBCollision(fallbackX, fallbackZ, 0.45, fallbackY, 1.78, layout);
   const safeSpace = resolveSpaceCityCollision(res.x, fallbackY, res.z, 0.45);
-  return { x: safeSpace.x, y: computeExitY(safeSpace.x, safeSpace.z), z: safeSpace.z };
+  const safeUg = resolveUndergroundCityCollision(safeSpace.x, fallbackY, safeSpace.z, 0.45);
+  const safeAqua = resolveUnderwaterCityCollision(safeUg.x, fallbackY, safeUg.z, 0.45);
+  return { x: safeAqua.x, y: computeExitY(safeAqua.x, safeAqua.z), z: safeAqua.z };
 }
 
 export function findNearestGaragePortal(

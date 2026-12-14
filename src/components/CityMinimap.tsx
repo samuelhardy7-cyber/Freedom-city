@@ -19,15 +19,27 @@ import {
 } from '../game/undergroundMall';
 import {
   GEO_SURFACE_PORTAL_PLAZA,
-  UNDERGROUND_CITY_BUILDINGS,
   UNDERGROUND_CITY_BOUNDS,
-  UNDERGROUND_CRYSTAL_CLUSTERS,
+  UNDERGROUND_CITY_BUILDINGS,
+  UNDERGROUND_CITY_PORTALS,
+  UNDERGROUND_INTERCITY_TUNNELS,
+  UNDERGROUND_MARKET_STALLS,
+  UNDERGROUND_OUTPOST_PLAZAS,
+  UNDERGROUND_PLANTATIONS,
+  UNDERGROUND_RICE_TERRACES,
+  UNDERGROUND_VILLAGE_GARDENS,
 } from '../game/undergroundCity';
 import {
   KOSMODROM_PAD_BOUNDS,
   SPACE_CITY_BUILDINGS,
   SPACE_CITY_BOUNDS,
 } from '../game/spaceCity';
+import {
+  AQUA_SUB_DOCK_PORTAL,
+  AQUA_SURFACE_PORTAL_PLAZA,
+  UNDERWATER_CITY_BOUNDS,
+  UNDERWATER_CITY_BUILDINGS,
+} from '../game/underwaterCity';
 import { CITY_LAYOUT } from '../game/worldData';
 
 interface CityMinimapProps {
@@ -82,14 +94,16 @@ export const CityMinimap: FC<CityMinimapProps> = ({
 
   const insideMall = isInsideUndergroundMall3D(playerX, playerY, playerZ);
   const mallFloor = insideMall ? getMallFloorIndexAtY(playerY) : null;
-  const activeRealm: 'surface' | 'underground' | 'space' =
+  const activeRealm: 'surface' | 'underground' | 'underwater' | 'space' =
     worldRealm !== 'surface'
       ? worldRealm
-      : playerY <= -120
-        ? 'underground'
-        : playerY >= 120
-          ? 'space'
-          : 'surface';
+      : playerY <= -185
+        ? 'underwater'
+        : playerY <= -120
+          ? 'underground'
+          : playerY >= 120
+            ? 'space'
+            : 'surface';
   const isSubterranean = playerY <= -3.5 && activeRealm === 'surface';
 
   const activeTargetSvg = activeMission
@@ -139,14 +153,16 @@ export const CityMinimap: FC<CityMinimapProps> = ({
           <Compass className="w-3 h-3 text-sky-400 shrink-0" />
           <span className="truncate font-mono uppercase">
             {activeRealm === 'underground'
-              ? 'GEO-KRISTAL'
-              : activeRealm === 'space'
-                ? 'ORBIT ANTARIKSA'
-                : mallFloor
-                  ? `MALL B${mallFloor}`
-                  : isSubterranean
-                    ? 'BAWAH TANAH'
-                    : 'PETA KONSOL'}
+              ? 'DESA BAWAH TANAH'
+              : activeRealm === 'underwater'
+                ? 'SAMUDRA (-232M)'
+                : activeRealm === 'space'
+                  ? 'ORBIT ANTARIKSA'
+                  : mallFloor
+                    ? `MALL B${mallFloor}`
+                    : isSubterranean
+                      ? 'BAWAH TANAH'
+                      : 'PETA KONSOL'}
           </span>
         </span>
         <span className="inline-flex items-center gap-1 text-sky-300 font-mono shrink-0">
@@ -191,6 +207,34 @@ export const CityMinimap: FC<CityMinimapProps> = ({
                     </g>
                   );
                 })}
+                {/* 9 Intercity Subterranean Tunnels (-168m) */}
+                {UNDERGROUND_INTERCITY_TUNNELS.map((t) => (
+                  <rect
+                    key={t.id}
+                    x={toSvgX(t.axis === 'x' ? t.start : t.crossCenter - t.roadWidth * 0.5)}
+                    y={toSvgZ(t.axis === 'x' ? t.crossCenter - t.roadWidth * 0.5 : t.start)}
+                    width={toSvgLen(t.axis === 'x' ? t.end - t.start : t.roadWidth)}
+                    height={toSvgLen(t.axis === 'x' ? t.roadWidth : t.end - t.start)}
+                    fill="#3a281d"
+                    stroke="#d97706"
+                    strokeOpacity="0.6"
+                    strokeWidth="0.45"
+                  />
+                ))}
+                {/* 7 Subterranean Outpost Courtyards */}
+                {UNDERGROUND_OUTPOST_PLAZAS.map((o) => (
+                  <rect
+                    key={o.id}
+                    x={toSvgX(o.minX)}
+                    y={toSvgZ(o.minZ)}
+                    width={toSvgLen(o.maxX - o.minX)}
+                    height={toSvgLen(o.maxZ - o.minZ)}
+                    rx="2"
+                    fill="#2b1b12"
+                    stroke="#f59e0b"
+                    strokeWidth="0.6"
+                  />
+                ))}
                 <rect
                   x={toSvgX(UNDERGROUND_CITY_BOUNDS.minX)}
                   y={toSvgZ(UNDERGROUND_CITY_BOUNDS.minZ)}
@@ -198,27 +242,27 @@ export const CityMinimap: FC<CityMinimapProps> = ({
                   height={toSvgLen(UNDERGROUND_CITY_BOUNDS.maxZ - UNDERGROUND_CITY_BOUNDS.minZ)}
                   rx="4"
                   fill="#241913"
-                  stroke="#f59e0b"
-                  strokeOpacity="0.55"
+                  stroke="#d97706"
+                  strokeOpacity="0.65"
                   strokeWidth="0.8"
                 />
-                {/* Central Crystal Lagoon */}
+                {/* Central Jade Lotus Pond */}
                 <circle
                   cx={toSvgX(UNDERGROUND_CITY_BOUNDS.cx)}
                   cy={toSvgZ(UNDERGROUND_CITY_BOUNDS.cz)}
                   r={toSvgLen(18)}
-                  fill="#0d9488"
+                  fill="#0f766e"
                   fillOpacity="0.72"
-                  stroke="#5eead4"
+                  stroke="#fbbf24"
                   strokeWidth="0.6"
                 />
-                {/* Cross boardwalks */}
+                {/* Cross bridges & cobblestone village loop */}
                 <rect
                   x={toSvgX(UNDERGROUND_CITY_BOUNDS.cx - 4)}
                   y={toSvgZ(UNDERGROUND_CITY_BOUNDS.minZ + 8)}
                   width={toSvgLen(8)}
                   height={toSvgLen(UNDERGROUND_CITY_BOUNDS.maxZ - UNDERGROUND_CITY_BOUNDS.minZ - 16)}
-                  fill="#3b2c22"
+                  fill="#443328"
                   opacity="0.85"
                 />
                 <rect
@@ -226,23 +270,65 @@ export const CityMinimap: FC<CityMinimapProps> = ({
                   y={toSvgZ(UNDERGROUND_CITY_BOUNDS.cz - 4)}
                   width={toSvgLen(UNDERGROUND_CITY_BOUNDS.maxX - UNDERGROUND_CITY_BOUNDS.minX - 16)}
                   height={toSvgLen(8)}
-                  fill="#3b2c22"
+                  fill="#443328"
                   opacity="0.85"
                 />
-                {/* Crystal Clusters */}
-                {UNDERGROUND_CRYSTAL_CLUSTERS.map((cl, idx) => (
-                  <circle
-                    key={`u_crys_${idx}`}
-                    cx={toSvgX(cl.x)}
-                    cy={toSvgZ(cl.z)}
-                    r={toSvgLen(cl.radius * 0.7)}
-                    fill={`#${cl.color.toString(16).padStart(6, '0')}`}
+                {/* 4 Sawah Terasering (Rice Terraces) */}
+                {UNDERGROUND_RICE_TERRACES.map((sw) => (
+                  <rect
+                    key={sw.id}
+                    x={toSvgX(sw.cx - sw.width * 0.5)}
+                    y={toSvgZ(sw.cz - sw.depth * 0.5)}
+                    width={toSvgLen(sw.width)}
+                    height={toSvgLen(sw.depth)}
+                    rx="1"
+                    fill="#365314"
                     fillOpacity="0.82"
+                    stroke="#84cc16"
+                    strokeWidth="0.45"
+                  />
+                ))}
+                {/* 4 Perkebunan Plots */}
+                {UNDERGROUND_PLANTATIONS.map((kb) => (
+                  <rect
+                    key={kb.id}
+                    x={toSvgX(kb.cx - kb.width * 0.5)}
+                    y={toSvgZ(kb.cz - kb.depth * 0.5)}
+                    width={toSvgLen(kb.width)}
+                    height={toSvgLen(kb.depth)}
+                    rx="1"
+                    fill="#14532d"
+                    fillOpacity="0.82"
+                    stroke="#4ade80"
+                    strokeWidth="0.4"
+                  />
+                ))}
+                {/* Market Stalls */}
+                {UNDERGROUND_MARKET_STALLS.map((ms) => (
+                  <circle
+                    key={ms.id}
+                    cx={toSvgX(ms.x)}
+                    cy={toSvgZ(ms.z)}
+                    r={toSvgLen(1.5)}
+                    fill="#dc2626"
+                    stroke="#fef3c7"
+                    strokeWidth="0.25"
+                  />
+                ))}
+                {/* Village Gardens (Waterwheels, Peach Pavilion, Bamboo) */}
+                {UNDERGROUND_VILLAGE_GARDENS.map((vg) => (
+                  <circle
+                    key={vg.id}
+                    cx={toSvgX(vg.x)}
+                    cy={toSvgZ(vg.z)}
+                    r={toSvgLen(vg.radius)}
+                    fill={vg.kind === 'peach_pavilion' ? '#f472b6' : '#3f6212'}
+                    fillOpacity="0.78"
                     stroke="#fef3c7"
                     strokeWidth="0.35"
                   />
                 ))}
-                {/* Underground City Buildings */}
+                {/* Underground Village Buildings */}
                 {UNDERGROUND_CITY_BUILDINGS.map(({ spec: ub }) => (
                   <rect
                     key={ub.id}
@@ -251,17 +337,111 @@ export const CityMinimap: FC<CityMinimapProps> = ({
                     width={toSvgLen(ub.width)}
                     height={toSvgLen(ub.depth)}
                     rx="1"
-                    fill="#334155"
-                    stroke={`#${ub.accentColor.toString(16).padStart(6, '0')}`}
+                    fill="#7c2d12"
+                    stroke="#fbbf24"
+                    strokeWidth="0.65"
+                  />
+                ))}
+                {/* All 8 Subterranean Lift Portals */}
+                {UNDERGROUND_CITY_PORTALS.map((pt) => (
+                  <polygon
+                    key={`ug_pt_${pt.id}`}
+                    points={`${toSvgX(pt.ugX)},${toSvgZ(pt.ugZ) - 3} ${toSvgX(pt.ugX) + 3},${toSvgZ(pt.ugZ)} ${toSvgX(pt.ugX)},${toSvgZ(pt.ugZ) + 3} ${toSvgX(pt.ugX) - 3},${toSvgZ(pt.ugZ)}`}
+                    fill="#dc2626"
+                    stroke="#fde68a"
                     strokeWidth="0.7"
                   />
                 ))}
-                {/* Return Portal Diamond */}
+              </>
+            ) : activeRealm === 'underwater' ? (
+              <>
+                <rect x="0" y="0" width="100" height="100" fill="#031322" />
+                {[-25, 0, 25, 50, 75, 100, 125].map((offset) => {
+                  const worldStep = 50;
+                  const gx = toSvgX(Math.floor(playerX / worldStep) * worldStep + (offset - 50) * 2);
+                  const gz = toSvgZ(Math.floor(playerZ / worldStep) * worldStep + (offset - 50) * 2);
+                  return (
+                    <g key={`aqgrid_${offset}`} opacity="0.22">
+                      <line x1={gx} y1="0" x2={gx} y2="100" stroke="#22d3ee" strokeWidth="0.3" />
+                      <line x1="0" y1={gz} x2="100" y2={gz} stroke="#22d3ee" strokeWidth="0.3" />
+                    </g>
+                  );
+                })}
+                {/* Pressure Glass Biodome Floor & Outer Dome Rim */}
+                <circle
+                  cx={toSvgX(UNDERWATER_CITY_BOUNDS.cx)}
+                  cy={toSvgZ(UNDERWATER_CITY_BOUNDS.cz)}
+                  r={toSvgLen(74)}
+                  fill="#08243b"
+                  stroke="#22d3ee"
+                  strokeOpacity="0.65"
+                  strokeWidth="0.9"
+                />
+                {/* Aqua-Canal Ring */}
+                <circle
+                  cx={toSvgX(UNDERWATER_CITY_BOUNDS.cx)}
+                  cy={toSvgZ(UNDERWATER_CITY_BOUNDS.cz)}
+                  r={toSvgLen(UNDERWATER_CITY_BOUNDS.canalRadius)}
+                  fill="#0284c7"
+                  fillOpacity="0.6"
+                  stroke="#67e8f9"
+                  strokeWidth="0.65"
+                />
+                {/* Hub Island & 4 Causeways */}
+                <circle
+                  cx={toSvgX(UNDERWATER_CITY_BOUNDS.cx)}
+                  cy={toSvgZ(UNDERWATER_CITY_BOUNDS.cz)}
+                  r={toSvgLen(UNDERWATER_CITY_BOUNDS.hubIslandRadius)}
+                  fill="#0f324d"
+                  stroke="#38bdf8"
+                  strokeWidth="0.45"
+                />
+                <rect
+                  x={toSvgX(UNDERWATER_CITY_BOUNDS.cx - 4.4)}
+                  y={toSvgZ(UNDERWATER_CITY_BOUNDS.minZ + 10)}
+                  width={toSvgLen(8.8)}
+                  height={toSvgLen(UNDERWATER_CITY_BOUNDS.maxZ - UNDERWATER_CITY_BOUNDS.minZ - 20)}
+                  fill="#164e63"
+                  opacity="0.88"
+                />
+                <rect
+                  x={toSvgX(UNDERWATER_CITY_BOUNDS.minX + 10)}
+                  y={toSvgZ(UNDERWATER_CITY_BOUNDS.cz - 4.4)}
+                  width={toSvgLen(UNDERWATER_CITY_BOUNDS.maxX - UNDERWATER_CITY_BOUNDS.minX - 20)}
+                  height={toSvgLen(8.8)}
+                  fill="#164e63"
+                  opacity="0.88"
+                />
+                {/* Underwater Buildings */}
+                {UNDERWATER_CITY_BUILDINGS.map(({ spec: ab }) => (
+                  <rect
+                    key={ab.id}
+                    x={toSvgX(ab.x - ab.width * 0.5)}
+                    y={toSvgZ(ab.z - ab.depth * 0.5)}
+                    width={toSvgLen(ab.width)}
+                    height={toSvgLen(ab.depth)}
+                    rx="1.2"
+                    fill="#0c4a6e"
+                    stroke={`#${ab.accentColor.toString(16).padStart(6, '0')}`}
+                    strokeWidth="0.75"
+                  />
+                ))}
+                {/* Bathysphere Lift Diamond */}
                 <polygon
-                  points={`${toSvgX(152)},${toSvgZ(-80) - 3.2} ${toSvgX(152) + 3.2},${toSvgZ(-80)} ${toSvgX(152)},${toSvgZ(-80) + 3.2} ${toSvgX(152) - 3.2},${toSvgZ(-80)}`}
-                  fill="#10b981"
-                  stroke="#fef3c7"
+                  points={`${toSvgX(UNDERWATER_CITY_BOUNDS.portalX)},${toSvgZ(UNDERWATER_CITY_BOUNDS.portalZ) - 3.2} ${toSvgX(UNDERWATER_CITY_BOUNDS.portalX) + 3.2},${toSvgZ(UNDERWATER_CITY_BOUNDS.portalZ)} ${toSvgX(UNDERWATER_CITY_BOUNDS.portalX)},${toSvgZ(UNDERWATER_CITY_BOUNDS.portalZ) + 3.2} ${toSvgX(UNDERWATER_CITY_BOUNDS.portalX) - 3.2},${toSvgZ(UNDERWATER_CITY_BOUNDS.portalZ)}`}
+                  fill="#06b6d4"
+                  stroke="#cffafe"
                   strokeWidth="0.7"
+                />
+                {/* Submarine Canal Lock Marker */}
+                <circle
+                  cx={toSvgX(UNDERWATER_CITY_BOUNDS.subCanalSpawnX)}
+                  cy={toSvgZ(UNDERWATER_CITY_BOUNDS.subCanalSpawnZ)}
+                  r={toSvgLen(5)}
+                  fill="#f59e0b"
+                  fillOpacity="0.45"
+                  stroke="#fde68a"
+                  strokeWidth="0.65"
                 />
               </>
             ) : activeRealm === 'space' ? (
@@ -849,14 +1029,14 @@ export const CityMinimap: FC<CityMinimapProps> = ({
               );
             })}
 
-            {/* Geo-Kristal Surface Portal Plaza & Liberty East Bridge */}
+            {/* Traditional Village Surface Courtyard Plaza, Bridge & All 8 City Lift Portals */}
             <rect
               x={toSvgX(103.5)}
               y={toSvgZ(-85)}
               width={toSvgLen(26.5)}
               height={toSvgLen(10)}
-              fill="#334155"
-              stroke="#34d399"
+              fill="#57534e"
+              stroke="#d97706"
               strokeWidth="0.4"
             />
             <rect
@@ -865,9 +1045,51 @@ export const CityMinimap: FC<CityMinimapProps> = ({
               width={toSvgLen(GEO_SURFACE_PORTAL_PLAZA.maxX - GEO_SURFACE_PORTAL_PLAZA.minX)}
               height={toSvgLen(GEO_SURFACE_PORTAL_PLAZA.maxZ - GEO_SURFACE_PORTAL_PLAZA.minZ)}
               rx="1.8"
-              fill="#115e59"
-              stroke="#34d399"
+              fill="#7c2d12"
+              stroke="#f59e0b"
               strokeWidth="0.6"
+            />
+            {UNDERGROUND_CITY_PORTALS.slice(1).map((pt) => (
+              <circle
+                key={`surf_ug_${pt.id}`}
+                cx={toSvgX(pt.surfaceX)}
+                cy={toSvgZ(pt.surfaceZ)}
+                r={toSvgLen(4.4)}
+                fill="#991b1b"
+                stroke="#fde68a"
+                strokeWidth="0.6"
+              />
+            ))}
+
+            {/* Samudra Terminal, Liberty South Overpass & Submarine Dive Portal */}
+            <rect
+              x={toSvgX(37)}
+              y={toSvgZ(86)}
+              width={toSvgLen(10)}
+              height={toSvgLen(44)}
+              fill="#334155"
+              stroke="#22d3ee"
+              strokeWidth="0.4"
+            />
+            <rect
+              x={toSvgX(AQUA_SURFACE_PORTAL_PLAZA.minX)}
+              y={toSvgZ(AQUA_SURFACE_PORTAL_PLAZA.minZ)}
+              width={toSvgLen(AQUA_SURFACE_PORTAL_PLAZA.maxX - AQUA_SURFACE_PORTAL_PLAZA.minX)}
+              height={toSvgLen(AQUA_SURFACE_PORTAL_PLAZA.maxZ - AQUA_SURFACE_PORTAL_PLAZA.minZ)}
+              rx="1.8"
+              fill="#0c4a6e"
+              stroke="#22d3ee"
+              strokeWidth="0.6"
+            />
+            <circle
+              cx={toSvgX(AQUA_SUB_DOCK_PORTAL.x)}
+              cy={toSvgZ(AQUA_SUB_DOCK_PORTAL.z)}
+              r={toSvgLen(AQUA_SUB_DOCK_PORTAL.surfaceRadius)}
+              fill="#06b6d4"
+              fillOpacity="0.25"
+              stroke="#67e8f9"
+              strokeWidth="0.6"
+              strokeDasharray="1.5 1.1"
             />
 
             {/* Kosmodrom Nusantara Rocket Launchpad & Minang East Bridge */}

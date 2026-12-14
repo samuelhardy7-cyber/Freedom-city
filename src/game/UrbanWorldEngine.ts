@@ -249,6 +249,16 @@ import {
   buildSpaceCityMeshes,
   type SpaceCityRig,
 } from './spaceCityMesh';
+import {
+  AQUA_SUB_DOCK_PORTAL,
+  AQUA_SURFACE_PORTAL_PLAZA,
+  findNearestUnderwaterPortal,
+  UNDERWATER_CITY_BOUNDS,
+} from './underwaterCity';
+import {
+  buildUnderwaterCityMeshes,
+  type UnderwaterCityRig,
+} from './underwaterCityMesh';
 import type {
   AccessoryId,
   AirportSpec,
@@ -576,8 +586,9 @@ export class UrbanWorldEngine {
   private zooParkRig!: BuiltZooPark;
   private marineLifeRig!: BuiltMarineLife;
   private undergroundCityRig!: UndergroundCityRig;
+  private underwaterCityRig!: UnderwaterCityRig;
   private spaceCityRig!: SpaceCityRig;
-  private currentRealm: 'surface' | 'underground' | 'space' = 'surface';
+  private currentRealm: 'surface' | 'underground' | 'underwater' | 'space' = 'surface';
   private normalCameraFar = 1650;
   private rocketSequence: {
     mode: 'launch_to_space' | 'return_to_earth';
@@ -781,6 +792,9 @@ export class UrbanWorldEngine {
     this.undergroundCityRig = buildUndergroundCityMeshes(textures, !this.isSoftwareGl);
     this.scene.add(this.undergroundCityRig.surfaceGroup);
     this.scene.add(this.undergroundCityRig.cavernGroup);
+    this.underwaterCityRig = buildUnderwaterCityMeshes(textures, !this.isSoftwareGl);
+    this.scene.add(this.underwaterCityRig.surfaceGroup);
+    this.scene.add(this.underwaterCityRig.domeCityGroup);
     this.spaceCityRig = buildSpaceCityMeshes(textures, !this.isSoftwareGl);
     this.scene.add(this.spaceCityRig.kosmodromGroup);
     this.scene.add(this.spaceCityRig.spaceColonyGroup);
@@ -954,6 +968,7 @@ export class UrbanWorldEngine {
       this.zooParkRig.dispose();
       this.marineLifeRig.dispose();
       this.undergroundCityRig.dispose();
+      this.underwaterCityRig.dispose();
       this.spaceCityRig.dispose();
       this.playerRig.dispose();
       this.npcRigs.forEach((nr) => nr.dispose());
@@ -1270,6 +1285,24 @@ export class UrbanWorldEngine {
         this.playerState.cameraPitch = 0.12;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'aqua_portal') {
+        this.playerState.x = AQUA_SURFACE_PORTAL_PLAZA.spawnX;
+        this.playerState.z = AQUA_SURFACE_PORTAL_PLAZA.spawnZ;
+        this.playerState.y = getGroundHeightAt(AQUA_SURFACE_PORTAL_PLAZA.spawnX, AQUA_SURFACE_PORTAL_PLAZA.spawnZ, CITY_LAYOUT);
+        this.playerState.yaw = AQUA_SURFACE_PORTAL_PLAZA.spawnYaw;
+        this.playerState.cameraYaw = AQUA_SURFACE_PORTAL_PLAZA.spawnYaw;
+        this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'underwater_city') {
+        this.playerState.x = UNDERWATER_CITY_BOUNDS.spawnX;
+        this.playerState.y = UNDERWATER_CITY_BOUNDS.spawnY;
+        this.playerState.z = UNDERWATER_CITY_BOUNDS.spawnZ;
+        this.playerState.yaw = UNDERWATER_CITY_BOUNDS.spawnYaw;
+        this.playerState.cameraYaw = UNDERWATER_CITY_BOUNDS.spawnYaw;
+        this.playerState.cameraPitch = 0.08;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'rocket_pad') {
         this.playerState.x = KOSMODROM_PAD_BOUNDS.spawnX;
         this.playerState.z = KOSMODROM_PAD_BOUNDS.spawnZ;
@@ -1563,19 +1596,32 @@ export class UrbanWorldEngine {
     }
     this.renderer.toneMappingExposure = p.exposure;
 
-    if (!this.activeBlueprint && this.playerState.y <= -120) {
-      (this.scene.background as THREE.Color).setHex(0x161210);
-      fog.color.setHex(0x161210);
-      fog.density = 0.0028;
-      this.sunLight.color.setHex(0xf59e0b);
-      this.sunLight.intensity = 0.55;
-      this.hemiLight.color.setHex(0x34d399);
-      this.hemiLight.groundColor.setHex(0x3f2e21);
-      this.hemiLight.intensity = 1.05;
-      this.fillLight.color.setHex(0xfbbf24);
-      this.fillLight.intensity = 0.45;
-      this.scene.environmentIntensity = 0.42;
-      this.renderer.toneMappingExposure = 1.08;
+    if (!this.activeBlueprint && this.playerState.y <= -185) {
+      (this.scene.background as THREE.Color).setHex(0x051829);
+      fog.color.setHex(0x051829);
+      fog.density = 0.0024;
+      this.sunLight.color.setHex(0x67e8f9);
+      this.sunLight.intensity = 0.72;
+      this.hemiLight.color.setHex(0x38bdf8);
+      this.hemiLight.groundColor.setHex(0x082f49);
+      this.hemiLight.intensity = 1.35;
+      this.fillLight.color.setHex(0x2dd4bf);
+      this.fillLight.intensity = 0.55;
+      this.scene.environmentIntensity = 0.58;
+      this.renderer.toneMappingExposure = 1.12;
+    } else if (!this.activeBlueprint && this.playerState.y <= -120) {
+      (this.scene.background as THREE.Color).setHex(0x1f140d);
+      fog.color.setHex(0x1f140d);
+      fog.density = 0.0024;
+      this.sunLight.color.setHex(0xffd28a);
+      this.sunLight.intensity = 0.72;
+      this.hemiLight.color.setHex(0xf6c478);
+      this.hemiLight.groundColor.setHex(0x3b2416);
+      this.hemiLight.intensity = 1.25;
+      this.fillLight.color.setHex(0xf59e0b);
+      this.fillLight.intensity = 0.5;
+      this.scene.environmentIntensity = 0.45;
+      this.renderer.toneMappingExposure = 1.1;
     } else if (!this.activeBlueprint && (this.playerState.y >= 120 || (Boolean(this.rocketSequence) && this.playerState.y >= 90))) {
       (this.scene.background as THREE.Color).setHex(0x02040c);
       this.builtCity.skyUniforms.topColor.value.setHex(0x02040c);
@@ -1648,9 +1694,14 @@ export class UrbanWorldEngine {
     );
     this.builtCity.skyUniforms.sunDir.value.normalize();
 
+    const inUnderwaterDome =
+      !this.activeBlueprint &&
+      this.phase === 'playing' &&
+      this.playerState.y <= -185;
     const inGeoCavern =
       !this.activeBlueprint &&
       this.phase === 'playing' &&
+      !inUnderwaterDome &&
       this.playerState.y <= -120;
     const inSpaceOrbit =
       !this.activeBlueprint &&
@@ -1658,26 +1709,46 @@ export class UrbanWorldEngine {
       (this.playerState.y >= 120 || (Boolean(this.rocketSequence) && this.playerState.y >= 90));
 
     const fog = this.scene.fog as THREE.FogExp2;
-    if (inGeoCavern) {
+    if (inUnderwaterDome) {
+      const aqAlpha = 1 - Math.exp(-8.5 * dt);
+      _tmpColor.setHex(0x051829);
+      (this.scene.background as THREE.Color).lerp(_tmpColor, aqAlpha);
+      fog.color.lerp(_tmpColor, aqAlpha);
+      fog.density = dampValue(fog.density, 0.0024, 8.5, dt);
+
+      _tmpColor.setHex(0x67e8f9);
+      this.sunLight.color.lerp(_tmpColor, aqAlpha);
+      this.sunLight.intensity = dampValue(this.sunLight.intensity, 0.72, 8.5, dt);
+
+      _tmpColor.setHex(0x38bdf8);
+      this.hemiLight.color.lerp(_tmpColor, aqAlpha);
+      _tmpColor.setHex(0x2dd4bf);
+      this.fillLight.color.lerp(_tmpColor, aqAlpha);
+      _tmpColor.setHex(0x082f49);
+      this.hemiLight.groundColor.lerp(_tmpColor, aqAlpha);
+      this.hemiLight.intensity = dampValue(this.hemiLight.intensity, 1.35, 8.5, dt);
+      this.fillLight.intensity = dampValue(this.fillLight.intensity, 0.55, 8.5, dt);
+      this.scene.environmentIntensity = dampValue(this.scene.environmentIntensity, 0.58, 8.5, dt);
+    } else if (inGeoCavern) {
       const cavAlpha = 1 - Math.exp(-8.5 * dt);
-      _tmpColor.setHex(0x161210);
+      _tmpColor.setHex(0x1f140d);
       (this.scene.background as THREE.Color).lerp(_tmpColor, cavAlpha);
       fog.color.lerp(_tmpColor, cavAlpha);
-      fog.density = dampValue(fog.density, 0.0028, 8.5, dt);
+      fog.density = dampValue(fog.density, 0.0024, 8.5, dt);
 
-      _tmpColor.setHex(0xf59e0b);
+      _tmpColor.setHex(0xffd28a);
       this.sunLight.color.lerp(_tmpColor, cavAlpha);
-      this.sunLight.intensity = dampValue(this.sunLight.intensity, 0.55, 8.5, dt);
+      this.sunLight.intensity = dampValue(this.sunLight.intensity, 0.72, 8.5, dt);
 
-      _tmpColor.setHex(0x34d399);
+      _tmpColor.setHex(0xf6c478);
       this.hemiLight.color.lerp(_tmpColor, cavAlpha);
-      _tmpColor.setHex(0xfbbf24);
+      _tmpColor.setHex(0xf59e0b);
       this.fillLight.color.lerp(_tmpColor, cavAlpha);
-      _tmpColor.setHex(0x3f2e21);
+      _tmpColor.setHex(0x3b2416);
       this.hemiLight.groundColor.lerp(_tmpColor, cavAlpha);
-      this.hemiLight.intensity = dampValue(this.hemiLight.intensity, 1.05, 8.5, dt);
-      this.fillLight.intensity = dampValue(this.fillLight.intensity, 0.45, 8.5, dt);
-      this.scene.environmentIntensity = dampValue(this.scene.environmentIntensity, 0.42, 8.5, dt);
+      this.hemiLight.intensity = dampValue(this.hemiLight.intensity, 1.25, 8.5, dt);
+      this.fillLight.intensity = dampValue(this.fillLight.intensity, 0.5, 8.5, dt);
+      this.scene.environmentIntensity = dampValue(this.scene.environmentIntensity, 0.45, 8.5, dt);
     } else if (inSpaceOrbit) {
       const spAlpha = 1 - Math.exp(-9.0 * dt);
       _tmpColor.setHex(0x02040c);
@@ -3919,9 +3990,73 @@ export class UrbanWorldEngine {
       if (!vehicle) return;
       const spec = VEHICLE_SPECS[vehicle.kind];
       if (spec.domain === 'land') {
+        const nearGeo = findNearestUndergroundPortal(vehicle.x, vehicle.y, vehicle.z, 7.8);
+        if (nearGeo) {
+          this.teleportDrivenVehicleAcrossPortal(
+            vehicle,
+            nearGeo.targetX,
+            nearGeo.targetY,
+            nearGeo.targetZ,
+            nearGeo.targetYaw,
+            nearGeo.mode === 'descend'
+              ? `Masuk bersama kereta/kendaraan ke Desa Kuno Higayon · ${nearGeo.cityName} (-168m)!`
+              : `Naik tangga batu kuno bersama kendaraan ke ${nearGeo.cityName}!`,
+          );
+          return;
+        }
+        const nearAquaLift = findNearestUnderwaterPortal(vehicle.x, vehicle.y, vehicle.z, 7.8, false);
+        if (nearAquaLift) {
+          if (nearAquaLift.mode === 'descend') {
+            this.teleportDrivenVehicleAcrossPortal(
+              vehicle,
+              UNDERWATER_CITY_BOUNDS.portalX,
+              UNDERWATER_CITY_BOUNDS.floorY,
+              UNDERWATER_CITY_BOUNDS.portalZ,
+              Math.PI,
+              'Turun Lift Batisfer bersama kendaraan ke Kota Bawah Laut (-232m)!',
+            );
+          } else {
+            this.teleportDrivenVehicleAcrossPortal(
+              vehicle,
+              AQUA_SURFACE_PORTAL_PLAZA.portalX,
+              AQUA_SURFACE_PORTAL_PLAZA.groundY,
+              AQUA_SURFACE_PORTAL_PLAZA.portalZ,
+              0,
+              'Naik Lift Batisfer bersama kendaraan ke Terminal Samudra!',
+            );
+          }
+          return;
+        }
         const nearPortal = findNearestGaragePortal(vehicle.x, vehicle.y, vehicle.z, CITY_LAYOUT, 6.2);
         if (nearPortal) {
           this.enterGaragePortal(nearPortal, vehicle);
+          return;
+        }
+      }
+      if (spec.domain === 'submersible' || spec.domain === 'water') {
+        const nearAquaDock = findNearestUnderwaterPortal(vehicle.x, vehicle.y, vehicle.z, 10.5, true);
+        if (nearAquaDock) {
+          if (nearAquaDock.mode === 'descend') {
+            this.teleportDrivenVehicleAcrossPortal(
+              vehicle,
+              UNDERWATER_CITY_BOUNDS.subCanalSpawnX,
+              spec.domain === 'submersible'
+                ? UNDERWATER_CITY_BOUNDS.subCanalSpawnY
+                : UNDERWATER_CITY_BOUNDS.canalWaterY - 0.24,
+              UNDERWATER_CITY_BOUNDS.subCanalSpawnZ,
+              UNDERWATER_CITY_BOUNDS.subCanalSpawnYaw,
+              'Menyelam melalui Gerbang Samudra → Kanal Kota Bawah Laut (-232m)!',
+            );
+          } else {
+            this.teleportDrivenVehicleAcrossPortal(
+              vehicle,
+              AQUA_SUB_DOCK_PORTAL.returnSpawnX,
+              spec.domain === 'submersible' ? AQUA_SUB_DOCK_PORTAL.returnSpawnY : WATER_SURFACE_Y - 0.24,
+              AQUA_SUB_DOCK_PORTAL.returnSpawnZ,
+              AQUA_SUB_DOCK_PORTAL.returnSpawnYaw,
+              'Naik melalui Gerbang Selam → Teluk Liberty Permukaan!',
+            );
+          }
           return;
         }
       }
@@ -4069,7 +4204,14 @@ export class UrbanWorldEngine {
       this.playerState.x,
       this.playerState.y,
       this.playerState.z,
-      4.2,
+      4.8,
+    );
+    const nearAquaPortal = findNearestUnderwaterPortal(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      4.8,
+      false,
     );
     const nearRocket = findNearestRocketOrShuttle(
       this.playerState.x,
@@ -4079,13 +4221,19 @@ export class UrbanWorldEngine {
     );
 
     const candidates: Array<{
-      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'garage_enter' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station' | 'mall_portal' | 'geo_portal' | 'rocket_flight' | 'billboard';
+      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'garage_enter' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station' | 'mall_portal' | 'geo_portal' | 'aqua_portal' | 'rocket_flight' | 'billboard';
       dist: number;
     }> = [];
     if (nearRocket) {
       candidates.push({
         kind: 'rocket_flight',
         dist: nearRocket.distance * 0.45,
+      });
+    }
+    if (nearAquaPortal) {
+      candidates.push({
+        kind: 'aqua_portal',
+        dist: nearAquaPortal.distance * 0.52,
       });
     }
     if (nearGeoPortal) {
@@ -4171,37 +4319,34 @@ export class UrbanWorldEngine {
     const chosen = candidates[0]?.kind;
     if (chosen === 'rocket_flight' && nearRocket) {
       this.startRocketSequence(nearRocket.mode);
-    } else if (chosen === 'geo_portal' && nearGeoPortal) {
-      this.activeSitSpot = null;
-      this.activeLadder = null;
-      if (nearGeoPortal.mode === 'descend') {
-        this.playerState.x = UNDERGROUND_CITY_BOUNDS.spawnX;
-        this.playerState.y = UNDERGROUND_CITY_BOUNDS.spawnY;
-        this.playerState.z = UNDERGROUND_CITY_BOUNDS.spawnZ;
-        this.playerState.yaw = UNDERGROUND_CITY_BOUNDS.spawnYaw;
-        this.playerState.cameraYaw = UNDERGROUND_CITY_BOUNDS.spawnYaw;
-        this.showActivityToast('Tiba di Kota Bawah Tanah Geo-Kristal Nusantara (-168m)!');
+    } else if (chosen === 'aqua_portal' && nearAquaPortal) {
+      if (nearAquaPortal.mode === 'descend') {
+        this.teleportPlayerAcrossPortal(
+          UNDERWATER_CITY_BOUNDS.spawnX,
+          UNDERWATER_CITY_BOUNDS.spawnY,
+          UNDERWATER_CITY_BOUNDS.spawnZ,
+          UNDERWATER_CITY_BOUNDS.spawnYaw,
+          'Tiba di Kota Bawah Laut Samudra Nusantara (-232m)!',
+        );
       } else {
-        this.playerState.x = GEO_SURFACE_PORTAL_PLAZA.spawnX;
-        this.playerState.y = GEO_SURFACE_PORTAL_PLAZA.spawnY;
-        this.playerState.z = GEO_SURFACE_PORTAL_PLAZA.spawnZ;
-        this.playerState.yaw = GEO_SURFACE_PORTAL_PLAZA.spawnYaw;
-        this.playerState.cameraYaw = GEO_SURFACE_PORTAL_PLAZA.spawnYaw;
-        this.showActivityToast('Kembali ke Pulau Terminal Permukaan Geo-Kristal!');
+        this.teleportPlayerAcrossPortal(
+          AQUA_SURFACE_PORTAL_PLAZA.spawnX,
+          AQUA_SURFACE_PORTAL_PLAZA.spawnY,
+          AQUA_SURFACE_PORTAL_PLAZA.spawnZ,
+          AQUA_SURFACE_PORTAL_PLAZA.spawnYaw,
+          'Kembali ke Terminal Samudra & Jembatan Liberty Selatan!',
+        );
       }
-      this.playerState.vx = 0;
-      this.playerState.vy = 0;
-      this.playerState.vz = 0;
-      this.playerState.grounded = true;
-      this.playerState.inWater = false;
-      this.playerState.isUnderwater = false;
-      this.syncRealmVisibility(true);
-      this.applyTimeOfDayImmediate(this.timeOfDay);
-      this.camInitialized = false;
-      this.snapCameraBehindPlayer();
-      this.audio.playDoorLatch(true);
-      this.audio.playCheckpoint();
-      this.pushHudSnapshot(true);
+    } else if (chosen === 'geo_portal' && nearGeoPortal) {
+      this.teleportPlayerAcrossPortal(
+        nearGeoPortal.targetX,
+        nearGeoPortal.targetY,
+        nearGeoPortal.targetZ,
+        nearGeoPortal.targetYaw,
+        nearGeoPortal.mode === 'descend'
+          ? `Tiba di Desa Bawah Tanah Tradisional · ${nearGeoPortal.cityName} (-168m)!`
+          : `Kembali ke Permukaan ${nearGeoPortal.cityName}!`,
+      );
     } else if (chosen === 'transit_board' && nearTrain) {
       this.activeSitSpot = null;
       this.activeTransitTrainId = nearTrain.id;
@@ -4461,16 +4606,103 @@ export class UrbanWorldEngine {
     this.pushHudSnapshot(true);
   }
 
+  private teleportPlayerAcrossPortal(
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    toast: string,
+  ): void {
+    this.activeSitSpot = null;
+    this.activeLadder = null;
+    this.playerState.x = x;
+    this.playerState.y = y;
+    this.playerState.z = z;
+    this.playerState.yaw = yaw;
+    this.playerState.cameraYaw = yaw;
+    this.playerState.vx = 0;
+    this.playerState.vy = 0;
+    this.playerState.vz = 0;
+    this.playerState.grounded = true;
+    this.playerState.inWater = false;
+    this.playerState.isUnderwater = false;
+    animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, this.playerState.elapsedTime);
+    this.syncRealmVisibility(true);
+    this.applyTimeOfDayImmediate(this.timeOfDay);
+    this.camInitialized = false;
+    this.snapCameraBehindPlayer();
+    this.audio.playDoorLatch(true);
+    this.audio.playCheckpoint();
+    this.showActivityToast(toast);
+    this.pushHudSnapshot(true);
+  }
+
+  private teleportDrivenVehicleAcrossPortal(
+    vehicle: VehicleState,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    toast: string,
+  ): void {
+    vehicle.x = x;
+    vehicle.y = y;
+    vehicle.z = z;
+    vehicle.yaw = yaw;
+    vehicle.speed = 0;
+    vehicle.steerAngle = 0;
+    vehicle.pitch = 0;
+    vehicle.verticalSpeed = 0;
+    vehicle.occupant = 'player';
+    vehicle.isBraking = false;
+
+    this.playerState.x = x;
+    this.playerState.y = y;
+    this.playerState.z = z;
+    this.playerState.yaw = yaw;
+    this.playerState.cameraYaw = yaw;
+    this.playerState.speed = 0;
+    this.drivingCamOrbitYaw = 0;
+
+    const vIdx = this.vehicles.indexOf(vehicle);
+    if (vIdx >= 0) {
+      const isNight = this.timeOfDay === 'malam' || this.timeOfDay === 'sore';
+      animateVehicleRig(this.vehicleRigs[vIdx], vehicle, this.missionRuntime.wantedLevel, isNight);
+      this.vehicleRigs[vIdx].root.visible = true;
+    }
+
+    this.syncRealmVisibility(true);
+    this.applyTimeOfDayImmediate(this.timeOfDay);
+    this.camInitialized = false;
+    const camHoriz = 7.6 * Math.cos(0.24);
+    this.camPos.set(
+      vehicle.x + Math.sin(vehicle.yaw) * camHoriz,
+      vehicle.y + 2.1 + 7.6 * Math.sin(0.24),
+      vehicle.z + Math.cos(vehicle.yaw) * camHoriz,
+    );
+    this.camTarget.set(vehicle.x, vehicle.y + 1.55, vehicle.z);
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camTarget);
+    this.camInitialized = true;
+    this.audio.playDoorLatch(true);
+    this.audio.playCheckpoint();
+    this.showActivityToast(toast);
+    this.pushHudSnapshot(true);
+  }
+
   private syncRealmVisibility(force = false): void {
     const inInteriorEnclosed = Boolean(this.activeBlueprint);
-    const inCavern = !inInteriorEnclosed && this.playerState.y <= -120;
+    const inUnderwater = !inInteriorEnclosed && this.playerState.y <= -185;
+    const inCavern = !inInteriorEnclosed && !inUnderwater && this.playerState.y <= -120;
     const inSpaceHigh = !inInteriorEnclosed && (this.playerState.y >= 160 || (Boolean(this.rocketSequence) && this.playerState.y >= 120));
-    const showSurface = !inInteriorEnclosed && !inCavern && !inSpaceHigh;
-    const nextRealm: 'surface' | 'underground' | 'space' = inCavern
-      ? 'underground'
-      : inSpaceHigh
-        ? 'space'
-        : 'surface';
+    const showSurface = !inInteriorEnclosed && !inCavern && !inUnderwater && !inSpaceHigh;
+    const nextRealm: 'surface' | 'underground' | 'underwater' | 'space' = inUnderwater
+      ? 'underwater'
+      : inCavern
+        ? 'underground'
+        : inSpaceHigh
+          ? 'space'
+          : 'surface';
 
     const targetFar = inSpaceHigh || (Boolean(this.rocketSequence) && this.playerState.y >= 120)
       ? 1650
@@ -4500,6 +4732,8 @@ export class UrbanWorldEngine {
 
     this.undergroundCityRig.surfaceGroup.visible = showSurface;
     this.undergroundCityRig.cavernGroup.visible = inCavern;
+    this.underwaterCityRig.surfaceGroup.visible = showSurface;
+    this.underwaterCityRig.domeCityGroup.visible = inUnderwater;
     this.spaceCityRig.kosmodromGroup.visible = showSurface;
     this.spaceCityRig.spaceColonyGroup.visible = inSpaceHigh;
     this.spaceCityRig.cosmicBackdropGroup.visible = inSpaceHigh;
@@ -4803,6 +5037,8 @@ export class UrbanWorldEngine {
     this.constructionWorldRig.group.visible = false;
     this.undergroundCityRig.surfaceGroup.visible = false;
     this.undergroundCityRig.cavernGroup.visible = false;
+    this.underwaterCityRig.surfaceGroup.visible = false;
+    this.underwaterCityRig.domeCityGroup.visible = false;
     this.spaceCityRig.kosmodromGroup.visible = false;
     this.spaceCityRig.spaceColonyGroup.visible = false;
     this.spaceCityRig.cosmicBackdropGroup.visible = false;
@@ -5942,11 +6178,25 @@ export class UrbanWorldEngine {
           label: string;
           dist: number;
         }> = [];
+        const nearAquaPortal = findNearestUnderwaterPortal(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          4.8,
+          false,
+        );
         if (nearRocket) {
           prompts.push({
             kind: nearRocket.mode === 'launch_to_space' ? 'rocket_launch' : 'space_return',
             label: nearRocket.label,
             dist: nearRocket.distance * 0.45,
+          });
+        }
+        if (nearAquaPortal) {
+          prompts.push({
+            kind: 'underwater_portal',
+            label: nearAquaPortal.label,
+            dist: nearAquaPortal.distance * 0.52,
           });
         }
         if (nearGeoPortal) {
@@ -6085,11 +6335,42 @@ export class UrbanWorldEngine {
         }
       }
     } else if (this.playerMode === 'driving') {
+      const drvSpec = activeVehicle ? VEHICLE_SPECS[activeVehicle.kind] : null;
+      const nearGeoDrv =
+        activeVehicle && drvSpec?.domain === 'land'
+          ? findNearestUndergroundPortal(activeVehicle.x, activeVehicle.y, activeVehicle.z, 7.8)
+          : null;
+      const nearAquaDrv =
+        activeVehicle && drvSpec?.domain === 'land'
+          ? findNearestUnderwaterPortal(activeVehicle.x, activeVehicle.y, activeVehicle.z, 7.8, false)
+          : activeVehicle && (drvSpec?.domain === 'submersible' || drvSpec?.domain === 'water')
+            ? findNearestUnderwaterPortal(activeVehicle.x, activeVehicle.y, activeVehicle.z, 10.5, true)
+            : null;
       const nearPortal =
-        activeVehicle && VEHICLE_SPECS[activeVehicle.kind].domain === 'land'
+        activeVehicle && drvSpec?.domain === 'land'
           ? findNearestGaragePortal(activeVehicle.x, activeVehicle.y, activeVehicle.z, CITY_LAYOUT, 6.2)
           : null;
-      if (nearPortal) {
+      if (nearGeoDrv) {
+        interactPrompt = {
+          kind: 'underground_portal',
+          label:
+            nearGeoDrv.mode === 'descend'
+              ? `Masuk Desa Kuno Higayon ${nearGeoDrv.cityName} (-168m · Bawa Kereta)`
+              : `Naik Tangga Batu Kuno ke ${nearGeoDrv.cityName} (Bawa Kereta)`,
+        };
+      } else if (nearAquaDrv) {
+        interactPrompt = {
+          kind: 'underwater_portal',
+          label:
+            nearAquaDrv.channel === 'sub_lock'
+              ? nearAquaDrv.mode === 'descend'
+                ? 'Selam Gerbang Samudra → Kanal Kota Bawah Laut (-232m)'
+                : 'Naik Gerbang Selam → Teluk Permukaan'
+              : nearAquaDrv.mode === 'descend'
+                ? 'Turun Lift Batisfer → Kota Bawah Laut (-232m · Bawa Kendaraan)'
+                : 'Naik Lift Batisfer → Permukaan (Bawa Kendaraan)',
+        };
+      } else if (nearPortal) {
         interactPrompt = {
           kind: 'garage_enter',
           label: 'Masuk Parkiran B1–B3 (Bawa Mobil)',
@@ -7427,6 +7708,7 @@ export class UrbanWorldEngine {
             this.transitRig.updateTrains(this.trains, this.worldElapsed, this.playerState.y, dt);
           }
           this.undergroundCityRig.update(this.worldElapsed, this.currentRealm === 'underground');
+          this.underwaterCityRig.update(this.worldElapsed, this.currentRealm === 'underwater');
           this.spaceCityRig.update(
             this.worldElapsed,
             this.currentRealm === 'space' || Boolean(this.rocketSequence),
@@ -7753,7 +8035,15 @@ export class UrbanWorldEngine {
                 this.playerRig.root.visible = false;
               }
 
-              this.audio.updateEngineSound(true, Math.abs(activeV.speed), spec.maxSpeed);
+              const isTraditionalNonEngine =
+                activeV.kind === 'carriage' ||
+                activeV.kind === 'rickshaw' ||
+                activeV.kind === 'oxcart';
+              if (isTraditionalNonEngine) {
+                this.audio.updateEngineSound(false, 0, 1);
+              } else {
+                this.audio.updateEngineSound(true, Math.abs(activeV.speed), spec.maxSpeed);
+              }
               this.updateDrivingCamera(activeV, dt);
             } else {
               this.playerMode = 'on_foot';

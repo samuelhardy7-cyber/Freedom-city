@@ -63,6 +63,9 @@ describe('vehicleMesh sculpted 3D rigs & animations', () => {
       { kind: 'vespa' },
       { kind: 'yacht' },
       { kind: 'helicopter' },
+      { kind: 'carriage' },
+      { kind: 'rickshaw' },
+      { kind: 'oxcart' },
     ];
 
     for (const c of cases) {
@@ -80,6 +83,9 @@ describe('vehicleMesh sculpted 3D rigs & animations', () => {
       } else {
         assert.ok(rig.frontSteerPivots.length >= 1, `expected steer pivots for ${v.id}`);
         assert.ok(rig.wheels.length >= 1, `expected spinning wheels/props for ${v.id}`);
+      }
+      if (c.kind === 'carriage') {
+        assert.equal(rig.horseLegs?.length, 4, 'expected 4 articulated horse legs on carriage');
       }
 
       setVehiclePaintColor(rig, 0xef4444);

@@ -26,6 +26,7 @@ export interface VehicleRig {
   turretGroup?: THREE.Object3D;
   afterburnerMat?: THREE.MeshStandardMaterial;
   gearGroup?: THREE.Group;
+  horseLegs?: THREE.Object3D[];
   dispose: () => void;
 }
 
@@ -698,6 +699,7 @@ export function createVehicleRig(
   let turretGroup: THREE.Object3D | undefined;
   let afterburnerMat: THREE.MeshStandardMaterial | undefined;
   let gearGroup: THREE.Group | undefined;
+  let horseLegs: THREE.Object3D[] | undefined;
 
   if (vehicle.kind === 'vespa') {
     // Classic Vespa Primavera Step-Through Scooter facing -Z
@@ -2274,6 +2276,238 @@ export function createVehicleRig(
     }
     chassisGroup.add(jetGear);
     gearGroup = jetGear;
+  } else if (vehicle.kind === 'carriage' || vehicle.kind === 'rickshaw' || vehicle.kind === 'oxcart') {
+    // Traditional Rural Chinese Village Vehicles: Horse Carriage / Bamboo Rickshaw / Cargo Oxcart
+    const woodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c2d0c, roughness: 0.82 }));
+    const bambooLightMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc29b59, roughness: 0.78 }));
+    const brassMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4, metalness: 0.45 }));
+    const clayMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9a4c28, roughness: 0.78 }));
+
+    const buildWoodSpokeWheel = (rad: number, sideSign: number): THREE.Group => {
+      const wg = new THREE.Group();
+      const ironRim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(rad, 0.045, 8, 18)), trimMat);
+      ironRim.rotation.y = Math.PI * 0.5;
+      const woodRim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(rad - 0.055, 0.048, 8, 18)), woodMat);
+      woodRim.rotation.y = Math.PI * 0.5;
+      const hub = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.18, 10)), brassMat);
+      hub.rotation.z = Math.PI * 0.5;
+      wg.add(ironRim, woodRim, hub);
+      for (let s = 0; s < 6; s++) {
+        const spoke = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.05, rad * 1.82, 0.055)), bambooLightMat);
+        spoke.rotation.x = (s * Math.PI) / 6;
+        wg.add(spoke);
+      }
+      wg.position.x = sideSign * 0.02;
+      return wg;
+    };
+
+    if (vehicle.kind === 'carriage') {
+      // Sculpted Chinese Horse-Drawn Silk-Canopy Carriage (马车) facing -Z
+      const floorDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.48, 0.14, 2.2)), woodMat);
+      floorDeck.position.set(0, 0.58, 0.55);
+      floorDeck.castShadow = enableShadows;
+      chassisGroup.add(floorDeck);
+
+      // Ornate lacquered carriage walls & side lattice windows
+      for (const sx of [-0.7, 0.7]) {
+        const panel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 0.65, 1.85)), paintMat);
+        panel.position.set(sx, 0.94, 0.72);
+        chassisGroup.add(panel);
+        for (const pz of [0.05, 0.72, 1.38]) {
+          const post = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.045, 0.045, 1.45, 8)), woodMat);
+          post.position.set(sx, 1.28, pz);
+          chassisGroup.add(post);
+        }
+      }
+      const rearWall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.46, 0.95, 0.09)), paintMat);
+      rearWall.position.set(0, 1.08, 1.62);
+      chassisGroup.add(rearWall);
+
+      // Curved silk-and-timber carriage canopy with upturned corners
+      const canopyRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.68, 0.14, 2.15)), paintMat);
+      canopyRoof.position.set(0, 2.0, 0.72);
+      const roofRidge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.78, 0.1, 0.2)), brassMat);
+      roofRidge.position.set(0, 2.08, 0.72);
+      chassisGroup.add(canopyRoof, roofRidge);
+
+      // Front coachman bench + shaft poles extending to horse
+      const bench = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.22, 0.16, 0.45)), bambooLightMat);
+      bench.position.set(0, 0.85, -0.35);
+      chassisGroup.add(bench);
+      for (const sx of [-0.42, 0.42]) {
+        const shaft = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.04, 0.045, 1.85, 6)), woodMat);
+        shaft.rotation.x = Math.PI * 0.5;
+        shaft.position.set(sx, 0.76, -1.25);
+        chassisGroup.add(shaft);
+      }
+
+      // Hanging front warm oil lanterns + rear taillight lantern
+      for (const lx of [-0.68, 0.68]) {
+        const lBody = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.11, 8, 8)), headLightMat);
+        lBody.position.set(lx, 1.58, -0.32);
+        const rLamp = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.08, 8, 8)), tailLightMat);
+        rLamp.position.set(lx, 1.48, 1.68);
+        chassisGroup.add(lBody, rLamp);
+      }
+
+      // Sculpted Chestnut Pulling Horse in front (z = -1.65) with 4 articulated legs
+      const horseMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x7c3f1c, roughness: 0.76 }));
+      const maneMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.88 }));
+      const horseGroup = new THREE.Group();
+      horseGroup.position.set(0, 0.98, -1.55);
+
+      const hTorso = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.48, 0.52, 1.08)), horseMat);
+      hTorso.castShadow = enableShadows;
+      const hNeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.54, 0.28)), horseMat);
+      hNeck.position.set(0, 0.36, -0.48);
+      hNeck.rotation.x = 0.45;
+      const hHead = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 0.24, 0.44)), horseMat);
+      hHead.position.set(0, 0.54, -0.74);
+      hHead.rotation.x = 0.35;
+      const hMane = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 0.52, 0.14)), maneMat);
+      hMane.position.set(0, 0.42, -0.36);
+      hMane.rotation.x = 0.45;
+      const hTail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.1, 0.48, 0.1)), maneMat);
+      hTail.position.set(0, -0.04, 0.58);
+      hTail.rotation.x = 0.25;
+      horseGroup.add(hTorso, hNeck, hHead, hMane, hTail);
+
+      horseLegs = [];
+      for (const [lx, lz] of [
+        [-0.17, -0.38],
+        [0.17, -0.38],
+        [-0.17, 0.38],
+        [0.17, 0.38],
+      ]) {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(lx, -0.18, lz);
+        const legMesh = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.065, 0.05, 0.78, 6)), horseMat);
+        legMesh.position.y = -0.38;
+        legPivot.add(legMesh);
+        horseGroup.add(legPivot);
+        horseLegs.push(legPivot);
+      }
+      chassisGroup.add(horseGroup);
+
+      // Front steerable spoked wheels + Large rear spoked wheels
+      for (const sx of [-0.82, 0.82]) {
+        const fp = new THREE.Group();
+        fp.position.set(sx, 0.42, -0.25);
+        const fw = buildWoodSpokeWheel(0.42, sx < 0 ? -1 : 1);
+        fp.add(fw);
+        root.add(fp);
+        frontSteerPivots.push(fp);
+        wheels.push(fw);
+
+        const rw = buildWoodSpokeWheel(0.56, sx < 0 ? -1 : 1);
+        rw.position.set(sx, 0.56, 1.15);
+        root.add(rw);
+        wheels.push(rw);
+      }
+    } else if (vehicle.kind === 'rickshaw') {
+      // Traditional Rural 3-Wheel Wooden & Bamboo Canopy Rickshaw (人力车/三轮车)
+      const deck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.06, 0.1, 1.38)), woodMat);
+      deck.position.set(0, 0.44, 0.32);
+      chassisGroup.add(deck);
+
+      // Bamboo cabin sides & red cloth seat
+      const seat = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.96, 0.24, 0.56)), paintMat);
+      seat.position.set(0, 0.62, 0.62);
+      const seatBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.96, 0.52, 0.14)), paintMat);
+      seatBack.position.set(0, 0.94, 0.88);
+      chassisGroup.add(seat, seatBack);
+
+      for (const sx of [-0.52, 0.52]) {
+        const sideRail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.06, 0.44, 0.92)), bambooLightMat);
+        sideRail.position.set(sx, 0.72, 0.5);
+        const post = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.035, 0.035, 1.18, 6)), bambooLightMat);
+        post.position.set(sx, 1.24, 0.88);
+        chassisGroup.add(sideRail, post);
+      }
+      const canopy = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.18, 0.1, 1.18)), paintMat);
+      canopy.position.set(0, 1.82, 0.42);
+      canopy.rotation.x = 0.08;
+      chassisGroup.add(canopy);
+
+      // Front handlebar steerer + front lantern
+      const frontPivot = new THREE.Group();
+      frontPivot.position.set(0, 0.36, -0.82);
+      const fork = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.04, 0.04, 0.72, 6)), woodMat);
+      fork.position.y = 0.32;
+      const bar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.66, 0.05, 0.05)), bambooLightMat);
+      bar.position.set(0, 0.68, 0.05);
+      const lamp = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.09, 8, 8)), headLightMat);
+      lamp.position.set(0, 0.58, -0.14);
+      const fWheel = buildWoodSpokeWheel(0.36, 0);
+      frontPivot.add(fork, bar, lamp, fWheel);
+      root.add(frontPivot);
+      frontSteerPivots.push(frontPivot);
+      wheels.push(fWheel);
+
+      for (const sx of [-0.62, 0.62]) {
+        const rw = buildWoodSpokeWheel(0.44, sx < 0 ? -1 : 1);
+        rw.position.set(sx, 0.44, 0.72);
+        root.add(rw);
+        wheels.push(rw);
+        const rLamp = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.07, 6, 6)), tailLightMat);
+        rLamp.position.set(sx * 0.85, 0.62, 1.02);
+        chassisGroup.add(rLamp);
+      }
+    } else {
+      // Traditional Village Wooden Cargo Cart (Pedati Desa) with terracotta rice & wine jars
+      const bed = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.52, 0.14, 2.7)), woodMat);
+      bed.position.set(0, 0.64, 0.25);
+      bed.castShadow = enableShadows;
+      chassisGroup.add(bed);
+
+      for (const sx of [-0.74, 0.74]) {
+        const rail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 0.46, 2.6)), paintMat);
+        rail.position.set(sx, 0.92, 0.25);
+        chassisGroup.add(rail);
+      }
+      const frontBoard = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.48, 0.44, 0.08)), paintMat);
+      frontBoard.position.set(0, 0.92, -1.06);
+      const frontSeat = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.15, 0.14, 0.42)), bambooLightMat);
+      frontSeat.position.set(0, 0.85, -1.25);
+      chassisGroup.add(frontBoard, frontSeat);
+
+      // Cargo: glazed terracotta wine jars & woven bamboo grain baskets
+      for (const [jx, jz, jr] of [
+        [-0.36, 0.2, 0.3],
+        [0.36, 0.15, 0.28],
+        [-0.25, 0.95, 0.26],
+        [0.32, 0.92, 0.31],
+      ]) {
+        const jar = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(jr, 10, 8)), clayMat);
+        jar.scale.set(1, 1.28, 1);
+        jar.position.set(jx, 0.72 + jr, jz);
+        const lid = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(jr * 0.5, jr * 0.55, 0.1, 8)), bambooLightMat);
+        lid.position.set(jx, 0.72 + jr * 2.2, jz);
+        chassisGroup.add(jar, lid);
+      }
+
+      // Oil lanterns front & rear
+      const fLantern = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.1, 8, 8)), headLightMat);
+      fLantern.position.set(0.55, 1.15, -1.35);
+      const rLantern = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.09, 8, 8)), tailLightMat);
+      rLantern.position.set(-0.55, 0.92, 1.56);
+      chassisGroup.add(fLantern, rLantern);
+
+      for (const sx of [-0.86, 0.86]) {
+        const fp = new THREE.Group();
+        fp.position.set(sx, 0.46, -0.95);
+        const fw = buildWoodSpokeWheel(0.46, sx < 0 ? -1 : 1);
+        fp.add(fw);
+        root.add(fp);
+        frontSteerPivots.push(fp);
+        wheels.push(fw);
+
+        const rw = buildWoodSpokeWheel(0.62, sx < 0 ? -1 : 1);
+        rw.position.set(sx, 0.62, 0.85);
+        root.add(rw);
+        wheels.push(rw);
+      }
+    }
   } else {
     // Sculpted 4-Wheel Vehicles (Hypercar / Sports GT / Classic Roadster / Metro Sedan & Police / Urban SUV / Garuda 4x4 Offroad / Ranger Pickup / TransNusantara Bus)
     const isHypercar = vehicle.kind === 'hypercar';
@@ -3721,6 +3955,7 @@ export function createVehicleRig(
     turretGroup,
     afterburnerMat,
     gearGroup,
+    horseLegs,
     dispose: () => {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
@@ -3837,6 +4072,16 @@ export function animateVehicleRig(
     } else {
       rig.wheels[i].rotation.x = vehicle.wheelSpin;
     }
+  }
+
+  // Animated horse legs trotting in cadence with carriage travel
+  if (rig.horseLegs && rig.horseLegs.length === 4) {
+    const strideAmp = Math.min(0.55, absSpeed * 0.045);
+    const gait = vehicle.wheelSpin * 1.35;
+    rig.horseLegs[0].rotation.x = Math.sin(gait) * strideAmp;
+    rig.horseLegs[1].rotation.x = -Math.sin(gait) * strideAmp;
+    rig.horseLegs[2].rotation.x = -Math.sin(gait) * strideAmp;
+    rig.horseLegs[3].rotation.x = Math.sin(gait) * strideAmp;
   }
 
   // Headlights, Brake Taillights & Reverse Lamps

@@ -5,6 +5,12 @@ import {
   resolveUndergroundCityCollision,
 } from './undergroundCity.ts';
 import {
+  clampUnderwaterCityCamera,
+  isInUnderwaterCityCanalWater,
+  isInsideUnderwaterCity,
+  resolveUnderwaterCityCollision,
+} from './underwaterCity.ts';
+import {
   clampUndergroundMallCamera,
   getMallFloorIndexAtY,
   getMallZoneForFloor,
@@ -1427,6 +1433,10 @@ export function isInsideDrySubterraneanSpace(x: number, y: number, z: number): b
   if (isInsideUndergroundCity(x, y, z)) {
     return true;
   }
+  // 5. Inside Kota Bawah Laut Samudra (-232m biodome dry boulevard & hub, excluding interior Aqua-Canal basin)
+  if (isInsideUnderwaterCity(x, y, z) && !isInUnderwaterCityCanalWater(x, z, y)) {
+    return true;
+  }
   return false;
 }
 
@@ -1509,6 +1519,14 @@ export function resolveTunnelWallCollision(
       nz = geoRes.z;
       collided = true;
     }
+
+    // Resolve Kota Bawah Laut Samudra biodome perimeter walls
+    const aquaRes = resolveUnderwaterCityCollision(nx, y, nz, radius);
+    if (aquaRes.collided) {
+      nx = aquaRes.x;
+      nz = aquaRes.z;
+      collided = true;
+    }
   }
 
   return { x: nx, z: nz, collided };
@@ -1567,7 +1585,12 @@ export function clampTunnelCamera(
     }
   }
 
-  // Clamp inside Kota Bawah Tanah Geo-Kristal cavern first when deep underground
+  // Clamp inside Kota Bawah Laut Samudra biodome first when below -185m
+  if (oy < -185 && isInsideUnderwaterCity(ox, oy, oz)) {
+    return clampUnderwaterCityCamera(ox, oy, oz, tx, ty, tz);
+  }
+
+  // Clamp inside Kota Bawah Tanah Geo-Kristal cavern when deep underground
   if (oy < -130 && isInsideUndergroundCity(ox, oy, oz)) {
     return clampUndergroundCityCamera(ox, oy, oz, tx, ty, tz);
   }
@@ -1600,6 +1623,7 @@ export function getTransitZoneAt(
   y: number,
   z: number,
 ): { kind: 'road_tunnel' | 'mrt_station' | 'mrt_tunnel' | 'lrt_station' | 'ka_tunnel' | 'underground_mall'; label: string } | null {
+  if (y <= -130) return null;
   if (y < -0.8) {
     if (isInsideUndergroundMall3D(x, y, z) && !isPassingUndergroundMallArchway(x, z, 0.05, y)) {
       const floorNum = getMallFloorIndexAtY(y);

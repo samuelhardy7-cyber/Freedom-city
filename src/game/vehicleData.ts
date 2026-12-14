@@ -1,6 +1,7 @@
 import { SPACE_CITY_ROVER_SPAWNS } from './spaceCity.ts';
 import type { CityLayout, VehicleKind, VehicleSpec, VehicleState } from './types.ts';
 import { UNDERGROUND_CITY_ROVER_SPAWNS } from './undergroundCity.ts';
+import { UNDERWATER_CITY_VEHICLE_SPAWNS } from './underwaterCity.ts';
 import {
   CITY_LAYOUT,
   findNearestOffRoadParkingPos,
@@ -518,6 +519,69 @@ export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
     domain: 'air',
     airSubtype: 'airplane',
   },
+  carriage: {
+    kind: 'carriage',
+    label: 'Kereta Kuda Kayu Tradisional',
+    maxSpeed: 20,
+    reverseSpeed: 6.5,
+    accel: 11.5,
+    brakeDecel: 20,
+    turnRate: 2.35,
+    length: 4.5,
+    width: 1.75,
+    wheelRadius: 0.56,
+    wheelBase: 1.9,
+    trackWidth: 1.56,
+    seatOffsetX: 0,
+    seatOffsetY: 1.05,
+    seatOffsetZ: 0.35,
+    exitOffsetX: -1.45,
+    isMotorcycle: false,
+    openRider: true,
+    domain: 'land',
+  },
+  rickshaw: {
+    kind: 'rickshaw',
+    label: 'Becak Kayu Kanopi Bambu',
+    maxSpeed: 16.5,
+    reverseSpeed: 5.5,
+    accel: 12.5,
+    brakeDecel: 22,
+    turnRate: 2.95,
+    length: 2.85,
+    width: 1.38,
+    wheelRadius: 0.44,
+    wheelBase: 1.55,
+    trackWidth: 1.24,
+    seatOffsetX: 0,
+    seatOffsetY: 0.88,
+    seatOffsetZ: 0.45,
+    exitOffsetX: -1.25,
+    isMotorcycle: false,
+    openRider: true,
+    domain: 'land',
+  },
+  oxcart: {
+    kind: 'oxcart',
+    label: 'Pedati Barang Desa Tradisional',
+    maxSpeed: 15,
+    reverseSpeed: 5.5,
+    accel: 9.2,
+    brakeDecel: 18,
+    turnRate: 2.1,
+    length: 4.1,
+    width: 1.85,
+    wheelRadius: 0.62,
+    wheelBase: 1.75,
+    trackWidth: 1.68,
+    seatOffsetX: 0,
+    seatOffsetY: 1.02,
+    seatOffsetZ: -0.95,
+    exitOffsetX: -1.5,
+    isMotorcycle: false,
+    openRider: true,
+    domain: 'land',
+  },
 };
 
 export interface RoadLaneLoop {
@@ -983,9 +1047,15 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
   addPlayerVehicle('veh_c2_submarine', 'submarine', 194.0, 48.0, Math.PI * 0.4, 0xf59e0b);
   addPlayerVehicle('veh_island_speedboat', 'speedboat', 110.5, 141.0, Math.PI * 0.5, 0x14b8a6);
 
-  // Underground Geo-Kristal City Roving 4x4 Vehicles (Y = -168m)
+  // Traditional Rural Chinese Village Carriages, Rickshaws & Carts across Hub & 7 City Outposts (Y = -168m)
   for (const r of UNDERGROUND_CITY_ROVER_SPAWNS) {
-    addPlayerVehicle(r.id, 'offroad', r.x, r.z, r.yaw, r.color, r.y + 0.02);
+    addPlayerVehicle(r.id, r.kind, r.x, r.z, r.yaw, r.color, r.y + 0.02);
+  }
+
+  // Underwater Biodome Samudra Vehicles (Y = -232m cars + interior Aqua-Canal & surface dive lock submarines)
+  for (const r of UNDERWATER_CITY_VEHICLE_SPAWNS) {
+    const zOffsetY = r.kind === 'submarine' ? r.y : r.y + 0.02;
+    addPlayerVehicle(r.id, r.kind, r.x, r.z, r.yaw, r.color, zOffsetY);
   }
 
   // Outer Space Colony Orbital 4x4 Moon Rovers (Y = 440m)

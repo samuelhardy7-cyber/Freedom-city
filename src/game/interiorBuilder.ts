@@ -1102,9 +1102,24 @@ export function buildInteriorScene(
         );
         top.position.y = p.height - 0.04;
         fg.add(body, top);
-        const mon = new THREE.Mesh(tGeo(new THREE.BoxGeometry(0.55, 0.36, 0.06)), screenMat);
-        mon.position.set(0, p.height + 0.22, -p.depth * 0.1);
-        fg.add(mon);
+        if (blueprint.subtype === 'geo_lab') {
+          const pot = new THREE.Mesh(
+            tGeo(new THREE.CylinderGeometry(0.14, 0.17, 0.22, 10)),
+            getFurMat(0x0f766e, 0.32, 0.12),
+          );
+          pot.position.set(-0.22, p.height + 0.11, 0.05);
+          const scroll = new THREE.Mesh(
+            tGeo(new THREE.CylinderGeometry(0.05, 0.05, 0.56, 8)),
+            getFurMat(0xfef3c7, 0.72),
+          );
+          scroll.rotation.z = Math.PI * 0.5;
+          scroll.position.set(0.28, p.height + 0.05, 0.08);
+          fg.add(pot, scroll);
+        } else {
+          const mon = new THREE.Mesh(tGeo(new THREE.BoxGeometry(0.55, 0.36, 0.06)), screenMat);
+          mon.position.set(0, p.height + 0.22, -p.depth * 0.1);
+          fg.add(mon);
+        }
         break;
       }
       case 'kitchen_counter': {

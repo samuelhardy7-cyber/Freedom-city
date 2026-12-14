@@ -31,11 +31,18 @@ import {
 import {
   GEO_SURFACE_PORTAL_PLAZA,
   UNDERGROUND_CITY_BOUNDS,
+  UNDERGROUND_CITY_PORTALS,
+  UNDERGROUND_INTERCITY_TUNNELS,
 } from '../game/undergroundCity';
 import {
   KOSMODROM_PAD_BOUNDS,
   SPACE_CITY_BOUNDS,
 } from '../game/spaceCity';
+import {
+  AQUA_SUB_DOCK_PORTAL,
+  AQUA_SURFACE_PORTAL_PLAZA,
+  UNDERWATER_CITY_BOUNDS,
+} from '../game/underwaterCity';
 import { CITY_LAYOUT } from '../game/worldData';
 
 interface WorldAtlasModalProps {
@@ -118,12 +125,21 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
       },
       {
         id: 'geo_portal_plaza',
-        name: 'Portal Kota Bawah Tanah Geo-Kristal',
-        sub: `Terhubung Jembatan Timur Liberty → Kota Kavern (${UNDERGROUND_CITY_BOUNDS.floorY}m)`,
+        name: 'Desa Bawah Tanah Kuno Higayon (8 Kota)',
+        sub: `Terhubung ke seluruh 8 kota di kedalaman ${UNDERGROUND_CITY_BOUNDS.floorY}m via Gerbang Tangga Batu & Terowongan Kuno`,
         x: 152,
         z: -80,
         kind: 'Bawah Tanah',
-        accent: '#34d399',
+        accent: '#f59e0b',
+      },
+      {
+        id: 'aqua_portal_plaza',
+        name: 'Terminal Samudra & Gerbang Kapal Selam',
+        sub: `Jembatan Selatan Liberty / Gerbang Selam → Kota Bawah Laut (${UNDERWATER_CITY_BOUNDS.floorY}m)`,
+        x: AQUA_SURFACE_PORTAL_PLAZA.cx,
+        z: AQUA_SURFACE_PORTAL_PLAZA.cz,
+        kind: 'Bawah Laut',
+        accent: '#22d3ee',
       },
       {
         id: 'kosmodrom_pad',
@@ -190,12 +206,14 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
               <p className="text-[11px] font-mono tabular-nums text-slate-400 truncate">
                 Posisi: ({Math.round(playerX)}, {Math.round(playerZ)}) · Elevasi {playerY.toFixed(1)}m ·{' '}
                 {snapshot.worldRealm === 'underground'
-                  ? 'Kota Bawah Tanah Geo-Kristal'
-                  : snapshot.worldRealm === 'space'
-                    ? 'Koloni Orbit Antariksa'
-                    : activeMallFloor
-                      ? `Mall Chengdu B${activeMallFloor}`
-                      : snapshot.cityName || 'Liberty Metro'}
+                  ? 'Desa Kuno Higayon · Cina & Nusantara'
+                  : snapshot.worldRealm === 'underwater'
+                    ? 'Kota Bawah Laut Samudra Nusantara'
+                    : snapshot.worldRealm === 'space'
+                      ? 'Koloni Orbit Antariksa'
+                      : activeMallFloor
+                        ? `Mall Chengdu B${activeMallFloor}`
+                        : snapshot.cityName || 'Liberty Metro'}
               </p>
             </div>
           </div>
@@ -530,17 +548,67 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
                   <rect x="-360" y="160" width="29" height="60" rx="2" fill="#2d4930" />
                   <rect x="-321" y="160" width="28" height="60" rx="2" fill="#1e4068" />
 
-                  {/* Geo-Kristal Surface Portal Plaza & Liberty East Bridge */}
-                  <rect x="103.5" y="-85" width="26.5" height="10" fill="#334155" stroke="#34d399" strokeWidth="1" />
+                  {/* 8-City Subterranean Village Tunnel Network (-168m dashed amber overlay) */}
+                  {UNDERGROUND_INTERCITY_TUNNELS.map((t) => (
+                    <rect
+                      key={`atlas_${t.id}`}
+                      x={t.axis === 'x' ? t.start : t.crossCenter - t.roadWidth * 0.45}
+                      y={t.axis === 'x' ? t.crossCenter - t.roadWidth * 0.45 : t.start}
+                      width={t.axis === 'x' ? t.end - t.start : t.roadWidth * 0.9}
+                      height={t.axis === 'x' ? t.roadWidth * 0.9 : t.end - t.start}
+                      fill="#78350f"
+                      fillOpacity="0.45"
+                      stroke="#f59e0b"
+                      strokeWidth="1.2"
+                      strokeDasharray="6 3"
+                    />
+                  ))}
+
+                  {/* Traditional Village Surface Courtyard Plaza & All 8 City Pulley Portals */}
+                  <rect x="103.5" y="-85" width="26.5" height="10" fill="#57534e" stroke="#f59e0b" strokeWidth="1" />
                   <rect
                     x={GEO_SURFACE_PORTAL_PLAZA.minX}
                     y={GEO_SURFACE_PORTAL_PLAZA.minZ}
                     width={GEO_SURFACE_PORTAL_PLAZA.maxX - GEO_SURFACE_PORTAL_PLAZA.minX}
                     height={GEO_SURFACE_PORTAL_PLAZA.maxZ - GEO_SURFACE_PORTAL_PLAZA.minZ}
                     rx="5"
-                    fill="#115e59"
-                    stroke="#34d399"
+                    fill="#7c2d12"
+                    stroke="#f59e0b"
                     strokeWidth="2"
+                  />
+                  {UNDERGROUND_CITY_PORTALS.map((pt) => (
+                    <circle
+                      key={`atlas_ugpt_${pt.id}`}
+                      cx={pt.surfaceX}
+                      cy={pt.surfaceZ}
+                      r={pt.isSurfaceIsland ? 7 : 5.5}
+                      fill="#dc2626"
+                      stroke="#fde68a"
+                      strokeWidth="1.5"
+                    />
+                  ))}
+
+                  {/* Samudra Terminal, Liberty South Bridge & Submarine Dive Lock */}
+                  <rect x="37" y="86" width="10" height="44" fill="#334155" stroke="#22d3ee" strokeWidth="1" />
+                  <rect
+                    x={AQUA_SURFACE_PORTAL_PLAZA.minX}
+                    y={AQUA_SURFACE_PORTAL_PLAZA.minZ}
+                    width={AQUA_SURFACE_PORTAL_PLAZA.maxX - AQUA_SURFACE_PORTAL_PLAZA.minX}
+                    height={AQUA_SURFACE_PORTAL_PLAZA.maxZ - AQUA_SURFACE_PORTAL_PLAZA.minZ}
+                    rx="5"
+                    fill="#0c4a6e"
+                    stroke="#22d3ee"
+                    strokeWidth="2"
+                  />
+                  <circle
+                    cx={AQUA_SUB_DOCK_PORTAL.x}
+                    cy={AQUA_SUB_DOCK_PORTAL.z}
+                    r={AQUA_SUB_DOCK_PORTAL.surfaceRadius}
+                    fill="#06b6d4"
+                    fillOpacity="0.28"
+                    stroke="#67e8f9"
+                    strokeWidth="1.6"
+                    strokeDasharray="4 2"
                   />
 
                   {/* Kosmodrom Rocket Launchpad & Minang East Bridge */}

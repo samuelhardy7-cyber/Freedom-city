@@ -84,7 +84,7 @@ test('connected open-world includes 8 cities, 8 international airports, and driv
     CITY_LAYOUT.airports.map((a) => a.code),
     ['LBY', 'EMB', 'HLD', 'GZH', 'JKT', 'MTR', 'DWT', 'MNG'],
   );
-  assert.equal(CITY_LAYOUT.bridges.length, 16);
+  assert.equal(CITY_LAYOUT.bridges.length, 17);
 
   assert.equal(getCityAt(0, 0).id, 'liberty_metro');
   assert.equal(getCityAt(300, 0).id, 'emerald_bay');

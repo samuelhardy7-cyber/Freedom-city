@@ -82,8 +82,8 @@ describe('progressionSystem & economy', () => {
     assert.equal(secondEval.rewardEarned, 0);
   });
 
-  it('includes all 25 categorized vehicles in GARAGE_CATALOG and purchases new vehicles cleanly', () => {
-    assert.equal(GARAGE_CATALOG.length, 25);
+  it('includes all 28 categorized vehicles in GARAGE_CATALOG and purchases new vehicles cleanly', () => {
+    assert.equal(GARAGE_CATALOG.length, 28);
     for (const k of [
       'firetruck',
       'ambulance',
@@ -95,6 +95,9 @@ describe('progressionSystem & economy', () => {
       'military_truck',
       'prop_plane',
       'fighter_jet',
+      'carriage',
+      'rickshaw',
+      'oxcart',
     ] as const) {
       assert.ok(GARAGE_CATALOG.some((v) => v.kind === k), `expected ${k} in GARAGE_CATALOG`);
     }
@@ -105,6 +108,10 @@ describe('progressionSystem & economy', () => {
     const buyVespa = purchaseVehicle(1000, prog, 'vespa');
     assert.equal(buyVespa.success, true);
     assert.equal(prog.activeGarageVehicle, 'vespa');
+
+    const buyCarriage = purchaseVehicle(1000, prog, 'carriage');
+    assert.equal(buyCarriage.success, true);
+    assert.equal(prog.activeGarageVehicle, 'carriage');
 
     const buyHyper = purchaseVehicle(5000, prog, 'hypercar');
     assert.equal(buyHyper.success, true);

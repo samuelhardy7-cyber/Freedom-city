@@ -410,13 +410,15 @@ export const GameHud: FC<GameHudProps> = ({
                     ? 'Vehicle'
                     : interior
                       ? interiorCategoryLabel
-                      : snapshot.worldRealm === 'underground'
-                        ? 'Bawah Tanah'
-                        : snapshot.worldRealm === 'underwater'
-                          ? 'Bawah Laut'
-                          : snapshot.worldRealm === 'space'
-                            ? 'Luar Angkasa'
-                            : (snapshot.cityName ?? 'Liberty Metro')}
+                      : snapshot.worldRealm === 'earth_core'
+                        ? 'Dasar Bumi'
+                        : snapshot.worldRealm === 'underground'
+                          ? 'Bawah Tanah'
+                          : snapshot.worldRealm === 'underwater'
+                            ? 'Bawah Laut'
+                            : snapshot.worldRealm === 'space'
+                              ? 'Luar Angkasa'
+                              : (snapshot.cityName ?? 'Liberty Metro')}
               </span>
               <span className="inline-flex items-center gap-1 text-[9.5px] sm:text-[11px] font-mono-hud text-slate-300 shrink-0">
                 {renderWeatherIcon(snapshot.weather, 'w-3 h-3 shrink-0')}
@@ -493,6 +495,27 @@ export const GameHud: FC<GameHudProps> = ({
                         : 'Indoor'}
                   </span>
                 </div>
+                {interior.hasElevator &&
+                  (interior.elevatorSensorActive ||
+                    interior.elevatorDoorState === 'open' ||
+                    interior.elevatorDoorState === 'opening') &&
+                  !interior.elevatorMoving && (
+                    <div
+                      data-testid="hud-elevator-sensor-badge"
+                      className="mt-1 flex items-center justify-between gap-2 rounded bg-cyan-500/15 border border-cyan-400/40 px-2 py-0.5 text-[10px] font-mono-hud text-cyan-200"
+                    >
+                      <span className="truncate">
+                        {interior.elevatorSensorActive
+                          ? 'Sensor Pintu Lift Aktif'
+                          : 'Pintu Lift Terbuka'}
+                      </span>
+                      <span className="font-bold tabular-nums shrink-0 text-emerald-300">
+                        {interior.elevatorHoldSeconds && interior.elevatorHoldSeconds > 0
+                          ? `${interior.elevatorHoldSeconds}d`
+                          : '10d'}
+                      </span>
+                    </div>
+                  )}
                 {interior.inElevatorCabin && (
                   <button
                     type="button"
@@ -1422,8 +1445,9 @@ export const GameHud: FC<GameHudProps> = ({
                 snapshot.interactPrompt.kind === 'space_return') && (
                 <Rocket className="w-3.5 h-3.5 text-amber-300 shrink-0" />
               )}
-              {snapshot.interactPrompt.kind === 'underground_portal' && (
-                <ArrowUpDown className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              {(snapshot.interactPrompt.kind === 'underground_portal' ||
+                snapshot.interactPrompt.kind === 'earth_core_portal') && (
+                <ArrowUpDown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
               )}
               {snapshot.interactPrompt.kind === 'npc_talk' && (
                 <MessageSquare className="w-3.5 h-3.5 text-amber-300 shrink-0" />

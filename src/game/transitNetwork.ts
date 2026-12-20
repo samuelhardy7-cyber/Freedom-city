@@ -19,6 +19,10 @@ import {
   isPointInUndergroundMall,
   resolveUndergroundMallCollision,
 } from './undergroundMall.ts';
+import {
+  clampEarthCoreCamera,
+  isInsideEarthCore,
+} from './baliEarthCore.ts';
 
 export type RailMode = 'mrt' | 'lrt' | 'train';
 
@@ -1585,7 +1589,12 @@ export function clampTunnelCamera(
     }
   }
 
-  // Clamp inside Kota Bawah Laut Samudra biodome first when below -185m
+  // Clamp inside Goa Dasar Bumi Nusantara cavern first when <= -290m
+  if (oy <= -290 && isInsideEarthCore(ox, oy, oz)) {
+    return clampEarthCoreCamera(ox, oy, oz, tx, ty, tz);
+  }
+
+  // Clamp inside Kota Bawah Laut Samudra biodome when below -185m
   if (oy < -185 && isInsideUnderwaterCity(ox, oy, oz)) {
     return clampUnderwaterCityCamera(ox, oy, oz, tx, ty, tz);
   }

@@ -33,6 +33,10 @@ import {
 } from './transitNetwork.ts';
 import { getUndergroundMallGroundAt } from './undergroundMall.ts';
 import {
+  BALI_PARADISE_ISLAND,
+  getBaliIslandColliders,
+  getBaliIslandHeightAndZoneAt,
+  getEmptyIslandElevationAt,
   getExpandedLandGroundHeight,
   getExpansionTerraceAt,
   getUninhabitedIslandAt,
@@ -44,6 +48,19 @@ import {
   NEW_CIVIC_MILITARY_ISLAND,
   ZOO_OCEANARIUM_PLAZA,
 } from './islandExpansion.ts';
+import {
+  ARCTIC_POLAR_ISLAND,
+  getArcticIslandColliders,
+  getArcticIslandHeightAndZoneAt,
+  getSaharaIslandColliders,
+  getSaharaIslandHeightAndZoneAt,
+  SAHARA_DESERT_ISLAND,
+} from './polarDesertIslands.ts';
+import {
+  getSacredRomanHeightAndZoneAt,
+  getSacredRomanIslandColliders,
+  SACRED_ROMAN_ISLAND,
+} from './sacredRomanIslands.ts';
 import { getZooEnclosureColliders } from './zooSystem.ts';
 import {
   getUndergroundCityColliders,
@@ -76,6 +93,16 @@ import {
   UNDERWATER_CITY_BUILDINGS,
   UNDERWATER_CITY_LANDMARKS,
 } from './underwaterCity.ts';
+import {
+  EARTH_CORE_HARMONY_ENTRANCE,
+  EARTH_CORE_LANDMARKS,
+  EARTH_CORE_NUSANTARA_BOUNDS,
+  getEarthCoreColliders,
+  getEarthCoreDistrictLabelAt,
+  getEarthCoreGroundAt,
+  isInsideEarthCore,
+  resolveEarthCoreCollision,
+} from './baliEarthCore.ts';
 
 export const DISTRICT_LABELS: Record<DistrictId, string> = {
   downtown: 'Downtown Core',
@@ -94,8 +121,9 @@ export const DISTRICT_LABELS: Record<DistrictId, string> = {
   island_expansion: 'Pulau Ekspansi Kota',
   new_island_military: 'Pangkalan Militer Garuda',
   new_island_campus: 'Kawasan Pendidikan & Universitas',
-  underground_city: 'Desa Bawah Tanah Tradisional Cina',
+  underground_city: 'Desa Bawah Tanah Tradisional Cina–Nusantara',
   underwater_city: 'Kota Bawah Laut Samudra',
+  earth_core_nusantara: 'Dasar Bumi · Kebudayaan Seluruh Indonesia',
   spaceport: 'Kosmodrom Nusantara (Landasan Roket)',
   space_city: 'Koloni Orbit Antariksa Nusantara',
   airport: 'International Airport',
@@ -4979,6 +5007,7 @@ function createCityLayout(): CityLayout {
     { id: 'lm_island_hijau', label: 'Pulau Nusa Hijau (Ekspansi)', shortCode: 'ISL', district: 'island_expansion', x: 166, z: -142, color: '#38bdf8' },
     { id: 'lm_island_cendana', label: 'Pulau Cendana Selatan', shortCode: 'ISL', district: 'island_expansion', x: 168, z: 336, color: '#f59e0b' },
     { id: 'lm_island_samudra', label: 'Pulau Samudra Barat', shortCode: 'ISL', district: 'island_expansion', x: -296, z: -218, color: '#a855f7' },
+    { id: 'lm_island_bali_baru', label: 'Pulau Bali Baru (Gunung & Pantai)', shortCode: 'BALI', district: 'island_expansion', x: BALI_PARADISE_ISLAND.cx, z: BALI_PARADISE_ISLAND.cz, color: '#f59e0b' },
     { id: 'lm_bridge_cendekia', label: 'Jembatan Jayakarta–Cendekia', shortCode: 'BR', district: 'bridge', x: -326, z: 114, color: '#10b981' },
     { id: 'lm_mil_hq', label: 'Pangkalan Militer Garuda', shortCode: 'MIL', district: 'new_island_military', x: -346, z: 205, color: '#22c55e' },
     { id: 'lm_school_complex', label: 'Sekolah SD·SMP·SMA Nusantara', shortCode: 'SCH', district: 'new_island_campus', x: -308, z: 169, color: '#facc15' },
@@ -4986,6 +5015,7 @@ function createCityLayout(): CityLayout {
     ...UNDERGROUND_CITY_LANDMARKS,
     ...UNDERWATER_CITY_LANDMARKS,
     ...SPACE_CITY_LANDMARKS,
+    ...EARTH_CORE_LANDMARKS,
   );
 
   // Additional Rooftops for City 2, City 3 & City 4 iconic towers
@@ -5356,10 +5386,12 @@ function createCityLayout(): CityLayout {
   ]) {
     entrances.push(b.entrance);
   }
+  entrances.push(EARTH_CORE_HARMONY_ENTRANCE);
   colliders.push(
     ...getUndergroundCityColliders(),
     ...getUnderwaterCityColliders(),
     ...getSpaceCityColliders(),
+    ...getEarthCoreColliders(),
   );
 
   // =========================================================================
@@ -5754,9 +5786,172 @@ function createCityLayout(): CityLayout {
         { x: -318.6, z: 218.8 },
       ],
     },
+    // Pulau Bali Baru Animated Tourist Promenade Loops (8 scenic destinations)
+    {
+      id: 'loop_bali_beach_pier',
+      points: [
+        { x: 288.0, z: 486.0 },
+        { x: 303.0, z: 486.0 },
+        { x: 303.0, z: 504.0 },
+        { x: 288.0, z: 504.0 },
+      ],
+    },
+    {
+      id: 'loop_bali_candi_pura',
+      points: [
+        { x: 317.0, z: 492.0 },
+        { x: 325.0, z: 492.0 },
+        { x: 325.0, z: 505.0 },
+        { x: 317.0, z: 505.0 },
+      ],
+    },
+    {
+      id: 'loop_bali_tirta_gangga',
+      points: [
+        { x: 334.0, z: 438.0 },
+        { x: 350.0, z: 438.0 },
+        { x: 350.0, z: 451.0 },
+        { x: 334.0, z: 451.0 },
+      ],
+    },
+    {
+      id: 'loop_bali_ubud',
+      points: [
+        { x: 393.0, z: 489.0 },
+        { x: 403.0, z: 489.0 },
+        { x: 403.0, z: 499.0 },
+        { x: 393.0, z: 499.0 },
+      ],
+    },
+    {
+      id: 'loop_bali_kecak',
+      points: [
+        { x: 390.0, z: 524.0 },
+        { x: 402.0, z: 524.0 },
+        { x: 402.0, z: 536.0 },
+        { x: 390.0, z: 536.0 },
+      ],
+    },
+    {
+      id: 'loop_bali_tanah_lot',
+      points: [
+        { x: 306.0, z: 526.0 },
+        { x: 321.0, z: 526.0 },
+        { x: 321.0, z: 531.2 },
+        { x: 306.0, z: 531.2 },
+      ],
+    },
+    {
+      id: 'loop_bali_uluwatu',
+      points: [
+        { x: 375.0, z: 553.0 },
+        { x: 389.0, z: 553.0 },
+        { x: 389.0, z: 560.0 },
+        { x: 375.0, z: 560.0 },
+      ],
+    },
+    {
+      id: 'loop_bali_subak_waterfall',
+      points: [
+        { x: 363.0, z: 451.0 },
+        { x: 371.0, z: 448.0 },
+        { x: 374.0, z: 462.0 },
+        { x: 365.0, z: 462.0 },
+      ],
+    },
+    // Pulau Gurun Sahara & Oasis Loops
+    {
+      id: 'loop_sahara_oasis',
+      points: [
+        { x: -360.0, z: 392.0 },
+        { x: -360.0, z: 422.0 },
+        { x: -396.0, z: 422.0 },
+        { x: -396.0, z: 392.0 },
+      ],
+    },
+    {
+      id: 'loop_sahara_camp',
+      points: [
+        { x: -360.0, z: 402.0 },
+        { x: -355.0, z: 402.0 },
+        { x: -355.0, z: 412.0 },
+        { x: -360.0, z: 412.0 },
+      ],
+    },
+    {
+      id: 'loop_sahara_ruins',
+      points: [
+        { x: -392.0, z: 371.0 },
+        { x: -380.0, z: 371.0 },
+        { x: -380.0, z: 381.0 },
+        { x: -392.0, z: 381.0 },
+      ],
+    },
+    // Pulau Kutub Utara (Salju & Aurora) Loops
+    {
+      id: 'loop_arctic_outpost',
+      points: [
+        { x: 158.0, z: -432.5 },
+        { x: 172.0, z: -432.5 },
+        { x: 172.0, z: -424.5 },
+        { x: 158.0, z: -424.5 },
+      ],
+    },
+    {
+      id: 'loop_arctic_igloos',
+      points: [
+        { x: 144.5, z: -462.5 },
+        { x: 151.0, z: -456.0 },
+        { x: 144.5, z: -449.5 },
+        { x: 142.0, z: -456.0 },
+      ],
+    },
+    {
+      id: 'loop_arctic_pond',
+      points: [
+        { x: 182.0, z: -462.0 },
+        { x: 196.0, z: -462.0 },
+        { x: 196.0, z: -450.0 },
+        { x: 182.0, z: -450.0 },
+      ],
+    },
+    // Pulau Ziarah & Sejarah Romawi Loops (Via Sacra, Galilea & Paviliun Tersorium)
+    {
+      id: 'loop_sacred_via',
+      points: [
+        { x: -312.5, z: -431.5 },
+        { x: -343.5, z: -431.5 },
+        { x: -343.5, z: -417.5 },
+        { x: -312.5, z: -417.5 },
+      ],
+    },
+    {
+      id: 'loop_sacred_galilea',
+      points: [
+        { x: -332.0, z: -443.0 },
+        { x: -350.0, z: -443.0 },
+        { x: -350.0, z: -440.0 },
+        { x: -332.0, z: -440.0 },
+      ],
+    },
+    {
+      id: 'loop_sacred_roman',
+      points: [
+        { x: -325.6, z: -401.6 },
+        { x: -321.2, z: -401.6 },
+        { x: -321.2, z: -388.4 },
+        { x: -325.6, z: -388.4 },
+      ],
+    },
   );
 
-  colliders.push(...getZooEnclosureColliders());
+  colliders.push(
+    ...getZooEnclosureColliders(),
+    ...getBaliIslandColliders(),
+    ...getSaharaIslandColliders(),
+    ...getArcticIslandColliders(),
+    ...getSacredRomanIslandColliders(),
+  );
 
   // 12. Street-to-Underground B1-B3 Parking Entrance / Exit Gantry Portals across major cities & landmarks
   const garagePortals: GaragePortalSpec[] = [
@@ -5959,7 +6154,7 @@ function createCityLayout(): CityLayout {
   ];
 
   return {
-    bounds: { minX: -520, maxX: 520, minZ: -380, maxZ: 640 },
+    bounds: { minX: -540, maxX: 540, minZ: -580, maxZ: 650 },
     spawn: { x: 0, y: 0, z: 16, yaw: 0 },
     roadCenters: ROAD_CENTERS,
     roadWidth: ROAD_WIDTH,
@@ -6011,17 +6206,17 @@ export function getCityAt(
   z: number,
   layout: CityLayout = CITY_LAYOUT,
 ): CityZoneSpec {
-  if (z >= 415) {
-    return layout.cities.find((c) => c.id === 'minang_raya') || layout.cities[0];
-  }
-  if (x <= -175) {
-    return layout.cities.find((c) => c.id === 'jayakarta') || layout.cities[0];
-  }
   if (x >= 185 && z <= -150) {
     return layout.cities.find((c) => c.id === 'mataram_heritage') || layout.cities[0];
   }
   if (x >= 185 && z >= 150) {
     return layout.cities.find((c) => c.id === 'dewata_bali') || layout.cities[0];
+  }
+  if (z >= 415) {
+    return layout.cities.find((c) => c.id === 'minang_raya') || layout.cities[0];
+  }
+  if (x <= -175) {
+    return layout.cities.find((c) => c.id === 'jayakarta') || layout.cities[0];
   }
   if (x >= 185) {
     return layout.cities.find((c) => c.id === 'emerald_bay') || layout.cities[0];
@@ -6132,6 +6327,9 @@ export function getWaterInfoAt(
   if (isInsideSpaceCity(x, referenceY, z) || referenceY >= 120) {
     return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
   }
+  if (isInsideEarthCore(x, referenceY, z) || referenceY <= -290) {
+    return { inWater: false, isSubmerged: false, waterSurfaceY: WATER_SURFACE_Y, seabedY: OCEAN_SEABED_Y, depth: 0 };
+  }
   if (isInsideUnderwaterCity(x, referenceY, z)) {
     if (isInUnderwaterCityCanalWater(x, z, referenceY)) {
       const depth = Math.max(0, UNDERWATER_CITY_BOUNDS.canalWaterY - UNDERWATER_CITY_BOUNDS.canalBedY);
@@ -6179,10 +6377,80 @@ export function getWaterInfoAt(
       depth,
     };
   }
+  const baliHit = getBaliIslandHeightAndZoneAt(x, z, referenceY);
+  if (baliHit.onIsland) {
+    const depth = Math.max(0, WATER_SURFACE_Y - baliHit.y);
+    const inWater = !baliHit.isDry && depth > 0.12 && referenceY <= WATER_SURFACE_Y + 0.4;
+    return {
+      inWater,
+      isSubmerged: inWater && referenceY < WATER_SURFACE_Y - 0.85,
+      waterSurfaceY: WATER_SURFACE_Y,
+      seabedY: baliHit.y,
+      depth,
+    };
+  }
+  const saharaHit = getSaharaIslandHeightAndZoneAt(x, z, referenceY);
+  if (saharaHit.onIsland) {
+    if (saharaHit.inOasisWater) {
+      const depth = Math.max(0, saharaHit.waterSurfaceY - saharaHit.y);
+      const inWater = depth > 0.14 && referenceY <= saharaHit.waterSurfaceY + 0.4;
+      return {
+        inWater,
+        isSubmerged: inWater && referenceY < saharaHit.waterSurfaceY - 0.85,
+        waterSurfaceY: saharaHit.waterSurfaceY,
+        seabedY: saharaHit.y,
+        depth,
+      };
+    }
+    const depth = Math.max(0, WATER_SURFACE_Y - saharaHit.y);
+    const inWater = !saharaHit.isDry && depth > 0.12 && referenceY <= WATER_SURFACE_Y + 0.4;
+    return {
+      inWater,
+      isSubmerged: inWater && referenceY < WATER_SURFACE_Y - 0.85,
+      waterSurfaceY: WATER_SURFACE_Y,
+      seabedY: saharaHit.y,
+      depth,
+    };
+  }
+  const arcticHit = getArcticIslandHeightAndZoneAt(x, z, referenceY);
+  if (arcticHit.onIsland) {
+    const depth = Math.max(0, WATER_SURFACE_Y - arcticHit.y);
+    const inWater = !arcticHit.isDry && depth > 0.12 && referenceY <= WATER_SURFACE_Y + 0.4;
+    return {
+      inWater,
+      isSubmerged: inWater && referenceY < WATER_SURFACE_Y - 0.85,
+      waterSurfaceY: WATER_SURFACE_Y,
+      seabedY: arcticHit.y,
+      depth,
+    };
+  }
+  const sacredHit = getSacredRomanHeightAndZoneAt(x, z, referenceY);
+  if (sacredHit.onIsland) {
+    if (sacredHit.inJordanWater) {
+      const depth = Math.max(0, sacredHit.waterSurfaceY - sacredHit.y);
+      const inWater = depth > 0.14 && referenceY <= sacredHit.waterSurfaceY + 0.4;
+      return {
+        inWater,
+        isSubmerged: inWater && referenceY < sacredHit.waterSurfaceY - 0.85,
+        waterSurfaceY: sacredHit.waterSurfaceY,
+        seabedY: sacredHit.y,
+        depth,
+      };
+    }
+    const depth = Math.max(0, WATER_SURFACE_Y - sacredHit.y);
+    const inWater = !sacredHit.isDry && depth > 0.12 && referenceY <= WATER_SURFACE_Y + 0.4;
+    return {
+      inWater,
+      isSubmerged: inWater && referenceY < WATER_SURFACE_Y - 0.85,
+      waterSurfaceY: WATER_SURFACE_Y,
+      seabedY: sacredHit.y,
+      depth,
+    };
+  }
   const islHit = getUninhabitedIslandAt(x, z, referenceY);
   if (islHit.onIsland) {
     const depth = Math.max(0, WATER_SURFACE_Y - islHit.y);
-    const inWater = !islHit.isDry && depth > 0.12 && referenceY <= WATER_SURFACE_Y + 0.35;
+    const inWater = !islHit.isDry && depth > 0.12 && referenceY <= WATER_SURFACE_Y + 0.4;
     return {
       inWater,
       isSubmerged: inWater && referenceY < WATER_SURFACE_Y - 0.85,
@@ -6258,8 +6526,12 @@ export function getGroundHeightAt(
     }
   }
 
-  // Deep Realms (-168m Traditional Village, -232m Underwater Biodome, +440m Space Colony)
+  // Deep Realms (-168m Traditional Village, -232m Underwater Biodome, -340m Earth Core Nusantara, +440m Space Colony)
   // Evaluate BEFORE shallower (-11m) road/MRT/mall levels so deep intercity tunnels never snap up.
+  const earthCoreGround = getEarthCoreGroundAt(x, z, currentY);
+  if (earthCoreGround.onCoreGround) {
+    return earthCoreGround.y;
+  }
   const geoCityGround = getUndergroundCityGroundAt(x, z, currentY);
   if (geoCityGround.onGeoGround) {
     return geoCityGround.y;
@@ -6367,6 +6639,9 @@ export function getDistrictAt(
   layout: CityLayout = CITY_LAYOUT,
   currentY = 0,
 ): { id: DistrictId; name: string } {
+  if (isInsideEarthCore(x, currentY, z) || currentY <= -290) {
+    return { id: 'earth_core_nusantara', name: getEarthCoreDistrictLabelAt(x, z) };
+  }
   if (isInsideUnderwaterCity(x, currentY, z) || currentY <= -185) {
     return { id: 'underwater_city', name: DISTRICT_LABELS.underwater_city };
   }
@@ -6380,7 +6655,7 @@ export function getDistrictAt(
     return { id: 'spaceport', name: DISTRICT_LABELS.spaceport };
   }
   if (isOnGeoSurfacePortalPlaza(x, z, currentY)) {
-    return { id: 'underground_city', name: 'Gerbang Katrol Desa Bawah Tanah' };
+    return { id: 'underground_city', name: 'Gerbang Tangga Batu Desa Bawah Tanah' };
   }
   if (isOnAquaSurfacePortalPlaza(x, z, currentY)) {
     return { id: 'underwater_city', name: 'Terminal Kota Bawah Laut Samudra' };
@@ -6411,7 +6686,93 @@ export function getDistrictAt(
       ? { id: 'new_island_military', name: DISTRICT_LABELS.new_island_military }
       : { id: 'new_island_campus', name: DISTRICT_LABELS.new_island_campus };
   }
-  if (getUninhabitedIslandAt(x, z).onIsland || getExpansionTerraceAt(x, z)) {
+  const baliZoneHit = getBaliIslandHeightAndZoneAt(x, z, currentY);
+  if (baliZoneHit.onIsland && baliZoneHit.isDry) {
+    const baliLabelMap: Record<string, string> = {
+      pier: 'Dermaga Senja · Pulau Bali Baru',
+      beach: 'Pantai Pasir Putih · Pulau Bali Baru',
+      village_plaza: 'Pura Agung & Candi Bentar · Bali',
+      rice_terraces: 'Terasering Sawah Ubud · Pulau Bali Baru',
+      hills: 'Perbukitan Hijau Kintamani · Bali',
+      mountain: 'Gunung Agung · Pulau Bali Baru',
+      sea_temple: 'Pura Segara Tanah Lot & Uluwatu · Bali',
+      water_palace: 'Taman Air Tirta Gangga · Pulau Bali Baru',
+      royal_palace: 'Puri Ubud & Wantilan · Pulau Bali Baru',
+      kecak_stage: 'Panggung Tari Kecak · Pulau Bali Baru',
+    };
+    return {
+      id: 'island_expansion',
+      name: baliLabelMap[baliZoneHit.zone] ?? BALI_PARADISE_ISLAND.name,
+    };
+  }
+  const saharaZoneHit = getSaharaIslandHeightAndZoneAt(x, z, currentY);
+  if (saharaZoneHit.onIsland && (saharaZoneHit.isDry || saharaZoneHit.inOasisWater)) {
+    const saharaLabelMap: Record<string, string> = {
+      pier: 'Dermaga Timur · Pulau Gurun Sahara',
+      beach: 'Pantai Pasir Emas · Gurun Sahara',
+      dunes: 'Bukit Pasir Gumuk Sahara · Pulau Sahara',
+      oasis: 'Taman Palem Oasis · Gurun Sahara',
+      oasis_water: 'Laguna Air Oasis · Gurun Sahara',
+      camp: 'Perkemahan Bedouin · Gurun Sahara',
+      ruins: 'Reruntuhan Obelisk Kuno · Gurun Sahara',
+      mesa: 'Gerbang Batu Merah Sahara · Pulau Sahara',
+    };
+    return {
+      id: 'island_expansion',
+      name: saharaLabelMap[saharaZoneHit.zone] ?? SAHARA_DESERT_ISLAND.name,
+    };
+  }
+  const arcticZoneHit = getArcticIslandHeightAndZoneAt(x, z, currentY);
+  if (arcticZoneHit.onIsland && arcticZoneHit.isDry) {
+    const arcticLabelMap: Record<string, string> = {
+      pier: 'Dermaga Es Selatan · Kutub Utara',
+      shore_ice: 'Pesisir Bongkah Es · Kutub Utara',
+      snow_plains: 'Padang Salju Abadi · Kutub Utara',
+      igloo_village: 'Desa Igloo Salju · Kutub Utara',
+      outpost: 'Pos Riset Aurora · Kutub Utara',
+      frozen_pond: 'Danau Es Kristal · Kutub Utara',
+      glacier_peak: 'Puncak Gletser · Pulau Kutub Utara',
+    };
+    return {
+      id: 'island_expansion',
+      name: arcticLabelMap[arcticZoneHit.zone] ?? ARCTIC_POLAR_ISLAND.name,
+    };
+  }
+  const sacredZoneHit = getSacredRomanHeightAndZoneAt(x, z, currentY);
+  if (sacredZoneHit.onIsland && (sacredZoneHit.isDry || sacredZoneHit.inJordanWater)) {
+    const sacredLabelMap: Record<string, string> = {
+      pier: 'Dermaga Timur · Pulau Ziarah & Romawi',
+      beach: 'Pesisir Mediterania · Pulau Ziarah',
+      olive_hills: 'Perbukitan Zaitun Yudea · Pulau Ziarah',
+      jordan_pool: 'Tepi Sungai Yordan & Galilea',
+      jordan_water: 'Sungai Yordan & Danau Galilea',
+      betlehem: 'Stasiun 1 · Kelahiran di Betlehem',
+      zaitun: 'Stasiun 3 · Taman Zaitun & Getsemani',
+      perjamuan: 'Stasiun 4 · Perjamuan Terakhir',
+      golgota: 'Stasiun 5 · Bukit Golgota & Jalan Salib',
+      makam_kosong: 'Stasiun 6 · Makam Kosong & Kebangkitan',
+      roman_tersorium: 'Stasiun 7 · Paviliun Roman Tersorium',
+    };
+    return {
+      id: 'island_expansion',
+      name: sacredLabelMap[sacredZoneHit.zone] ?? SACRED_ROMAN_ISLAND.name,
+    };
+  }
+  const islandHit = getUninhabitedIslandAt(x, z, currentY);
+  if (islandHit.onIsland && islandHit.island) {
+    const elev = getEmptyIslandElevationAt(x, z, islandHit.island);
+    if (elev.zone === 'mountain') {
+      return { id: 'island_expansion', name: `Puncak Gunung · ${islandHit.island.name}` };
+    }
+    if (elev.zone === 'hill') {
+      return { id: 'island_expansion', name: `Perbukitan Hijau · ${islandHit.island.name}` };
+    }
+    if (elev.zone === 'beach') {
+      return { id: 'island_expansion', name: `Pantai Pasir · ${islandHit.island.name}` };
+    }
+    return { id: 'island_expansion', name: islandHit.island.name };
+  }
+  if (getExpansionTerraceAt(x, z)) {
     return { id: 'island_expansion', name: DISTRICT_LABELS.island_expansion };
   }
 
@@ -6613,6 +6974,13 @@ export function resolveCircleAABBCollision(
     collided = true;
   }
 
+  const earthCorePush = resolveEarthCoreCollision(nx, playerY, nz, radius);
+  if (earthCorePush.collided) {
+    nx = earthCorePush.x;
+    nz = earthCorePush.z;
+    collided = true;
+  }
+
   return { x: nx, z: nz, collided };
 }
 
@@ -6728,15 +7096,17 @@ export function raycastCameraCollision(
   if (bestT < 1.0) {
     const pullT = Math.max(0.05, bestT - margin / segLen);
     const minCamY =
-      oy <= -185
-        ? UNDERWATER_CITY_BOUNDS.canalBedY + 0.45
-        : oy <= -120
-          ? UNDERGROUND_CITY_BOUNDS.floorY + 0.45
-          : oy >= 420
-            ? SPACE_CITY_BOUNDS.floorY + 0.45
-            : oy < WATER_SURFACE_Y
-              ? OCEAN_SEABED_Y + 0.45
-              : 0.65;
+      oy <= -290
+        ? EARTH_CORE_NUSANTARA_BOUNDS.floorY + 0.45
+        : oy <= -185
+          ? UNDERWATER_CITY_BOUNDS.canalBedY + 0.45
+          : oy <= -120
+            ? UNDERGROUND_CITY_BOUNDS.floorY + 0.45
+            : oy >= 420
+              ? SPACE_CITY_BOUNDS.floorY + 0.45
+              : oy < WATER_SURFACE_Y
+                ? OCEAN_SEABED_Y + 0.45
+                : 0.65;
     const clampedTunnel = clampTunnelCamera(
       ox,
       oy,

@@ -84,6 +84,10 @@ const VALID_DISTRICTS: DistrictId[] = [
   'airport',
   'bridge',
   'underground_city',
+  'underwater_city',
+  'earth_core_nusantara',
+  'spaceport',
+  'space_city',
 ];
 
 function clampInt(val: unknown, min: number, max: number, fallback: number): number {

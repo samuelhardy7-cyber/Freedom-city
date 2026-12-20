@@ -18,7 +18,14 @@ import { buildUndergroundMallMeshes } from './undergroundMallMesh';
 
 export interface TransitWorldRig {
   group: THREE.Group;
-  updateTrains: (trains: RailTrainState[], elapsedTime: number, playerY?: number, dt?: number) => void;
+  updateTrains: (
+    trains: RailTrainState[],
+    elapsedTime: number,
+    playerY?: number,
+    dt?: number,
+    playerX?: number,
+    playerZ?: number,
+  ) => void;
   dispose: () => void;
 }
 
@@ -32,6 +39,10 @@ interface BuiltTrainVisual {
 interface BuiltElevatorVisual {
   cab: THREE.Group;
   cable: THREE.Mesh;
+  leftDoor: THREE.Mesh;
+  rightDoor: THREE.Mesh;
+  doorClosedOffset: number;
+  sensorMat: THREE.MeshStandardMaterial;
   bottomY: number;
   topY: number;
   crownY: number;
@@ -910,16 +921,30 @@ export function buildTransitWorld(
       glassMat,
     );
     backGlass.position.set(0, h * 0.5, -d * 0.47);
-    const frontGlass = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(w * 0.88, h - 0.24, 0.04)),
+    const doorLeafW = w * 0.44;
+    const doorClosedOffset = doorLeafW * 0.5;
+    const leftDoor = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(doorLeafW, h - 0.24, 0.04)),
       glassMat,
     );
-    frontGlass.position.set(0, h * 0.5, d * 0.47);
-    const centerDoorSeam = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.05, h - 0.24, 0.06)),
-      brushedSteelMat,
+    leftDoor.position.set(-doorClosedOffset, h * 0.5, d * 0.47);
+    const rightDoor = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(doorLeafW, h - 0.24, 0.04)),
+      glassMat,
     );
-    centerDoorSeam.position.set(0, h * 0.5, d * 0.48);
+    rightDoor.position.set(doorClosedOffset, h * 0.5, d * 0.47);
+    const sensorMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.9,
+      }),
+    );
+    const sensorBar = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(w * 0.72, 0.035, 0.045)),
+      sensorMat,
+    );
+    sensorBar.position.set(0, h - 0.11, d * 0.48);
 
     // Interior brushed-steel safety handrail + warm floor glow strip
     const handrail = new THREE.Mesh(
@@ -928,18 +953,22 @@ export function buildTransitWorld(
     );
     handrail.position.set(0, 0.92, -d * 0.38);
 
-    cab.add(sideGlassL, sideGlassR, backGlass, frontGlass, centerDoorSeam, handrail);
+    cab.add(sideGlassL, sideGlassR, backGlass, leftDoor, rightDoor, sensorBar, handrail);
     unitGroup.add(cab);
     parent.add(unitGroup);
 
     builtElevators.push({
       cab,
       cable,
+      leftDoor,
+      rightDoor,
+      doorClosedOffset,
+      sensorMat,
       bottomY,
       topY,
       crownY,
       phaseOffset,
-      periodSec,
+      periodSec: Math.max(48, periodSec * 3.5),
     });
   };
 
@@ -3062,8 +3091,15 @@ export function buildTransitWorld(
     return built;
   };
 
-  const updateTrains = (trains: RailTrainState[], elapsedTime: number, playerY = 0, dt?: number) => {
-    ugMallRig.update(elapsedTime, playerY, dt);
+  const updateTrains = (
+    trains: RailTrainState[],
+    elapsedTime: number,
+    playerY = 0,
+    dt?: number,
+    playerX = 0,
+    playerZ = 0,
+  ) => {
+    ugMallRig.update(elapsedTime, playerY, dt, playerX, playerZ);
 
     // 1. Update animated rail trains
     for (let i = 0; i < trains.length; i++) {
@@ -3081,24 +3117,35 @@ export function buildTransitWorld(
       }
     }
 
-    // 2. Smoothly glide panoramic glass elevator cabins & dynamic steel hoist cables
+    // 2. Smoothly glide panoramic glass elevator cabins with 10s+ door-open landing dwell
     for (let i = 0; i < builtElevators.length; i++) {
       const el = builtElevators[i];
       const phase = ((elapsedTime + el.phaseOffset) % el.periodSec) / el.periodSec;
       let tNorm = 0;
-      if (phase < 0.22) {
-        tNorm = 1; // Dwell at upper landing
+      let doorOpen = 0;
+      if (phase < 0.25) {
+        tNorm = 1; // Dwell >= 12s at upper landing with sensor doors open >= 10s
+        const inner = Math.min(phase / 0.02, (0.25 - phase) / 0.02, 1);
+        doorOpen = Math.max(0, inner);
       } else if (phase < 0.5) {
-        const u = (phase - 0.22) / 0.28;
+        const u = (phase - 0.25) / 0.25;
         tNorm = 1 - u * u * (3 - 2 * u);
-      } else if (phase < 0.72) {
-        tNorm = 0; // Dwell at lower platform
+      } else if (phase < 0.75) {
+        tNorm = 0; // Dwell >= 12s at lower platform with sensor doors open >= 10s
+        const inner = Math.min((phase - 0.5) / 0.02, (0.75 - phase) / 0.02, 1);
+        doorOpen = Math.max(0, inner);
       } else {
-        const u = (phase - 0.72) / 0.28;
+        const u = (phase - 0.75) / 0.25;
         tNorm = u * u * (3 - 2 * u);
       }
       const cabY = el.bottomY + (el.topY - el.bottomY) * tNorm;
       el.cab.position.y = cabY;
+      const slide = doorOpen * (el.doorClosedOffset * 1.75);
+      el.leftDoor.position.x = -el.doorClosedOffset - slide;
+      el.rightDoor.position.x = el.doorClosedOffset + slide;
+      const sensorHex = doorOpen > 0.1 ? 0x10b981 : 0xf59e0b;
+      el.sensorMat.color.setHex(sensorHex);
+      el.sensorMat.emissive.setHex(sensorHex);
       const roofY = cabY + 2.02;
       const cableLen = Math.max(0.2, el.crownY - 0.18 - roofY);
       el.cable.scale.set(1, cableLen, 1);

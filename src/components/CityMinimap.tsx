@@ -2,7 +2,9 @@ import type { FC } from 'react';
 import { Compass, Maximize2 } from 'lucide-react';
 import {
   AUTO_EXPANSION_TERRACES,
+  BALI_PARADISE_ISLAND,
   CENDEKIA_ZOO_CONNECTOR,
+  getBaliIslandCoastRadiusAtAngle,
   GOLDEN_ZOO_JUNCTION_PIER,
   NEW_CIVIC_MILITARY_ISLAND,
   UNINHABITED_ISLANDS,
@@ -10,6 +12,16 @@ import {
   ZOO_OCEANARIUM_PLAZA,
   ZOO_RESERVE_BOUNDS,
 } from '../game/islandExpansion';
+import {
+  ARCTIC_POLAR_ISLAND,
+  getArcticIslandCoastRadiusAtAngle,
+  getSaharaIslandCoastRadiusAtAngle,
+  SAHARA_DESERT_ISLAND,
+} from '../game/polarDesertIslands';
+import {
+  getSacredRomanCoastRadiusAtAngle,
+  SACRED_ROMAN_ISLAND,
+} from '../game/sacredRomanIslands';
 import { RAIL_LINES, RAIL_STATIONS, ROAD_TUNNELS } from '../game/transitNetwork';
 import type { HudSnapshot } from '../game/types';
 import {
@@ -27,6 +39,7 @@ import {
   UNDERGROUND_OUTPOST_PLAZAS,
   UNDERGROUND_PLANTATIONS,
   UNDERGROUND_RICE_TERRACES,
+  UNDERGROUND_TOURIST_LOST_CITY_SITE,
   UNDERGROUND_VILLAGE_GARDENS,
 } from '../game/undergroundCity';
 import {
@@ -94,16 +107,18 @@ export const CityMinimap: FC<CityMinimapProps> = ({
 
   const insideMall = isInsideUndergroundMall3D(playerX, playerY, playerZ);
   const mallFloor = insideMall ? getMallFloorIndexAtY(playerY) : null;
-  const activeRealm: 'surface' | 'underground' | 'underwater' | 'space' =
+  const activeRealm: 'surface' | 'underground' | 'underwater' | 'space' | 'earth_core' =
     worldRealm !== 'surface'
       ? worldRealm
-      : playerY <= -185
-        ? 'underwater'
-        : playerY <= -120
-          ? 'underground'
-          : playerY >= 120
-            ? 'space'
-            : 'surface';
+      : playerY <= -290
+        ? 'earth_core'
+        : playerY <= -185
+          ? 'underwater'
+          : playerY <= -120
+            ? 'underground'
+            : playerY >= 120
+              ? 'space'
+              : 'surface';
   const isSubterranean = playerY <= -3.5 && activeRealm === 'surface';
 
   const activeTargetSvg = activeMission
@@ -152,17 +167,19 @@ export const CityMinimap: FC<CityMinimapProps> = ({
         <span className="inline-flex items-center gap-1 min-w-0 truncate">
           <Compass className="w-3 h-3 text-sky-400 shrink-0" />
           <span className="truncate font-mono uppercase">
-            {activeRealm === 'underground'
-              ? 'DESA BAWAH TANAH'
-              : activeRealm === 'underwater'
-                ? 'SAMUDRA (-232M)'
-                : activeRealm === 'space'
-                  ? 'ORBIT ANTARIKSA'
-                  : mallFloor
-                    ? `MALL B${mallFloor}`
-                    : isSubterranean
-                      ? 'BAWAH TANAH'
-                      : 'PETA KONSOL'}
+            {activeRealm === 'earth_core'
+              ? 'GOA DASAR BUMI'
+              : activeRealm === 'underground'
+                ? 'DESA BAWAH TANAH'
+                : activeRealm === 'underwater'
+                  ? 'SAMUDRA (-232M)'
+                  : activeRealm === 'space'
+                    ? 'ORBIT ANTARIKSA'
+                    : mallFloor
+                      ? `MALL B${mallFloor}`
+                      : isSubterranean
+                        ? 'BAWAH TANAH'
+                        : 'PETA KONSOL'}
           </span>
         </span>
         <span className="inline-flex items-center gap-1 text-sky-300 font-mono shrink-0">
@@ -193,7 +210,59 @@ export const CityMinimap: FC<CityMinimapProps> = ({
           </defs>
 
           <g clipPath="url(#openworld-radar-clip)">
-            {activeRealm === 'underground' ? (
+            {activeRealm === 'earth_core' ? (
+              <>
+                <rect x="0" y="0" width="100" height="100" fill="#170d08" />
+                <circle
+                  cx={toSvgX(BALI_PARADISE_ISLAND.cx)}
+                  cy={toSvgZ(BALI_PARADISE_ISLAND.cz)}
+                  r={toSvgLen(72)}
+                  fill="#291911"
+                  stroke="#f59e0b"
+                  strokeOpacity="0.85"
+                  strokeWidth="0.9"
+                />
+                <circle
+                  cx={toSvgX(BALI_PARADISE_ISLAND.cx)}
+                  cy={toSvgZ(BALI_PARADISE_ISLAND.cz)}
+                  r={toSvgLen(18.5)}
+                  fill="none"
+                  stroke="#f97316"
+                  strokeOpacity="0.85"
+                  strokeWidth="2.2"
+                />
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => {
+                  const ang = ((idx + 0.5) * Math.PI) / 4;
+                  const rx = BALI_PARADISE_ISLAND.cx + Math.cos(ang) * 42;
+                  const rz = BALI_PARADISE_ISLAND.cz + Math.sin(ang) * 42;
+                  return (
+                    <circle
+                      key={`ec_pav_${idx}`}
+                      cx={toSvgX(rx)}
+                      cy={toSvgZ(rz)}
+                      r={toSvgLen(5.5)}
+                      fill="#78350f"
+                      stroke="#fbbf24"
+                      strokeWidth="0.5"
+                    />
+                  );
+                })}
+                <circle
+                  cx={toSvgX(BALI_PARADISE_ISLAND.cx)}
+                  cy={toSvgZ(BALI_PARADISE_ISLAND.cz)}
+                  r={toSvgLen(4.2)}
+                  fill="#fbbf24"
+                />
+                <circle
+                  cx={toSvgX(BALI_PARADISE_ISLAND.cx)}
+                  cy={toSvgZ(BALI_PARADISE_ISLAND.cz - 56.5)}
+                  r={toSvgLen(3.6)}
+                  fill="#10b981"
+                  stroke="#ffffff"
+                  strokeWidth="0.45"
+                />
+              </>
+            ) : activeRealm === 'underground' ? (
               <>
                 <rect x="0" y="0" width="100" height="100" fill="#140d0a" />
                 {[-25, 0, 25, 50, 75, 100, 125].map((offset) => {
@@ -328,6 +397,18 @@ export const CityMinimap: FC<CityMinimapProps> = ({
                     strokeWidth="0.35"
                   />
                 ))}
+                {/* Tourist Attraction: Miniature Lost City of China & Terracotta Warriors */}
+                <rect
+                  x={toSvgX(UNDERGROUND_TOURIST_LOST_CITY_SITE.cx - UNDERGROUND_TOURIST_LOST_CITY_SITE.width * 0.5)}
+                  y={toSvgZ(UNDERGROUND_TOURIST_LOST_CITY_SITE.cz - UNDERGROUND_TOURIST_LOST_CITY_SITE.depth * 0.5)}
+                  width={toSvgLen(UNDERGROUND_TOURIST_LOST_CITY_SITE.width)}
+                  height={toSvgLen(UNDERGROUND_TOURIST_LOST_CITY_SITE.depth)}
+                  rx="1.2"
+                  fill="#92400e"
+                  fillOpacity="0.88"
+                  stroke="#fbbf24"
+                  strokeWidth="0.7"
+                />
                 {/* Underground Village Buildings */}
                 {UNDERGROUND_CITY_BUILDINGS.map(({ spec: ub }) => (
                   <rect
@@ -342,7 +423,7 @@ export const CityMinimap: FC<CityMinimapProps> = ({
                     strokeWidth="0.65"
                   />
                 ))}
-                {/* All 8 Subterranean Lift Portals */}
+                {/* All 8 Subterranean Stone Gate Portals */}
                 {UNDERGROUND_CITY_PORTALS.map((pt) => (
                   <polygon
                     key={`ug_pt_${pt.id}`}
@@ -754,6 +835,262 @@ export const CityMinimap: FC<CityMinimapProps> = ({
                 />
               </g>
             ))}
+
+            {/* Pulau Bali Baru (Ekspansi: Gunung Agung, Tirta Gangga, Puri Ubud, Kecak & Uluwatu) */}
+            <g key="minimap_bali_island">
+              {(() => {
+                const segs = 48;
+                const makePoly = (scale: number, pad = 0) =>
+                  Array.from({ length: segs }, (_, idx) => {
+                    const a = (idx / segs) * Math.PI * 2;
+                    const r = getBaliIslandCoastRadiusAtAngle(a) * scale + pad;
+                    return `${toSvgX(BALI_PARADISE_ISLAND.cx + Math.cos(a) * r).toFixed(2)},${toSvgZ(BALI_PARADISE_ISLAND.cz + Math.sin(a) * r).toFixed(2)}`;
+                  }).join(' ');
+                return (
+                  <>
+                    <polygon points={makePoly(1, 5.5)} fill="#0ea5e9" fillOpacity="0.18" />
+                    <polygon
+                      points={makePoly(1)}
+                      fill="#ead49a"
+                      stroke="#fcd34d"
+                      strokeWidth="0.45"
+                    />
+                    <polygon points={makePoly(0.8)} fill="#2f7d43" />
+                  </>
+                );
+              })()}
+              <circle
+                cx={toSvgX(BALI_PARADISE_ISLAND.gunungAgungPeak.x)}
+                cy={toSvgZ(BALI_PARADISE_ISLAND.gunungAgungPeak.z)}
+                r={toSvgLen(18)}
+                fill="#57534e"
+                stroke="#f59e0b"
+                strokeWidth="0.45"
+              />
+              <circle
+                cx={toSvgX(BALI_PARADISE_ISLAND.gunungAgungPeak.x)}
+                cy={toSvgZ(BALI_PARADISE_ISLAND.gunungAgungPeak.z)}
+                r={toSvgLen(5)}
+                fill="#1f2937"
+              />
+              <rect
+                x={toSvgX(BALI_PARADISE_ISLAND.pier.minX)}
+                y={toSvgZ(BALI_PARADISE_ISLAND.pier.minZ)}
+                width={toSvgLen(BALI_PARADISE_ISLAND.pier.maxX - BALI_PARADISE_ISLAND.pier.minX)}
+                height={toSvgLen(BALI_PARADISE_ISLAND.pier.maxZ - BALI_PARADISE_ISLAND.pier.minZ)}
+                fill="#b87b48"
+              />
+              {/* Tirta Gangga Water Palace */}
+              <circle
+                cx={toSvgX(BALI_PARADISE_ISLAND.tirtaGanggaPos.x)}
+                cy={toSvgZ(BALI_PARADISE_ISLAND.tirtaGanggaPos.z)}
+                r={toSvgLen(5.5)}
+                fill="#06b6d4"
+                fillOpacity="0.72"
+                stroke="#bae6fd"
+                strokeWidth="0.4"
+              />
+              {/* Air Terjun Sekumpul */}
+              <circle
+                cx={toSvgX(BALI_PARADISE_ISLAND.waterfallPos.x)}
+                cy={toSvgZ(BALI_PARADISE_ISLAND.waterfallPos.z)}
+                r={toSvgLen(3.6)}
+                fill="#38bdf8"
+                stroke="#e0f2fe"
+                strokeWidth="0.35"
+              />
+              {/* Puri Ubud */}
+              <rect
+                x={toSvgX(BALI_PARADISE_ISLAND.puriUbudPos.x - 4.5)}
+                y={toSvgZ(BALI_PARADISE_ISLAND.puriUbudPos.z - 4.5)}
+                width={toSvgLen(9)}
+                height={toSvgLen(9)}
+                rx="0.6"
+                fill="#b91c1c"
+                stroke="#fcd34d"
+                strokeWidth="0.4"
+              />
+              {/* Panggung Tari Kecak */}
+              <circle
+                cx={toSvgX(BALI_PARADISE_ISLAND.kecakStagePos.x)}
+                cy={toSvgZ(BALI_PARADISE_ISLAND.kecakStagePos.z)}
+                r={toSvgLen(4.4)}
+                fill="#ea580c"
+                stroke="#fed7aa"
+                strokeWidth="0.4"
+              />
+              {/* Pura Luhur Uluwatu & Tanah Lot */}
+              <circle
+                cx={toSvgX(BALI_PARADISE_ISLAND.uluwatuPos.x)}
+                cy={toSvgZ(BALI_PARADISE_ISLAND.uluwatuPos.z)}
+                r={toSvgLen(3.8)}
+                fill="#a855f7"
+                stroke="#f3e8ff"
+                strokeWidth="0.4"
+              />
+              <circle
+                cx={toSvgX(BALI_PARADISE_ISLAND.tanahLotPos.x)}
+                cy={toSvgZ(BALI_PARADISE_ISLAND.tanahLotPos.z)}
+                r={toSvgLen(3.6)}
+                fill="#92400e"
+                stroke="#fde68a"
+                strokeWidth="0.4"
+              />
+              {/* Goa Agung */}
+              <circle
+                cx={toSvgX(BALI_PARADISE_ISLAND.cavePos.x)}
+                cy={toSvgZ(BALI_PARADISE_ISLAND.cavePos.z)}
+                r={toSvgLen(4.2)}
+                fill="#d97706"
+                stroke="#fef3c7"
+                strokeWidth="0.45"
+              />
+            </g>
+
+            {/* Pulau Gurun Sahara & Oasis */}
+            <g key="minimap_sahara_island">
+              {(() => {
+                const segs = 40;
+                const makePoly = (scale: number, pad = 0) =>
+                  Array.from({ length: segs }, (_, idx) => {
+                    const a = (idx / segs) * Math.PI * 2;
+                    const r = getSaharaIslandCoastRadiusAtAngle(a) * scale + pad;
+                    return `${toSvgX(SAHARA_DESERT_ISLAND.cx + Math.cos(a) * r).toFixed(2)},${toSvgZ(SAHARA_DESERT_ISLAND.cz + Math.sin(a) * r).toFixed(2)}`;
+                  }).join(' ');
+                return (
+                  <>
+                    <polygon points={makePoly(1, 5)} fill="#0ea5e9" fillOpacity="0.16" />
+                    <polygon points={makePoly(1)} fill="#eab354" stroke="#fde68a" strokeWidth="0.45" />
+                    <polygon points={makePoly(0.76)} fill="#d99a3e" fillOpacity="0.65" />
+                  </>
+                );
+              })()}
+              <circle
+                cx={toSvgX(SAHARA_DESERT_ISLAND.oasisPos.x)}
+                cy={toSvgZ(SAHARA_DESERT_ISLAND.oasisPos.z)}
+                r={toSvgLen(SAHARA_DESERT_ISLAND.oasisPos.radius)}
+                fill="#14b8a6"
+                stroke="#4ade80"
+                strokeWidth="0.55"
+              />
+              <circle
+                cx={toSvgX(SAHARA_DESERT_ISLAND.campPos.x)}
+                cy={toSvgZ(SAHARA_DESERT_ISLAND.campPos.z)}
+                r={toSvgLen(3.6)}
+                fill="#dc2626"
+                stroke="#fef3c7"
+                strokeWidth="0.4"
+              />
+              <circle
+                cx={toSvgX(SAHARA_DESERT_ISLAND.ruinsPos.x)}
+                cy={toSvgZ(SAHARA_DESERT_ISLAND.ruinsPos.z)}
+                r={toSvgLen(3.2)}
+                fill="#b45309"
+                stroke="#fcd34d"
+                strokeWidth="0.35"
+              />
+              <rect
+                x={toSvgX(SAHARA_DESERT_ISLAND.pier.minX)}
+                y={toSvgZ(SAHARA_DESERT_ISLAND.pier.minZ)}
+                width={toSvgLen(SAHARA_DESERT_ISLAND.pier.maxX - SAHARA_DESERT_ISLAND.pier.minX)}
+                height={toSvgLen(SAHARA_DESERT_ISLAND.pier.maxZ - SAHARA_DESERT_ISLAND.pier.minZ)}
+                fill="#9c6533"
+              />
+            </g>
+
+            {/* Pulau Kutub Utara (Salju & Aurora) */}
+            <g key="minimap_arctic_island">
+              {(() => {
+                const segs = 40;
+                const makePoly = (scale: number, pad = 0) =>
+                  Array.from({ length: segs }, (_, idx) => {
+                    const a = (idx / segs) * Math.PI * 2;
+                    const r = getArcticIslandCoastRadiusAtAngle(a) * scale + pad;
+                    return `${toSvgX(ARCTIC_POLAR_ISLAND.cx + Math.cos(a) * r).toFixed(2)},${toSvgZ(ARCTIC_POLAR_ISLAND.cz + Math.sin(a) * r).toFixed(2)}`;
+                  }).join(' ');
+                return (
+                  <>
+                    <polygon points={makePoly(1, 5.5)} fill="#38bdf8" fillOpacity="0.24" />
+                    <polygon points={makePoly(1)} fill="#e0f2fe" stroke="#7dd3fc" strokeWidth="0.45" />
+                    <polygon points={makePoly(0.8)} fill="#f8fafc" />
+                  </>
+                );
+              })()}
+              <circle
+                cx={toSvgX(ARCTIC_POLAR_ISLAND.icePondPos.x)}
+                cy={toSvgZ(ARCTIC_POLAR_ISLAND.icePondPos.z)}
+                r={toSvgLen(ARCTIC_POLAR_ISLAND.icePondPos.radius)}
+                fill="#38bdf8"
+                stroke="#bae6fd"
+                strokeWidth="0.45"
+              />
+              <circle
+                cx={toSvgX(ARCTIC_POLAR_ISLAND.iglooVillagePos.x)}
+                cy={toSvgZ(ARCTIC_POLAR_ISLAND.iglooVillagePos.z)}
+                r={toSvgLen(4.5)}
+                fill="#cbd5e1"
+                stroke="#f97316"
+                strokeWidth="0.4"
+              />
+              <rect
+                x={toSvgX(ARCTIC_POLAR_ISLAND.pier.minX)}
+                y={toSvgZ(ARCTIC_POLAR_ISLAND.pier.minZ)}
+                width={toSvgLen(ARCTIC_POLAR_ISLAND.pier.maxX - ARCTIC_POLAR_ISLAND.pier.minX)}
+                height={toSvgLen(ARCTIC_POLAR_ISLAND.pier.maxZ - ARCTIC_POLAR_ISLAND.pier.minZ)}
+                fill="#5c4738"
+              />
+            </g>
+
+            {/* Pulau Ziarah & Sejarah Romawi (Perjalanan Yesus & Tersorium) */}
+            <g key="minimap_sacred_island">
+              {(() => {
+                const segs = 40;
+                const makePoly = (scale: number, pad = 0) =>
+                  Array.from({ length: segs }, (_, idx) => {
+                    const a = (idx / segs) * Math.PI * 2;
+                    const r = getSacredRomanCoastRadiusAtAngle(a) * scale + pad;
+                    return `${toSvgX(SACRED_ROMAN_ISLAND.cx + Math.cos(a) * r).toFixed(2)},${toSvgZ(SACRED_ROMAN_ISLAND.cz + Math.sin(a) * r).toFixed(2)}`;
+                  }).join(' ');
+                return (
+                  <>
+                    <polygon points={makePoly(1, 5)} fill="#38bdf8" fillOpacity="0.18" />
+                    <polygon points={makePoly(1)} fill="#dfd1b1" stroke="#fde68a" strokeWidth="0.45" />
+                    <polygon points={makePoly(0.76)} fill="#7d9254" fillOpacity="0.72" />
+                  </>
+                );
+              })()}
+              <circle
+                cx={toSvgX(SACRED_ROMAN_ISLAND.jordanPoolPos.x)}
+                cy={toSvgZ(SACRED_ROMAN_ISLAND.jordanPoolPos.z)}
+                r={toSvgLen(SACRED_ROMAN_ISLAND.jordanPoolPos.radius)}
+                fill="#14b8a6"
+                stroke="#bae6fd"
+                strokeWidth="0.4"
+              />
+              <circle
+                cx={toSvgX(SACRED_ROMAN_ISLAND.golgotaPos.x)}
+                cy={toSvgZ(SACRED_ROMAN_ISLAND.golgotaPos.z)}
+                r={toSvgLen(4.8)}
+                fill="#bcae98"
+                stroke="#f59e0b"
+                strokeWidth="0.4"
+              />
+              <circle
+                cx={toSvgX(SACRED_ROMAN_ISLAND.tersoriumPos.x)}
+                cy={toSvgZ(SACRED_ROMAN_ISLAND.tersoriumPos.z)}
+                r={toSvgLen(4.5)}
+                fill="#e11d48"
+                stroke="#fde68a"
+                strokeWidth="0.4"
+              />
+              <rect
+                x={toSvgX(SACRED_ROMAN_ISLAND.pier.minX)}
+                y={toSvgZ(SACRED_ROMAN_ISLAND.pier.minZ)}
+                width={toSvgLen(SACRED_ROMAN_ISLAND.pier.maxX - SACRED_ROMAN_ISLAND.pier.minX)}
+                height={toSvgLen(SACRED_ROMAN_ISLAND.pier.maxZ - SACRED_ROMAN_ISLAND.pier.minZ)}
+                fill="#9c7238"
+              />
+            </g>
 
             {/* Auto-Expansion Coastal Terraces */}
             {AUTO_EXPANSION_TERRACES.map((ter) => (

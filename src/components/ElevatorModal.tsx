@@ -8,6 +8,9 @@ interface ElevatorModalProps {
   currentFloor: number;
   targetFloor: number | null;
   moving: boolean;
+  doorState?: 'closed' | 'opening' | 'open' | 'closing';
+  holdSeconds?: number;
+  sensorActive?: boolean;
   floors: InteriorElevatorFloor[];
   onSelectFloor: (floorNumber: number) => void;
   onClose: () => void;
@@ -18,6 +21,9 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
   currentFloor,
   targetFloor,
   moving,
+  doorState,
+  holdSeconds,
+  sensorActive,
   floors,
   onSelectFloor,
   onClose,
@@ -85,11 +91,22 @@ export const ElevatorModal: FC<ElevatorModalProps> = ({
             </span>
           </div>
           <span
+            data-testid="elevator-door-status"
             className={`font-mono-hud text-[11px] font-semibold ${
-              moving ? 'text-amber-300' : 'text-emerald-400'
+              moving
+                ? 'text-amber-300'
+                : sensorActive
+                  ? 'text-cyan-300'
+                  : 'text-emerald-400'
             }`}
           >
-            {moving && targetFloor !== null ? `Moving → ${formatFloorCode(targetFloor)}` : 'Doors Ready'}
+            {moving && targetFloor !== null
+              ? `Moving → ${formatFloorCode(targetFloor)}`
+              : sensorActive
+                ? `Sensor Aktif · Terbuka (${holdSeconds || 10}d)`
+                : doorState === 'open'
+                  ? `Pintu Terbuka · ${holdSeconds || 10}d`
+                  : 'Sensor Siaga · Siap'}
           </span>
         </div>
 

@@ -97,13 +97,23 @@ export function createInitialNpcs(layout: CityLayout = CITY_LAYOUT): NpcState[] 
   const loops = layout.npcLoops;
   if (loops.length === 0) return npcs;
 
-  // Spawn 2 NPCs per sidewalk loop across all 4 cities, verified clear of entrances/spawn/kiosks
+  const baliVariants = [18, 19, 20, 21, 6, 13, 16, 1];
+  const saharaVariants = [22, 23, 18, 19, 20];
+  const arcticVariants = [24, 25, 19, 21, 15];
+
+  // Spawn 2 NPCs per standard city loop, and 3 animated tourists/explorers per Bali/Sahara/Arctic loop
   for (let li = 0; li < loops.length; li++) {
     const loop = loops[li];
     if (loop.points.length < 2) continue;
 
-    for (let slot = 0; slot < 2; slot++) {
-      const wpIdx = (slot * 2) % loop.points.length;
+    const isBaliLoop = loop.id.startsWith('loop_bali_');
+    const isSaharaLoop = loop.id.startsWith('loop_sahara_');
+    const isArcticLoop = loop.id.startsWith('loop_arctic_');
+    const isSacredLoop = loop.id.startsWith('loop_sacred_');
+    const slotsPerLoop = isBaliLoop ? 4 : isSaharaLoop || isArcticLoop || isSacredLoop ? 3 : 2;
+
+    for (let slot = 0; slot < slotsPerLoop; slot++) {
+      const wpIdx = (isBaliLoop || isSaharaLoop || isArcticLoop || isSacredLoop ? slot : slot * 2) % loop.points.length;
       const nextIdx = (wpIdx + 1) % loop.points.length;
       const p0 = loop.points[wpIdx];
       const p1 = loop.points[nextIdx];
@@ -114,7 +124,7 @@ export function createInitialNpcs(layout: CityLayout = CITY_LAYOUT): NpcState[] 
       const dirZ = segDz / segLen;
 
       // Start slightly along the sidewalk edge rather than directly on a corner
-      const baseT = Math.min(0.28, 3.2 / segLen);
+      const baseT = Math.min(0.42, (2.2 + slot * 1.4) / segLen);
       const rawX = p0.x + segDx * baseT;
       const rawZ = p0.z + segDz * baseT;
       const clearPos = nudgeOutdoorPointToClear(rawX, rawZ, dirX, dirZ, layout);
@@ -122,12 +132,37 @@ export function createInitialNpcs(layout: CityLayout = CITY_LAYOUT): NpcState[] 
       const yaw = Math.atan2(-dirX, -dirZ);
       const id = `npc_${li}_${slot}`;
       const speed = 1.22 + ((li * 3 + slot * 5) % 4) * 0.13;
-      const nextPause = 9 + ((li * 7 + slot * 3) % 8);
-      const startsPaused = slot === 1 && isOutdoorSpotClearForNpc(clearPos.x, clearPos.z, getGroundHeightAt(clearPos.x, clearPos.z, layout), layout);
+      const nextPause = isBaliLoop || isSaharaLoop || isArcticLoop || isSacredLoop
+        ? 6.5 + ((li * 5 + slot * 3) % 5)
+        : 9 + ((li * 7 + slot * 3) % 8);
+      const startsPaused =
+        (slot === 1 || (slot === 2 && isBaliLoop)) &&
+        isOutdoorSpotClearForNpc(clearPos.x, clearPos.z, getGroundHeightAt(clearPos.x, clearPos.z, layout), layout);
+
+      const variant = isBaliLoop
+        ? baliVariants[(li + slot * 3) % baliVariants.length]
+        : isSaharaLoop
+          ? saharaVariants[(li + slot * 2) % saharaVariants.length]
+          : isArcticLoop
+            ? arcticVariants[(li + slot * 2) % arcticVariants.length]
+            : isSacredLoop
+              ? [1, 8, 15, 22, 23][(li + slot * 2) % 5]
+              : (li * 2 + slot) % NPC_VARIANT_COUNT;
+
+      const themedPauseActivity =
+        loop.id === 'loop_bali_kecak' && slot === 2
+          ? 'dancing'
+          : isBaliLoop || isSaharaLoop || isArcticLoop
+            ? (slot === 1 ? 'taking_photo' : 'waving')
+            : isSacredLoop
+              ? (slot === 1 ? 'idle_look' : 'waving')
+              : li % 2 === 0
+                ? 'idle_look'
+                : 'chatting';
 
       const npc: NpcState = {
         id,
-        variant: (li * 2 + slot) % NPC_VARIANT_COUNT,
+        variant,
         x: clearPos.x,
         y: getGroundHeightAt(clearPos.x, clearPos.z, layout),
         z: clearPos.z,
@@ -136,14 +171,23 @@ export function createInitialNpcs(layout: CityLayout = CITY_LAYOUT): NpcState[] 
         gaitPhase: slot * 1.7 + li * 0.4,
         loopIndex: li,
         waypointIndex: nextIdx,
-        pauseTimer: startsPaused ? 1.15 : 0,
+        pauseTimer: startsPaused ? 2.2 : 0,
         walkDistanceSincePause: 0,
         nextPauseDistance: nextPause,
         isPaused: startsPaused,
-        activity: startsPaused ? (li % 2 === 0 ? 'idle_look' : 'chatting') : slot % 2 === 0 ? 'walk' : 'stroll',
+        activity: startsPaused ? themedPauseActivity : slot % 2 === 0 ? 'walk' : 'stroll',
         yieldTimer: 0,
       };
-      assignNpcPersona(npc);
+      const biomeLoop = isBaliLoop
+        ? 'bali'
+        : isSaharaLoop
+          ? 'sahara'
+          : isArcticLoop
+            ? 'arctic'
+            : isSacredLoop
+              ? 'sacred'
+              : undefined;
+      assignNpcPersona(npc, biomeLoop ? { biomeLoop } : undefined);
       npcs.push(npc);
     }
   }
@@ -429,10 +473,18 @@ export function stepNpcs(
         pDist > 2.4 &&
         isOutdoorSpotClearForNpc(npc.x, npc.z, npc.y, layout)
       ) {
-        npc.pauseTimer = 1.6 + ((i * 5) % 4) * 0.45;
+        const isResort =
+          loop.id.startsWith('loop_bali_') ||
+          loop.id.startsWith('loop_sahara_') ||
+          loop.id.startsWith('loop_arctic_');
+        npc.pauseTimer = 2.0 + ((i * 5) % 4) * 0.45;
         npc.walkDistanceSincePause = 0;
         npc.isPaused = true;
-        npc.activity = i % 2 === 0 ? 'idle_look' : 'chatting';
+        npc.activity = isResort
+          ? (i % 4 === 0 ? 'taking_photo' : i % 4 === 1 ? 'waving' : i % 4 === 2 ? 'dancing' : 'chatting')
+          : i % 2 === 0
+            ? 'idle_look'
+            : 'chatting';
       }
       continue;
     }
@@ -481,10 +533,18 @@ export function stepNpcs(
       pDist > 2.4 &&
       isOutdoorSpotClearForNpc(npc.x, npc.z, npc.y, layout)
     ) {
-      npc.pauseTimer = 1.8 + ((i * 3) % 4) * 0.5;
+      const isResort =
+        loop.id.startsWith('loop_bali_') ||
+        loop.id.startsWith('loop_sahara_') ||
+        loop.id.startsWith('loop_arctic_');
+      npc.pauseTimer = 2.0 + ((i * 3) % 4) * 0.5;
       npc.walkDistanceSincePause = 0;
       npc.isPaused = true;
-      npc.activity = i % 2 === 0 ? 'idle_look' : 'chatting';
+      npc.activity = isResort
+        ? (i % 4 === 0 ? 'taking_photo' : i % 4 === 1 ? 'waving' : i % 4 === 2 ? 'dancing' : 'chatting')
+        : i % 2 === 0
+          ? 'idle_look'
+          : 'chatting';
     }
   }
 

@@ -14,6 +14,11 @@ import {
   stepInteriorDoors,
 } from './interiorSystem.ts';
 import { PLAYER_HEIGHT, PLAYER_RADIUS } from './playerPhysics.ts';
+import {
+  createInitialPlayerQuizProgress,
+  createSeedQuestionDatabase,
+} from './questionBank.ts';
+import { createInteriorKioskPlacements } from './questionPlacement.ts';
 import type { BuildingCategory } from './types.ts';
 import { CITY_LAYOUT } from './worldData.ts';
 
@@ -470,10 +475,56 @@ test('Menara Burj Nusantara (38F), Taipei 101 (34F), Petronas Twin (32F + Skybri
   );
 });
 
-test('ALL 191 buildings feature working universal elevators (B3..Top) and 3 basement parking floors (B1-B3) with parked cars and walkable stairs', () => {
+test('modern buildings feature working universal elevators (B3..Top) and 3 basement parking floors while ancient geo_lab village has zero elevators', () => {
   for (const ent of CITY_LAYOUT.entrances) {
     const bp = createInteriorBlueprintForEntrance(ent);
     const doors = createInteriorDoorStates(bp);
+
+    if (ent.subtype === 'geo_lab') {
+      assert.equal(bp.elevators.length, 0, `${ent.buildingId} must NOT have any elevator/lift`);
+      assert.equal(
+        bp.furniture.some((f) => f.kind === 'parked_car'),
+        false,
+        `${ent.buildingId} must NOT contain modern parked cars`,
+      );
+      assert.ok(bp.staircases.length >= 1, `${ent.buildingId} needs walkable wooden stairs`);
+      continue;
+    }
+
+    if (ent.subtype === 'nusantara_harmony') {
+      assert.equal(bp.floorsCount, 10, `${ent.buildingId} must have 10 interior floors`);
+      assert.equal(
+        bp.furniture.some((f) => f.kind === 'parked_car'),
+        false,
+        `${ent.buildingId} at -340m must NOT contain basement parked cars`,
+      );
+      assert.ok(bp.elevators.length >= 1, `${ent.buildingId} must have a 10-floor elevator`);
+      const el = bp.elevators[0];
+      assert.equal(el.floors.length, 10);
+      const es = createElevatorRuntimeState(el, 1);
+      for (let f = 1; f <= 10; f++) {
+        const ef = el.floors.find((fl) => fl.floorNumber === f);
+        assert.ok(ef, `${ent.buildingId} elevator must serve Floor ${f}`);
+        const col = resolveInteriorCollision(
+          ef.exitX,
+          ef.exitZ,
+          PLAYER_RADIUS,
+          ef.y,
+          PLAYER_HEIGHT,
+          bp,
+          doors,
+          es,
+        );
+        assert.equal(col.collided, false, `${ent.buildingId} Floor ${f} elevator exit must be clear`);
+      }
+      for (let f = 1; f < 10; f++) {
+        assert.ok(
+          bp.staircases.some((s) => s.fromFloor === f && s.toFloor === f + 1),
+          `${ent.buildingId} needs stairs between Floor ${f} and Floor ${f + 1}`,
+        );
+      }
+      continue;
+    }
 
     // Universal elevator covering [-3, -2, -1, 1..floorsCount]
     assert.ok(bp.elevators.length >= 1, `${ent.buildingId} must have at least 1 elevator`);
@@ -606,5 +657,97 @@ test('Zoo Oceanarium (zoo_oceanarium) builds 1F 360° tunnel, 2F pelagic gallery
     built.dispose();
   }
 });
+
+test('exiting underground geo_lab buildings preserves -168m elevation and interiors use traditional scroll lecterns', () => {
+  const geoEntrances = CITY_LAYOUT.entrances.filter((e) => e.subtype === 'geo_lab');
+  assert.ok(geoEntrances.length >= 9);
+
+  const db = createSeedQuestionDatabase();
+  const progress = createInitialPlayerQuizProgress();
+
+  for (const ent of geoEntrances) {
+    const safeOut = findSafeOutdoorExitPos(ent, CITY_LAYOUT);
+    assert.equal(
+      safeOut.y,
+      -168,
+      `Exiting ${ent.buildingId} must return to -168m underground village (got y=${safeOut.y})`,
+    );
+
+    const bp = createInteriorBlueprintForEntrance(ent);
+    const kiosks = createInteriorKioskPlacements(bp, ent, db, progress);
+    for (const k of kiosks) {
+      assert.equal(
+        k.visualStyle,
+        'scroll',
+        `Underground ancient village interior ${ent.buildingId} must use 'scroll' lectern instead of '${k.visualStyle}'`,
+      );
+    }
+  }
+});
+
+test('Nusantara Harmony 10-floor tower inside Bali Earth Core (-340m) covers all 6 Indonesian religions with sculpted animated interiors', () => {
+  const ent = CITY_LAYOUT.entrances.find((e) => e.buildingId === 'earth_core_menara_bhinneka');
+  assert.ok(ent, 'Expected earth_core_menara_bhinneka entrance in CITY_LAYOUT.entrances');
+  assert.equal(ent.subtype, 'nusantara_harmony');
+  assert.equal(ent.doorY, -340);
+
+  const safeOut = findSafeOutdoorExitPos(ent, CITY_LAYOUT);
+  assert.equal(safeOut.y, -340, 'Exiting Menara Kerukunan must return to -340m Dasar Bumi');
+
+  const bp = createInteriorBlueprintForEntrance(ent);
+  const doors = createInteriorDoorStates(bp);
+  assert.equal(bp.floorsCount, 10);
+  assert.equal(bp.elevators.length, 1);
+  assert.equal(bp.elevators[0]?.floors.length, 10);
+
+  const labels = bp.elevators[0].floors.map((f) => f.label).join(' | ');
+  for (const religion of ['Islam', 'Kristen Protestan', 'Katolik', 'Hindu', 'Buddha', 'Konghucu']) {
+    assert.ok(
+      labels.toLowerCase().includes(religion.toLowerCase()),
+      `Expected 10-story tower to include religion "${religion}" in floor labels`,
+    );
+  }
+
+  // Prayer rugs & meditation mats on F2 (Islam), F5 (Hindu), F6 (Buddha) must remain walkable
+  for (const [fx, fy, fz] of [
+    [0, 3.8, -3.5],
+    [0, 3.8, -0.7],
+    [-2.8, 15.2, -1.4],
+    [-2.6, 19.0, -1.8],
+  ] as const) {
+    const rugCol = resolveInteriorCollision(fx, fz, PLAYER_RADIUS, fy, PLAYER_HEIGHT, bp, doors);
+    assert.equal(rugCol.collided, false, `Sacred prayer rug at (${fx}, ${fy}, ${fz}) must be walkable`);
+  }
+
+  const db = createSeedQuestionDatabase();
+  const progress = createInitialPlayerQuizProgress();
+  const kiosks = createInteriorKioskPlacements(bp, ent, db, progress);
+  assert.ok(kiosks.length >= 1);
+  assert.ok(kiosks.every((k) => k.visualStyle === 'scroll'));
+
+  const built = buildInteriorScene(bp, null, false);
+  try {
+    assert.equal(typeof built.update, 'function', 'nusantara_harmony must provide animated interior update hook');
+    built.syncVisibleFloorWindow(5);
+    const visibleFloors = [...built.floorGroups.entries()].filter(([, fg]) => fg.visible).map(([fn]) => fn);
+    assert.ok(visibleFloors.length <= 3, `Expected <= 3 visible floors when culling on Floor 5, got ${visibleFloors.length}`);
+    assert.ok(visibleFloors.includes(4) && visibleFloors.includes(5) && visibleFloors.includes(6));
+
+    // Step across multiple floors & timestamps without NaN transforms
+    for (const fl of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+      built.syncVisibleFloorWindow(fl);
+      built.update?.(fl * 0.65);
+    }
+    built.group.updateMatrixWorld(true);
+    built.group.traverse((obj) => {
+      assert.equal(Number.isFinite(obj.position.y), true);
+      assert.equal(Number.isFinite(obj.rotation.z), true);
+    });
+  } finally {
+    built.dispose();
+  }
+});
+
+
 
 

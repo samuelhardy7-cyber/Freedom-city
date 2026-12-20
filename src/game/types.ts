@@ -23,6 +23,7 @@ export type DistrictId =
   | 'new_island_campus'
   | 'underground_city'
   | 'underwater_city'
+  | 'earth_core_nusantara'
   | 'spaceport'
   | 'space_city'
   | 'airport'
@@ -122,7 +123,8 @@ export type BuildingSubtype =
   | 'zoo_oceanarium'
   | 'geo_lab'
   | 'aqua_palace'
-  | 'space_station';
+  | 'space_station'
+  | 'nusantara_harmony';
 
 export interface BuildingEntranceSpec {
   id: string;
@@ -354,6 +356,9 @@ export type NpcActivity =
   | 'browse'
   | 'working'
   | 'sitting'
+  | 'taking_photo'
+  | 'waving'
+  | 'dancing'
   | 'knocked_down';
 
 export type NpcMood = 'curious' | 'happy' | 'focused' | 'relaxed' | 'friendly';
@@ -819,7 +824,19 @@ export type InteriorFurnitureKind =
   | 'mannequin_stand'
   | 'reward_kiosk'
   | 'boarding_desk'
-  | 'parked_car';
+  | 'parked_car'
+  | 'garuda_statue'
+  | 'islamic_mihrab'
+  | 'prayer_rug_row'
+  | 'protestant_altar'
+  | 'catholic_sanctuary'
+  | 'church_pew'
+  | 'hindu_padmasana'
+  | 'buddha_lotus_altar'
+  | 'konghucu_altar'
+  | 'wayang_stage'
+  | 'nusantara_music_set'
+  | 'harmony_lotus_pool';
 
 export interface InteriorFurnitureProp {
   id: string;
@@ -1110,7 +1127,7 @@ export interface HudSnapshot {
   playerMode: PlayerControlMode;
   currentVehicleKind: VehicleKind | null;
   currentVehicleLabel: string | null;
-  worldRealm?: 'surface' | 'underground' | 'underwater' | 'space';
+  worldRealm?: 'surface' | 'underground' | 'underwater' | 'space' | 'earth_core';
   activeRocketFlight?: {
     direction: 'launch' | 'return';
     altitudeM: number;
@@ -1142,11 +1159,13 @@ export interface HudSnapshot {
       | 'mall_portal'
       | 'underground_portal'
       | 'underwater_portal'
+      | 'earth_core_portal'
       | 'rocket_launch'
       | 'space_return'
       | 'billboard'
       | 'garage_enter'
-      | 'garage_exit';
+      | 'garage_exit'
+      | 'historical_exhibit';
     label: string;
   } | null;
   activeTransitRide?: {
@@ -1218,6 +1237,8 @@ export interface HudSnapshot {
     elevatorFloor?: number;
     elevatorMoving?: boolean;
     elevatorDoorState?: 'closed' | 'opening' | 'open' | 'closing';
+    elevatorHoldSeconds?: number;
+    elevatorSensorActive?: boolean;
     inElevatorCabin?: boolean;
   } | null;
   transitionFade: number;

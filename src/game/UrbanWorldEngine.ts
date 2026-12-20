@@ -72,6 +72,7 @@ import {
   type MissionRuntimeState,
 } from './missionSystem';
 import {
+  applyElevatorDoorSensor,
   callElevatorToFloor,
   canExitElevatorCabin,
   createElevatorRuntimeState,
@@ -81,6 +82,7 @@ import {
   selectElevatorFloor,
   stepElevatorRuntime,
   type ElevatorRuntimeState,
+  type ElevatorSensorEntity,
 } from './elevatorSystem';
 import {
   createInitialExplorationTracker,
@@ -137,6 +139,10 @@ import {
   loadGameFromStorage,
   saveGameToStorage,
 } from './saveSystem';
+import {
+  findNearestHistoricalStation,
+  type HistoricalStationSpec,
+} from './sacredRomanIslands';
 import {
   computeStableCameraFov,
   shouldApplyRendererResize,
@@ -259,6 +265,15 @@ import {
   buildUnderwaterCityMeshes,
   type UnderwaterCityRig,
 } from './underwaterCityMesh';
+import {
+  EARTH_CORE_HARMONY_TOWER,
+  EARTH_CORE_NUSANTARA_BOUNDS,
+  findNearestBaliCavePortal,
+} from './baliEarthCore';
+import {
+  buildBaliEarthCoreMeshes,
+  type BaliEarthCoreRig,
+} from './baliEarthCoreMesh';
 import type {
   AccessoryId,
   AirportSpec,
@@ -362,6 +377,7 @@ export interface EngineCallbacks {
   onPhotoModeChange?: (state: PhotoModeState) => void;
   onOpenNpcChat?: (payload: NpcChatOpenPayload) => void;
   onOpenBillboard?: (payload: { spec: CityBillboardSpec; entry: BillboardCustomEntry }) => void;
+  onOpenHistoricalExhibit?: (station: HistoricalStationSpec) => void;
 }
 
 const _tmpColor = new THREE.Color();
@@ -558,7 +574,8 @@ export class UrbanWorldEngine {
     | 'photo'
     | 'npc_chat'
     | 'billboard'
-    | 'world_map' = 'none';
+    | 'world_map'
+    | 'historical_exhibit' = 'none';
   private activeTalkingNpcId: string | null = null;
   private photoState: PhotoModeState = {
     active: false,
@@ -587,8 +604,9 @@ export class UrbanWorldEngine {
   private marineLifeRig!: BuiltMarineLife;
   private undergroundCityRig!: UndergroundCityRig;
   private underwaterCityRig!: UnderwaterCityRig;
+  private baliEarthCoreRig!: BaliEarthCoreRig;
   private spaceCityRig!: SpaceCityRig;
-  private currentRealm: 'surface' | 'underground' | 'underwater' | 'space' = 'surface';
+  private currentRealm: 'surface' | 'underground' | 'underwater' | 'space' | 'earth_core' = 'surface';
   private normalCameraFar = 1650;
   private rocketSequence: {
     mode: 'launch_to_space' | 'return_to_earth';
@@ -795,6 +813,20 @@ export class UrbanWorldEngine {
     this.underwaterCityRig = buildUnderwaterCityMeshes(textures, !this.isSoftwareGl);
     this.scene.add(this.underwaterCityRig.surfaceGroup);
     this.scene.add(this.underwaterCityRig.domeCityGroup);
+    const earthCoreGeos: THREE.BufferGeometry[] = [];
+    const earthCoreMats: THREE.Material[] = [];
+    this.baliEarthCoreRig = buildBaliEarthCoreMeshes(
+      (g) => {
+        earthCoreGeos.push(g);
+        return g;
+      },
+      (m) => {
+        earthCoreMats.push(m);
+        return m;
+      },
+    );
+    this.scene.add(this.baliEarthCoreRig.surfaceGroup);
+    this.scene.add(this.baliEarthCoreRig.cavernGroup);
     this.spaceCityRig = buildSpaceCityMeshes(textures, !this.isSoftwareGl);
     this.scene.add(this.spaceCityRig.kosmodromGroup);
     this.scene.add(this.spaceCityRig.spaceColonyGroup);
@@ -813,7 +845,7 @@ export class UrbanWorldEngine {
       this.cityConstructionState = offlineRes.state;
       this.offlineConstructionSummary = null;
     }
-    this.constructionWorldRig.update(this.cityConstructionState, 0);
+    this.constructionWorldRig.update(this.cityConstructionState, 0, undefined, undefined, true);
 
     // Intercity Player Flight Jetliner (visible during active city-to-city flight)
     const flightJetLib = createAircraftAssetLibrary(maxAniso);
@@ -969,6 +1001,9 @@ export class UrbanWorldEngine {
       this.marineLifeRig.dispose();
       this.undergroundCityRig.dispose();
       this.underwaterCityRig.dispose();
+      this.baliEarthCoreRig.dispose();
+      earthCoreGeos.forEach((g) => g.dispose());
+      earthCoreMats.forEach((m) => m.dispose());
       this.spaceCityRig.dispose();
       this.playerRig.dispose();
       this.npcRigs.forEach((nr) => nr.dispose());
@@ -1194,6 +1229,226 @@ export class UrbanWorldEngine {
         this.playerState.cameraPitch = -0.16;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'bali_island') {
+        const baliZone = params?.get('zone');
+        let sx = 278.5;
+        let sz = 495.0;
+        let syaw = -Math.PI * 0.48;
+        let spitch = 0.08;
+        if (baliZone === 'tirta') {
+          sx = 332.0;
+          sz = 446.0;
+          syaw = -Math.PI * 0.45;
+          spitch = 0.16;
+        } else if (baliZone === 'ubud') {
+          sx = 391.5;
+          sz = 492.0;
+          syaw = -Math.PI * 0.5;
+          spitch = 0.16;
+        } else if (baliZone === 'kecak') {
+          sx = 386.0;
+          sz = 530.0;
+          syaw = -Math.PI * 0.5;
+          spitch = 0.16;
+        } else if (baliZone === 'uluwatu') {
+          sx = 382.0;
+          sz = 552.0;
+          syaw = Math.PI;
+          spitch = 0.14;
+        } else if (baliZone === 'pura') {
+          sx = 315.5;
+          sz = 498.5;
+          syaw = -Math.PI * 0.5;
+          spitch = 0.14;
+        } else if (baliZone === 'waterfall') {
+          sx = 364.0;
+          sz = 446.0;
+          syaw = -Math.PI * 0.75;
+          spitch = 0.14;
+        }
+        this.playerState.x = sx;
+        this.playerState.z = sz;
+        this.playerState.y = getGroundHeightAt(sx, sz, CITY_LAYOUT);
+        this.playerState.yaw = syaw;
+        this.playerState.cameraYaw = syaw;
+        this.playerState.cameraPitch = spitch;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'sahara_island') {
+        const sZone = params?.get('zone');
+        let sx = -317.0;
+        let sz = 410.0;
+        let syaw = Math.PI * 0.5;
+        let spitch = 0.08;
+        if (sZone === 'oasis') {
+          sx = -362.5;
+          sz = 407.0;
+          syaw = Math.PI * 0.5;
+          spitch = 0.14;
+        } else if (sZone === 'camp') {
+          sx = -357.5;
+          sz = 408.0;
+          syaw = -Math.PI * 0.5;
+          spitch = 0.12;
+        } else if (sZone === 'ruins') {
+          sx = -386.0;
+          sz = 385.5;
+          syaw = 0;
+          spitch = 0.14;
+        }
+        this.playerState.x = sx;
+        this.playerState.z = sz;
+        this.playerState.y = getGroundHeightAt(sx, sz, CITY_LAYOUT);
+        this.playerState.yaw = syaw;
+        this.playerState.cameraYaw = syaw;
+        this.playerState.cameraPitch = spitch;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'arctic_island') {
+        const aZone = params?.get('zone');
+        let sx = 165.0;
+        let sz = -412.5;
+        let syaw = -0.16;
+        let spitch = 0.18;
+        if (aZone === 'igloo') {
+          sx = 127.5;
+          sz = -456.0;
+          syaw = -Math.PI * 0.48;
+          spitch = 0.16;
+        } else if (aZone === 'pond') {
+          sx = 176.0;
+          sz = -456.0;
+          syaw = -Math.PI * 0.5;
+          spitch = 0.14;
+        } else if (aZone === 'aurora') {
+          sx = 165.0;
+          sz = -426.0;
+          syaw = 0;
+          spitch = 0.24;
+        }
+        this.playerState.x = sx;
+        this.playerState.z = sz;
+        this.playerState.y = getGroundHeightAt(sx, sz, CITY_LAYOUT);
+        this.playerState.yaw = syaw;
+        this.playerState.cameraYaw = syaw;
+        this.playerState.cameraPitch = spitch;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'sacred_island') {
+        const srZone = params?.get('zone');
+        let sx = -283.0;
+        let sz = -425.0;
+        let syaw = Math.PI * 0.5;
+        let spitch = 0.14;
+        if (srZone === 'tersorium') {
+          sx = -322.8;
+          sz = -392.6;
+          syaw = Math.PI * 0.42;
+          spitch = 0.12;
+        } else if (srZone === 'golgota') {
+          sx = -380.0;
+          sz = -418.0;
+          syaw = Math.PI * 0.5;
+          spitch = 0.18;
+        } else if (srZone === 'perjamuan') {
+          sx = -344.0;
+          sz = -424.0;
+          syaw = Math.PI * 0.5;
+          spitch = 0.12;
+        } else if (srZone === 'betlehem') {
+          sx = -309.0;
+          sz = -424.0;
+          syaw = Math.PI * 0.5;
+          spitch = 0.12;
+        } else if (srZone === 'galilea') {
+          sx = -331.0;
+          sz = -444.0;
+          syaw = Math.PI * 0.25;
+          spitch = 0.16;
+        } else if (srZone === 'zaitun') {
+          sx = -364.0;
+          sz = -443.0;
+          syaw = Math.PI * 0.25;
+          spitch = 0.14;
+        } else if (srZone === 'makam') {
+          sx = -373.5;
+          sz = -391.0;
+          syaw = Math.PI * 0.5;
+          spitch = 0.12;
+        }
+        this.playerState.x = sx;
+        this.playerState.z = sz;
+        this.playerState.y = getGroundHeightAt(sx, sz, CITY_LAYOUT);
+        this.playerState.yaw = syaw;
+        this.playerState.cameraYaw = syaw;
+        this.playerState.cameraPitch = spitch;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'bali_cave') {
+        this.playerState.x = EARTH_CORE_NUSANTARA_BOUNDS.surfaceSpawnX;
+        this.playerState.z = EARTH_CORE_NUSANTARA_BOUNDS.surfaceSpawnZ;
+        this.playerState.y = getGroundHeightAt(
+          EARTH_CORE_NUSANTARA_BOUNDS.surfaceSpawnX,
+          EARTH_CORE_NUSANTARA_BOUNDS.surfaceSpawnZ,
+          CITY_LAYOUT,
+        );
+        this.playerState.yaw = -Math.PI * 0.5;
+        this.playerState.cameraYaw = -Math.PI * 0.5;
+        this.playerState.cameraPitch = -0.04;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'earth_core') {
+        this.playerState.x = EARTH_CORE_NUSANTARA_BOUNDS.spawnX;
+        this.playerState.y = EARTH_CORE_NUSANTARA_BOUNDS.spawnY;
+        this.playerState.z = EARTH_CORE_NUSANTARA_BOUNDS.spawnZ;
+        this.playerState.yaw = EARTH_CORE_NUSANTARA_BOUNDS.spawnYaw;
+        this.playerState.cameraYaw = EARTH_CORE_NUSANTARA_BOUNDS.spawnYaw;
+        this.playerState.cameraPitch = 0.08;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'earth_core_tower') {
+        const floorParam = Number.parseInt(params?.get('floor') ?? '', 10);
+        const harmonyEnt = CITY_LAYOUT.entrances.find((e) => e.buildingId === 'earth_core_menara_bhinneka');
+        this.playerState.x = EARTH_CORE_HARMONY_TOWER.doorX;
+        this.playerState.y = EARTH_CORE_HARMONY_TOWER.baseY;
+        this.playerState.z = EARTH_CORE_HARMONY_TOWER.doorZ - 2.6;
+        this.playerState.yaw = Math.PI;
+        this.playerState.cameraYaw = Math.PI;
+        this.playerState.cameraPitch = 0.08;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+        if (harmonyEnt && Number.isInteger(floorParam) && floorParam >= 1 && floorParam <= 10) {
+          this.outdoorReturnState = {
+            x: EARTH_CORE_HARMONY_TOWER.doorX,
+            y: EARTH_CORE_HARMONY_TOWER.baseY,
+            z: EARTH_CORE_HARMONY_TOWER.doorZ - 2.6,
+            yaw: Math.PI,
+            cameraYaw: Math.PI,
+            cameraPitch: 0.08,
+          };
+          this.swapToInterior(harmonyEnt, floorParam);
+          const slab = this.activeBlueprint?.floorSlabs.find((s) => s.floorNumber === floorParam);
+          if (slab) {
+            const atElevLobby = params?.get('spot') === 'elev';
+            this.playerState.x = atElevLobby ? -9.6 : 0;
+            this.playerState.y = slab.y;
+            this.playerState.z = atElevLobby ? -2.2 : 3.8;
+            this.playerState.yaw = 0;
+            this.playerState.cameraYaw = 0;
+            this.playerState.cameraPitch = 0.08;
+            this.camInitialized = false;
+            this.snapInteriorCamera();
+          }
+        }
+      } else if (spawnPreset === 'empty_island') {
+        this.playerState.x = 143.0;
+        this.playerState.z = -142.0;
+        this.playerState.y = getGroundHeightAt(143.0, -142.0, CITY_LAYOUT);
+        this.playerState.yaw = -Math.PI * 0.5;
+        this.playerState.cameraYaw = -Math.PI * 0.5;
+        this.playerState.cameraPitch = -0.08;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'billboard') {
         this.playerState.x = 9.4;
         this.playerState.z = -10.2;
@@ -1282,6 +1537,24 @@ export class UrbanWorldEngine {
         this.playerState.z = UNDERGROUND_CITY_BOUNDS.spawnZ;
         this.playerState.yaw = UNDERGROUND_CITY_BOUNDS.spawnYaw;
         this.playerState.cameraYaw = UNDERGROUND_CITY_BOUNDS.spawnYaw;
+        this.playerState.cameraPitch = 0.12;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'ug_lost_city') {
+        this.playerState.x = 152;
+        this.playerState.y = UNDERGROUND_CITY_BOUNDS.floorY;
+        this.playerState.z = -12.5;
+        this.playerState.yaw = Math.PI;
+        this.playerState.cameraYaw = Math.PI;
+        this.playerState.cameraPitch = 0.14;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'ug_tunnel') {
+        this.playerState.x = 68;
+        this.playerState.y = UNDERGROUND_CITY_BOUNDS.floorY;
+        this.playerState.z = -110;
+        this.playerState.yaw = Math.PI * 0.5;
+        this.playerState.cameraYaw = Math.PI * 0.5;
         this.playerState.cameraPitch = 0.12;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.snapCameraBehindPlayer();
@@ -1596,7 +1869,20 @@ export class UrbanWorldEngine {
     }
     this.renderer.toneMappingExposure = p.exposure;
 
-    if (!this.activeBlueprint && this.playerState.y <= -185) {
+    if (!this.activeBlueprint && this.playerState.y <= -290) {
+      (this.scene.background as THREE.Color).setHex(0x1a100a);
+      fog.color.setHex(0x1a100a);
+      fog.density = 0.0022;
+      this.sunLight.color.setHex(0xffd089);
+      this.sunLight.intensity = 0.78;
+      this.hemiLight.color.setHex(0xf6c478);
+      this.hemiLight.groundColor.setHex(0x3b2214);
+      this.hemiLight.intensity = 1.35;
+      this.fillLight.color.setHex(0xf59e0b);
+      this.fillLight.intensity = 0.55;
+      this.scene.environmentIntensity = 0.52;
+      this.renderer.toneMappingExposure = 1.12;
+    } else if (!this.activeBlueprint && this.playerState.y <= -185) {
       (this.scene.background as THREE.Color).setHex(0x051829);
       fog.color.setHex(0x051829);
       fog.density = 0.0024;
@@ -1694,13 +1980,19 @@ export class UrbanWorldEngine {
     );
     this.builtCity.skyUniforms.sunDir.value.normalize();
 
+    const inEarthCore =
+      !this.activeBlueprint &&
+      this.phase === 'playing' &&
+      this.playerState.y <= -290;
     const inUnderwaterDome =
       !this.activeBlueprint &&
       this.phase === 'playing' &&
+      !inEarthCore &&
       this.playerState.y <= -185;
     const inGeoCavern =
       !this.activeBlueprint &&
       this.phase === 'playing' &&
+      !inEarthCore &&
       !inUnderwaterDome &&
       this.playerState.y <= -120;
     const inSpaceOrbit =
@@ -1709,7 +2001,27 @@ export class UrbanWorldEngine {
       (this.playerState.y >= 120 || (Boolean(this.rocketSequence) && this.playerState.y >= 90));
 
     const fog = this.scene.fog as THREE.FogExp2;
-    if (inUnderwaterDome) {
+    if (inEarthCore) {
+      const ecAlpha = 1 - Math.exp(-8.5 * dt);
+      _tmpColor.setHex(0x1a100a);
+      (this.scene.background as THREE.Color).lerp(_tmpColor, ecAlpha);
+      fog.color.lerp(_tmpColor, ecAlpha);
+      fog.density = dampValue(fog.density, 0.0022, 8.5, dt);
+
+      _tmpColor.setHex(0xffd089);
+      this.sunLight.color.lerp(_tmpColor, ecAlpha);
+      this.sunLight.intensity = dampValue(this.sunLight.intensity, 0.78, 8.5, dt);
+
+      _tmpColor.setHex(0xf6c478);
+      this.hemiLight.color.lerp(_tmpColor, ecAlpha);
+      _tmpColor.setHex(0xf59e0b);
+      this.fillLight.color.lerp(_tmpColor, ecAlpha);
+      _tmpColor.setHex(0x3b2214);
+      this.hemiLight.groundColor.lerp(_tmpColor, ecAlpha);
+      this.hemiLight.intensity = dampValue(this.hemiLight.intensity, 1.35, 8.5, dt);
+      this.fillLight.intensity = dampValue(this.fillLight.intensity, 0.55, 8.5, dt);
+      this.scene.environmentIntensity = dampValue(this.scene.environmentIntensity, 0.52, 8.5, dt);
+    } else if (inUnderwaterDome) {
       const aqAlpha = 1 - Math.exp(-8.5 * dt);
       _tmpColor.setHex(0x051829);
       (this.scene.background as THREE.Color).lerp(_tmpColor, aqAlpha);
@@ -2494,6 +2806,41 @@ export class UrbanWorldEngine {
     });
   }
 
+  private stepActiveElevatorWithSensor(elevDt: number) {
+    if (!this.activeBlueprint || !this.activeElevatorState || !this.activeBuiltInterior) {
+      return { arrivedFloor: null, doorsOpened: false, doorsClosed: false, deltaY: 0 };
+    }
+    const elevBlueprint = this.activeBlueprint.elevators[0];
+    if (!elevBlueprint) {
+      return { arrivedFloor: null, doorsOpened: false, doorsClosed: false, deltaY: 0 };
+    }
+    const entities: ElevatorSensorEntity[] = [
+      { x: this.playerState.x, y: this.playerState.y, z: this.playerState.z },
+    ];
+    for (let i = 0; i < this.interiorNpcs.length; i++) {
+      const npc = this.interiorNpcs[i];
+      entities.push({ x: npc.x, y: npc.y, z: npc.z });
+    }
+    const activeBuildingId = this.activeBlueprint.buildingId;
+    for (const remote of this.remoteAvatars.values()) {
+      if (remote.state.target.currentBuilding === activeBuildingId) {
+        entities.push({
+          x: remote.state.target.position.x,
+          y: remote.state.target.position.y,
+          z: remote.state.target.position.z,
+        });
+      }
+    }
+    applyElevatorDoorSensor(this.activeElevatorState, elevBlueprint, entities);
+    const events = stepElevatorRuntime(
+      this.activeElevatorState,
+      elevDt,
+      elevBlueprint.floors,
+    );
+    this.activeBuiltInterior.syncElevator(this.activeElevatorState);
+    return events;
+  }
+
   public applyRemoteElevatorState(payload: ElevatorSyncPayload): void {
     if (
       !this.activeBlueprint ||
@@ -2951,7 +3298,7 @@ export class UrbanWorldEngine {
       return;
     }
     const style = kiosk.visualStyle ?? 'terminal';
-    if (style === 'book' || style === 'card') {
+    if (style === 'book' || style === 'card' || style === 'scroll') {
       triggerCharacterAction(this.playerAnimRuntime, 'examine_book', 1.5, false);
     } else if (style === 'tablet') {
       triggerCharacterAction(this.playerAnimRuntime, 'use_tablet', 1.5, false);
@@ -3045,7 +3392,8 @@ export class UrbanWorldEngine {
       | 'photo'
       | 'npc_chat'
       | 'billboard'
-      | 'world_map',
+      | 'world_map'
+      | 'historical_exhibit',
   ): void {
     this.previewMode = mode;
     if (mode !== 'npc_chat') {
@@ -3990,6 +4338,20 @@ export class UrbanWorldEngine {
       if (!vehicle) return;
       const spec = VEHICLE_SPECS[vehicle.kind];
       if (spec.domain === 'land') {
+        const nearCave = findNearestBaliCavePortal(vehicle.x, vehicle.y, vehicle.z, 8.2);
+        if (nearCave) {
+          this.teleportDrivenVehicleAcrossPortal(
+            vehicle,
+            nearCave.targetX,
+            nearCave.targetY,
+            nearCave.targetZ,
+            nearCave.targetYaw,
+            nearCave.mode === 'descend'
+              ? 'Masuk Goa Agung Bali → Dasar Bumi Kebudayaan Nusantara (-340m)!'
+              : 'Kembali melalui Goa Agung ke Pulau Bali Baru!',
+          );
+          return;
+        }
         const nearGeo = findNearestUndergroundPortal(vehicle.x, vehicle.y, vehicle.z, 7.8);
         if (nearGeo) {
           this.teleportDrivenVehicleAcrossPortal(
@@ -4213,21 +4575,39 @@ export class UrbanWorldEngine {
       4.8,
       false,
     );
+    const nearCavePortal = findNearestBaliCavePortal(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      5.4,
+    );
     const nearRocket = findNearestRocketOrShuttle(
       this.playerState.x,
       this.playerState.y,
       this.playerState.z,
       8.8,
     );
+    const nearExhibit = findNearestHistoricalStation(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      5.4,
+    );
 
     const candidates: Array<{
-      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'garage_enter' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station' | 'mall_portal' | 'geo_portal' | 'aqua_portal' | 'rocket_flight' | 'billboard';
+      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'garage_enter' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station' | 'mall_portal' | 'geo_portal' | 'aqua_portal' | 'earth_core_portal' | 'rocket_flight' | 'billboard' | 'historical_exhibit';
       dist: number;
     }> = [];
     if (nearRocket) {
       candidates.push({
         kind: 'rocket_flight',
         dist: nearRocket.distance * 0.45,
+      });
+    }
+    if (nearCavePortal) {
+      candidates.push({
+        kind: 'earth_core_portal',
+        dist: nearCavePortal.distance * 0.5,
       });
     }
     if (nearAquaPortal) {
@@ -4314,11 +4694,27 @@ export class UrbanWorldEngine {
         dist: nearBillboard.distance,
       });
     }
+    if (nearExhibit) {
+      candidates.push({
+        kind: 'historical_exhibit',
+        dist: nearExhibit.distance * 0.85,
+      });
+    }
     candidates.sort((a, b) => a.dist - b.dist);
 
     const chosen = candidates[0]?.kind;
     if (chosen === 'rocket_flight' && nearRocket) {
       this.startRocketSequence(nearRocket.mode);
+    } else if (chosen === 'earth_core_portal' && nearCavePortal) {
+      this.teleportPlayerAcrossPortal(
+        nearCavePortal.targetX,
+        nearCavePortal.targetY,
+        nearCavePortal.targetZ,
+        nearCavePortal.targetYaw,
+        nearCavePortal.mode === 'descend'
+          ? 'Tiba di Dasar Bumi · Taman Kebudayaan Seluruh Indonesia (-340m)!'
+          : 'Kembali melalui Goa Suci ke Pulau Bali Baru!',
+      );
     } else if (chosen === 'aqua_portal' && nearAquaPortal) {
       if (nearAquaPortal.mode === 'descend') {
         this.teleportPlayerAcrossPortal(
@@ -4489,6 +4885,11 @@ export class UrbanWorldEngine {
         spec: nearBillboard.spec,
         entry: this.billboardStore[nearBillboard.spec.id],
       });
+    } else if (chosen === 'historical_exhibit' && nearExhibit) {
+      this.clearHeldInputs();
+      this.audio.playUiClick();
+      this.setPreviewMode('historical_exhibit');
+      this.callbacks.onOpenHistoricalExhibit?.(nearExhibit.station);
     }
   }
 
@@ -4692,17 +5093,20 @@ export class UrbanWorldEngine {
 
   private syncRealmVisibility(force = false): void {
     const inInteriorEnclosed = Boolean(this.activeBlueprint);
-    const inUnderwater = !inInteriorEnclosed && this.playerState.y <= -185;
-    const inCavern = !inInteriorEnclosed && !inUnderwater && this.playerState.y <= -120;
+    const inEarthCore = !inInteriorEnclosed && this.playerState.y <= -290;
+    const inUnderwater = !inInteriorEnclosed && !inEarthCore && this.playerState.y <= -185;
+    const inCavern = !inInteriorEnclosed && !inEarthCore && !inUnderwater && this.playerState.y <= -120;
     const inSpaceHigh = !inInteriorEnclosed && (this.playerState.y >= 160 || (Boolean(this.rocketSequence) && this.playerState.y >= 120));
-    const showSurface = !inInteriorEnclosed && !inCavern && !inUnderwater && !inSpaceHigh;
-    const nextRealm: 'surface' | 'underground' | 'underwater' | 'space' = inUnderwater
-      ? 'underwater'
-      : inCavern
-        ? 'underground'
-        : inSpaceHigh
-          ? 'space'
-          : 'surface';
+    const showSurface = !inInteriorEnclosed && !inEarthCore && !inCavern && !inUnderwater && !inSpaceHigh;
+    const nextRealm: 'surface' | 'underground' | 'underwater' | 'space' | 'earth_core' = inEarthCore
+      ? 'earth_core'
+      : inUnderwater
+        ? 'underwater'
+        : inCavern
+          ? 'underground'
+          : inSpaceHigh
+            ? 'space'
+            : 'surface';
 
     const targetFar = inSpaceHigh || (Boolean(this.rocketSequence) && this.playerState.y >= 120)
       ? 1650
@@ -4734,6 +5138,8 @@ export class UrbanWorldEngine {
     this.undergroundCityRig.cavernGroup.visible = inCavern;
     this.underwaterCityRig.surfaceGroup.visible = showSurface;
     this.underwaterCityRig.domeCityGroup.visible = inUnderwater;
+    this.baliEarthCoreRig.surfaceGroup.visible = showSurface;
+    this.baliEarthCoreRig.cavernGroup.visible = inEarthCore;
     this.spaceCityRig.kosmodromGroup.visible = showSurface;
     this.spaceCityRig.spaceColonyGroup.visible = inSpaceHigh;
     this.spaceCityRig.cosmicBackdropGroup.visible = inSpaceHigh;
@@ -5039,6 +5445,8 @@ export class UrbanWorldEngine {
     this.undergroundCityRig.cavernGroup.visible = false;
     this.underwaterCityRig.surfaceGroup.visible = false;
     this.underwaterCityRig.domeCityGroup.visible = false;
+    this.baliEarthCoreRig.surfaceGroup.visible = false;
+    this.baliEarthCoreRig.cavernGroup.visible = false;
     this.spaceCityRig.kosmodromGroup.visible = false;
     this.spaceCityRig.spaceColonyGroup.visible = false;
     this.spaceCityRig.cosmicBackdropGroup.visible = false;
@@ -6178,6 +6586,12 @@ export class UrbanWorldEngine {
           label: string;
           dist: number;
         }> = [];
+        const nearCavePortal = findNearestBaliCavePortal(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          5.4,
+        );
         const nearAquaPortal = findNearestUnderwaterPortal(
           this.playerState.x,
           this.playerState.y,
@@ -6190,6 +6604,13 @@ export class UrbanWorldEngine {
             kind: nearRocket.mode === 'launch_to_space' ? 'rocket_launch' : 'space_return',
             label: nearRocket.label,
             dist: nearRocket.distance * 0.45,
+          });
+        }
+        if (nearCavePortal) {
+          prompts.push({
+            kind: 'earth_core_portal',
+            label: nearCavePortal.label,
+            dist: nearCavePortal.distance * 0.5,
           });
         }
         if (nearAquaPortal) {
@@ -6329,6 +6750,19 @@ export class UrbanWorldEngine {
             dist: nearBillboard.distance,
           });
         }
+        const nearExhibit = findNearestHistoricalStation(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          5.4,
+        );
+        if (nearExhibit) {
+          prompts.push({
+            kind: 'historical_exhibit',
+            label: `Baca: ${nearExhibit.station.title}`,
+            dist: nearExhibit.distance * 0.85,
+          });
+        }
         prompts.sort((a, b) => a.dist - b.dist);
         if (prompts.length > 0) {
           interactPrompt = { kind: prompts[0].kind, label: prompts[0].label };
@@ -6336,6 +6770,10 @@ export class UrbanWorldEngine {
       }
     } else if (this.playerMode === 'driving') {
       const drvSpec = activeVehicle ? VEHICLE_SPECS[activeVehicle.kind] : null;
+      const nearCaveDrv =
+        activeVehicle && drvSpec?.domain === 'land'
+          ? findNearestBaliCavePortal(activeVehicle.x, activeVehicle.y, activeVehicle.z, 8.2)
+          : null;
       const nearGeoDrv =
         activeVehicle && drvSpec?.domain === 'land'
           ? findNearestUndergroundPortal(activeVehicle.x, activeVehicle.y, activeVehicle.z, 7.8)
@@ -6350,7 +6788,15 @@ export class UrbanWorldEngine {
         activeVehicle && drvSpec?.domain === 'land'
           ? findNearestGaragePortal(activeVehicle.x, activeVehicle.y, activeVehicle.z, CITY_LAYOUT, 6.2)
           : null;
-      if (nearGeoDrv) {
+      if (nearCaveDrv) {
+        interactPrompt = {
+          kind: 'earth_core_portal',
+          label:
+            nearCaveDrv.mode === 'descend'
+              ? 'Masuk Goa Agung Bali → Dasar Bumi Nusantara (-340m)'
+              : 'Kembali melalui Goa ke Pulau Bali Baru',
+        };
+      } else if (nearGeoDrv) {
         interactPrompt = {
           kind: 'underground_portal',
           label:
@@ -6589,6 +7035,11 @@ export class UrbanWorldEngine {
             elevatorFloor: this.activeElevatorState?.currentFloor,
             elevatorMoving: this.activeElevatorState?.moving,
             elevatorDoorState: this.activeElevatorState?.doorState,
+            elevatorHoldSeconds:
+              this.activeElevatorState && this.activeElevatorState.doorState === 'open'
+                ? Math.ceil(this.activeElevatorState.holdTimer)
+                : 0,
+            elevatorSensorActive: this.activeElevatorState?.sensorActive ?? false,
             inElevatorCabin: inElevCabin,
           }
         : null,
@@ -7041,6 +7492,7 @@ export class UrbanWorldEngine {
           this.worldElapsed,
           this.playerState.x,
           this.playerState.z,
+          true,
         );
         this.billboardRig.update(this.worldElapsed);
         const cullMul = this.getCullingMultiplier();
@@ -7264,10 +7716,7 @@ export class UrbanWorldEngine {
           const isNightOrDuskInt = this.timeOfDay === 'malam' || this.timeOfDay === 'sore';
 
           if (this.playerMode === 'driving') {
-            if (this.activeElevatorState && elevBlueprint) {
-              stepElevatorRuntime(this.activeElevatorState, elevDt, elevBlueprint.floors);
-              this.activeBuiltInterior.syncElevator(this.activeElevatorState);
-            }
+            this.stepActiveElevatorWithSensor(elevDt);
             this.playerState.elapsedTime += dt;
             const activeV = this.getActiveVehicle();
             if (activeV && activeV.parkedInteriorBuildingId === this.activeBlueprint.buildingId) {
@@ -7357,10 +7806,7 @@ export class UrbanWorldEngine {
               document.body.dataset.mode = 'on_foot';
             }
           } else if (this.playerMode === 'entering') {
-            if (this.activeElevatorState && elevBlueprint) {
-              stepElevatorRuntime(this.activeElevatorState, elevDt, elevBlueprint.floors);
-              this.activeBuiltInterior.syncElevator(this.activeElevatorState);
-            }
+            this.stepActiveElevatorWithSensor(elevDt);
             this.playerState.elapsedTime += dt;
             this.transitionTimer += transitionDt;
             const t = Math.min(1, this.transitionTimer / this.transitionDuration);
@@ -7396,10 +7842,7 @@ export class UrbanWorldEngine {
               this.pushHudSnapshot(true);
             }
           } else if (this.playerMode === 'exiting') {
-            if (this.activeElevatorState && elevBlueprint) {
-              stepElevatorRuntime(this.activeElevatorState, elevDt, elevBlueprint.floors);
-              this.activeBuiltInterior.syncElevator(this.activeElevatorState);
-            }
+            this.stepActiveElevatorWithSensor(elevDt);
             this.playerState.elapsedTime += dt;
             this.transitionTimer += transitionDt;
             const t = Math.min(1, this.transitionTimer / this.transitionDuration);
@@ -7449,8 +7892,7 @@ export class UrbanWorldEngine {
                 this.activeElevatorState.currentY,
                 0.2,
               );
-              const elevEvents = stepElevatorRuntime(this.activeElevatorState, elevDt, elevBlueprint.floors);
-              this.activeBuiltInterior.syncElevator(this.activeElevatorState);
+              const elevEvents = this.stepActiveElevatorWithSensor(elevDt);
               if (elevEvents.arrivedFloor !== null) {
                 this.audio.playElevatorChime();
                 if (wasInCabin) {
@@ -7705,10 +8147,22 @@ export class UrbanWorldEngine {
               this.playerState.z,
             );
             stepTrains(this.trains, dt);
-            this.transitRig.updateTrains(this.trains, this.worldElapsed, this.playerState.y, dt);
+            this.transitRig.updateTrains(
+              this.trains,
+              this.worldElapsed,
+              this.playerState.y,
+              dt,
+              this.playerState.x,
+              this.playerState.z,
+            );
           }
           this.undergroundCityRig.update(this.worldElapsed, this.currentRealm === 'underground');
           this.underwaterCityRig.update(this.worldElapsed, this.currentRealm === 'underwater');
+          this.baliEarthCoreRig.update(
+            this.worldElapsed,
+            this.currentRealm === 'earth_core',
+            this.currentRealm === 'surface',
+          );
           this.spaceCityRig.update(
             this.worldElapsed,
             this.currentRealm === 'space' || Boolean(this.rocketSequence),
@@ -8447,14 +8901,14 @@ export class UrbanWorldEngine {
             this.saveGame(true);
           }
 
-          // Distance culling & LOD budget by GraphicsQuality
+          // Distance culling & LOD budget by GraphicsQuality (budget applies to nearby visible NPCs, not global array index)
           const q = this.settings.graphicsQuality;
           const maxActiveNpcs = this.isSoftwareGl
-            ? 10
+            ? 24
             : q === 'low'
-              ? 8
+              ? 16
               : q === 'medium'
-                ? 14
+                ? 28
                 : this.npcs.length;
           const npcCullDistSq = this.isSoftwareGl
             ? 72 * 72
@@ -8475,15 +8929,18 @@ export class UrbanWorldEngine {
                   ? 220 * 220
                   : 185 * 185;
 
+          let shownNpcCount = 0;
           for (let i = 0; i < this.npcs.length; i++) {
             const npc = this.npcs[i];
             const rig = this.npcRigs[i];
             const dx = npc.x - this.playerState.x;
             const dz = npc.z - this.playerState.z;
             const distSq = dx * dx + dz * dz;
-            const visible = this.currentRealm === 'surface' && i < maxActiveNpcs && distSq <= npcCullDistSq;
+            const inRange = this.currentRealm === 'surface' && distSq <= npcCullDistSq;
+            const visible = inRange && (npc.isTalkingToPlayer || shownNpcCount < maxActiveNpcs);
             rig.root.visible = visible;
             if (visible) {
+              shownNpcCount++;
               animateNpcRig(
                 rig,
                 npc,

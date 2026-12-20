@@ -13,14 +13,17 @@ import {
 import {
   collection,
   doc,
+  enableNetwork,
   getDoc,
   getDocFromServer,
   getDocs,
   getFirestore,
+  initializeFirestore,
   serverTimestamp,
   setDoc,
   updateDoc,
   writeBatch,
+  type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import {
@@ -34,17 +37,36 @@ import {
   splitIntoBatchChunks,
 } from './game/firestorePayloads';
 import { formatFirebaseAuthError, validateEmailAddress } from './game/authErrors';
+import { isFirestoreOfflineError } from './game/firestoreErrors';
 import type { QuestionDatabase } from './game/questionTypes';
 
-export { formatFirebaseAuthError, validateEmailAddress };
+export { formatFirebaseAuthError, isFirestoreOfflineError, validateEmailAddress };
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 
-export const db =
+const firestoreDatabaseId =
   firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
-    ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
-    : getFirestore(app);
+    ? firebaseConfig.firestoreDatabaseId
+    : undefined;
+
+function createFirestoreInstance(): Firestore {
+  try {
+    return firestoreDatabaseId
+      ? initializeFirestore(
+          app,
+          { experimentalAutoDetectLongPolling: true },
+          firestoreDatabaseId,
+        )
+      : initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+  } catch {
+    return firestoreDatabaseId
+      ? getFirestore(app, firestoreDatabaseId)
+      : getFirestore(app);
+  }
+}
+
+export const db: Firestore = createFirestoreInstance();
 
 export enum OperationType {
   CREATE = 'create',
@@ -98,14 +120,27 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-export async function testConnection(): Promise<void> {
+let connectionTested = false;
+
+export async function testConnection(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
+    return true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    if (isFirestoreOfflineError(error)) {
+      console.warn('Firestore backend is currently unreachable; operating in offline-safe mode.');
+      return false;
     }
+    return true;
   }
+}
+
+if (typeof window !== 'undefined' && !connectionTested) {
+  connectionTested = true;
+  void testConnection();
 }
 
 
@@ -183,6 +218,8 @@ export async function syncUserProfileToFirestore(
 ): Promise<void> {
   if (!user.emailVerified || !user.email) return;
 
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
   const existingSync = inFlightUserProfileSync.get(user.uid);
   if (existingSync) {
     return existingSync;
@@ -195,8 +232,21 @@ export async function syncUserProfileToFirestore(
     let existingSnap;
     try {
       existingSnap = await getDoc(userRef);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.GET, userPath);
+    } catch (firstErr) {
+      if (isFirestoreOfflineError(firstErr)) {
+        await enableNetwork(db).catch(() => {});
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        try {
+          existingSnap = await getDoc(userRef);
+        } catch (retryErr) {
+          if (isFirestoreOfflineError(retryErr)) {
+            return;
+          }
+          handleFirestoreError(retryErr, OperationType.GET, userPath);
+        }
+      } else {
+        handleFirestoreError(firstErr, OperationType.GET, userPath);
+      }
     }
 
     if (!existingSnap.exists()) {
@@ -216,6 +266,7 @@ export async function syncUserProfileToFirestore(
           updatedAt: serverTimestamp(),
         });
       } catch (error) {
+        if (isFirestoreOfflineError(error)) return;
         handleFirestoreError(error, OperationType.CREATE, userPath);
       }
       return;
@@ -261,6 +312,7 @@ export async function syncUserProfileToFirestore(
         });
       }
     } catch (error) {
+      if (isFirestoreOfflineError(error)) return;
       handleFirestoreError(error, OperationType.UPDATE, userPath);
     }
   })().finally(() => {
@@ -289,6 +341,9 @@ export async function syncTeacherDatabaseToFirestore(database: QuestionDatabase)
       existingQuestionsSnap.docs.map((d) => [d.id, d.data().createdAt]),
     );
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error('Koneksi ke Firestore sedang offline. Periksa koneksi internet Anda lalu coba lagi.');
+    }
     handleFirestoreError(error, OperationType.LIST, 'teacherQuestions');
   }
 
@@ -355,6 +410,9 @@ export async function syncTeacherDatabaseToFirestore(database: QuestionDatabase)
       await batch.commit();
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error('Koneksi ke Firestore sedang offline. Periksa koneksi internet Anda lalu coba lagi.');
+    }
     handleFirestoreError(error, OperationType.WRITE, 'teacherQuestions');
   }
 }
@@ -365,6 +423,7 @@ export async function fetchTeacherQuestionsCountFromFirestore(): Promise<number 
     const snap = await getDocs(collection(db, 'teacherQuestions'));
     return snap.size;
   } catch (error) {
+    if (isFirestoreOfflineError(error)) return null;
     handleFirestoreError(error, OperationType.LIST, 'teacherQuestions');
   }
 }

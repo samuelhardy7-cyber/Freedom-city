@@ -26,7 +26,13 @@ import {
 
 export interface UndergroundMallRig {
   group: THREE.Group;
-  update: (elapsedTime: number, playerY: number, dt?: number) => void;
+  update: (
+    elapsedTime: number,
+    playerY: number,
+    dt?: number,
+    playerX?: number,
+    playerZ?: number,
+  ) => void;
   dispose: () => void;
 }
 
@@ -657,26 +663,59 @@ export function buildUndergroundMallMeshes(maxAnisotropy = 4, enableLights = tru
     return { runtime, root: g, legL, legR, armL, armR };
   };
 
-  // Helper to construct Elevator Lobby Portal & Floor Badge on any floor (B1..B30)
+  interface MallLobbyDoorVisual {
+    floorNumber: number;
+    leftDoor: THREE.Mesh;
+    rightDoor: THREE.Mesh;
+    closedOffset: number;
+    sensorMat: THREE.MeshStandardMaterial;
+    holdTimer: number;
+    openProgress: number;
+  }
+  const mallLobbyDoors: MallLobbyDoorVisual[] = [];
+
+  // Helper to construct Elevator Lobby Portal with automatic infrared door sensor on every floor (B1..B30)
   const buildElevatorLobbySign = (parent: THREE.Group, floorNumber: number, floorY: number, accentHex: string) => {
     const lg = new THREE.Group();
     lg.position.set(EL.shaftMaxX + 0.04, floorY, EL.z);
     const arch = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 2.75, 2.75)), darkSlateMat);
     arch.position.set(0, 1.38, 0);
-    const doorGlass = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 2.2, 2.15)), glassMat);
-    doorGlass.position.set(0.02, 1.1, 0);
+    const leafZ = 1.07;
+    const closedOffset = leafZ * 0.5;
+    const leftDoor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 2.2, leafZ)), glassMat);
+    leftDoor.position.set(0.03, 1.1, -closedOffset);
+    const rightDoor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 2.2, leafZ)), glassMat);
+    rightDoor.position.set(0.03, 1.1, closedOffset);
+    const sensorMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.9,
+      }),
+    );
+    const sensorBar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.1, 0.06, 1.95)), sensorMat);
+    sensorBar.position.set(0.1, 2.26, 0);
     const pad = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.95, 0.03, 1.9)), warmGoldLedMat);
     pad.position.set(0.75, 0.015, 0);
     const signMat = getStoreSignMaterial(
       `LIFT EKSPRES · B${floorNumber}`,
-      '[E] Pilih Lantai B1–B30',
+      'Sensor Otomatis · [E] Pilih Lantai',
       accentHex,
     );
     const signPlane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.35, 0.56)), signMat);
     signPlane.position.set(0.11, 2.55, 0);
     signPlane.rotation.y = Math.PI * 0.5;
-    lg.add(arch, doorGlass, pad, signPlane);
+    lg.add(arch, leftDoor, rightDoor, sensorBar, pad, signPlane);
     parent.add(lg);
+    mallLobbyDoors.push({
+      floorNumber,
+      leftDoor,
+      rightDoor,
+      closedOffset,
+      sensorMat,
+      holdTimer: 0,
+      openProgress: 0,
+    });
   };
 
   // Helper to construct sloped Escalator Ramp connecting floor upper -> upper+1
@@ -1285,7 +1324,13 @@ export function buildUndergroundMallMeshes(maxAnisotropy = 4, enableLights = tru
 
   return {
     group: root,
-    update: (elapsedTime: number, playerY: number, dtParam?: number) => {
+    update: (
+      elapsedTime: number,
+      playerY: number,
+      dtParam?: number,
+      playerX = 0,
+      playerZ = 0,
+    ) => {
       const isSubterranean = playerY < -3.0;
       if (root.visible !== isSubterranean) {
         root.visible = isSubterranean;
@@ -1312,7 +1357,7 @@ export function buildUndergroundMallMeshes(maxAnisotropy = 4, enableLights = tru
         if (mallLight2) mallLight2.position.set(8.2, lightCeiling, 1.5);
       }
 
-      // Animate twin panoramic glass elevator cabins across the 30-story atrium shaft
+      // Animate twin panoramic glass elevator cabins & sensor-triggered lobby doors (10s hold)
       for (let i = 0; i < mallElevatorCabs.length; i++) {
         const el = mallElevatorCabs[i];
         const phase = ((elapsedTime + el.phaseOffset) % el.periodSec) / el.periodSec;
@@ -1321,6 +1366,33 @@ export function buildUndergroundMallMeshes(maxAnisotropy = 4, enableLights = tru
             ? 0.5 - 0.5 * Math.cos((phase / 0.5) * Math.PI)
             : 0.5 + 0.5 * Math.cos(((phase - 0.5) / 0.5) * Math.PI);
         el.cab.position.y = bottomY + (topY - bottomY) * tNorm;
+      }
+
+      const lobbyFrontX = EL.shaftMaxX + 0.04;
+      for (let i = 0; i < mallLobbyDoors.length; i++) {
+        const ld = mallLobbyDoors[i];
+        if (Math.abs(ld.floorNumber - activeFloor) > 2) continue;
+        const inSensorZone =
+          ld.floorNumber === activeFloor &&
+          playerX >= lobbyFrontX - 0.55 &&
+          playerX <= lobbyFrontX + 3.2 &&
+          Math.abs(playerZ - EL.z) <= 1.7;
+        if (inSensorZone) {
+          ld.holdTimer = 10.0;
+        } else if (ld.holdTimer > 0) {
+          ld.holdTimer = Math.max(0, ld.holdTimer - dt);
+        }
+        const targetOpen = ld.holdTimer > 0 ? 1 : 0;
+        ld.openProgress =
+          targetOpen > ld.openProgress
+            ? Math.min(1, ld.openProgress + 2.2 * dt)
+            : Math.max(0, ld.openProgress - 2.0 * dt);
+        const slide = ld.openProgress * (ld.closedOffset * 1.85);
+        ld.leftDoor.position.z = -ld.closedOffset - slide;
+        ld.rightDoor.position.z = ld.closedOffset + slide;
+        const colorHex = inSensorZone ? 0x22d3ee : ld.holdTimer > 0 ? 0x10b981 : 0x38bdf8;
+        ld.sensorMat.color.setHex(colorHex);
+        ld.sensorMat.emissive.setHex(colorHex);
       }
 
       // Step & animate moving NPCs ONLY on floors visible around the player (zero lag!)

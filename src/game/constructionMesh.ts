@@ -10,6 +10,15 @@ import {
   UNINHABITED_ISLANDS,
   type UninhabitedIslandSpec,
 } from './islandExpansion';
+import {
+  buildBaliParadiseIslandRig,
+  buildEmptyIslandTerrainMesh,
+} from './baliIslandMesh';
+import {
+  buildArcticPolarIslandRig,
+  buildSaharaDesertIslandRig,
+} from './polarDesertMesh';
+import { buildSacredRomanIslandRig } from './sacredRomanMesh';
 
 export interface ConstructionSiteRig {
   spec: CityConstructionSiteSpec;
@@ -27,7 +36,13 @@ export interface ConstructionSiteRig {
 export interface CityConstructionWorldRig {
   group: THREE.Group;
   sites: ConstructionSiteRig[];
-  update: (state: CityConstructionState, elapsed: number, playerX?: number, playerZ?: number) => void;
+  update: (
+    state: CityConstructionState,
+    elapsed: number,
+    playerX?: number,
+    playerZ?: number,
+    activeOnSurface?: boolean,
+  ) => void;
   dispose: () => void;
 }
 
@@ -540,10 +555,24 @@ export function createCityConstructionWorldRig(): CityConstructionWorldRig {
     return m;
   };
 
-  // Build 4 Uninhabited Tropical Islands & Boat Piers
+  // Build 4 Uninhabited Tropical Islands (Landmark Island stays flat; empty islands get hills, beaches & mountains)
   for (const isl of UNINHABITED_ISLANDS) {
-    group.add(buildIslandMesh(isl, tg, tm));
+    if (isl.id === 'island_karang_timur') {
+      group.add(buildIslandMesh(isl, tg, tm));
+    } else {
+      group.add(buildEmptyIslandTerrainMesh(isl, tg, tm));
+    }
   }
+
+  // Build dedicated Pulau Bali Baru Paradise Island (Gunung Agung, Pantai, Terasering, Candi Bentar, Pura Meru)
+  const baliIslandRig = buildBaliParadiseIslandRig(tg, tm);
+  group.add(baliIslandRig.group);
+
+  // Build dedicated Pulau Gurun Sahara & Oasis + Pulau Kutub Utara (Salju & Aurora) + Pulau Ziarah & Sejarah Romawi
+  const saharaIslandRig = buildSaharaDesertIslandRig(tg, tm);
+  const arcticIslandRig = buildArcticPolarIslandRig(tg, tm);
+  const sacredRomanIslandRig = buildSacredRomanIslandRig(tg, tm);
+  group.add(saharaIslandRig.group, arcticIslandRig.group, sacredRomanIslandRig.group);
 
   // Build 2 Reclaimed Coastal Auto-Expansion Terraces
   const terraceDeckMat = tm(
@@ -574,7 +603,11 @@ export function createCityConstructionWorldRig(): CityConstructionWorldRig {
   return {
     group,
     sites,
-    update: (state, elapsed, playerX, playerZ) => {
+    update: (state, elapsed, playerX, playerZ, activeOnSurface = true) => {
+      baliIslandRig.update(elapsed, activeOnSurface);
+      saharaIslandRig.update(elapsed, activeOnSurface);
+      arcticIslandRig.update(elapsed, activeOnSurface);
+      sacredRomanIslandRig.update(elapsed, activeOnSurface);
       const hasPlayer = playerX !== undefined && playerZ !== undefined;
       for (const rig of sites) {
         if (hasPlayer && elapsed > 0.05) {
@@ -593,6 +626,10 @@ export function createCityConstructionWorldRig(): CityConstructionWorldRig {
       }
     },
     dispose: () => {
+      baliIslandRig.dispose();
+      saharaIslandRig.dispose();
+      arcticIslandRig.dispose();
+      sacredRomanIslandRig.dispose();
       staticGeos.forEach((g) => g.dispose());
       staticMats.forEach((m) => m.dispose());
       sites.forEach((s) => s.dispose());

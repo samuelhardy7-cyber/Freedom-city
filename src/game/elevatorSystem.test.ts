@@ -166,4 +166,62 @@ test('megatall express elevator climbs 28 stories (108m) smoothly in under 10 se
   assert.ok(Math.abs(state.currentY - 108) < 0.01);
 });
 
+import {
+  applyElevatorDoorSensor,
+  ELEVATOR_DOOR_HOLD_SECONDS,
+} from './elevatorSystem';
+
+test('universal elevator door sensor opens doors automatically, prevents closing under 10s, and re-opens on doorway detection', () => {
+  assert.equal(ELEVATOR_DOOR_HOLD_SECONDS, 10.0);
+
+  const el = makeTowerElevator();
+  const state = createElevatorRuntimeState(el, 1);
+  const doorFrontZ = el.z + el.depth * 0.5;
+
+  // 1. Approaching landing on Floor 1 automatically triggers door opening via sensor
+  applyElevatorDoorSensor(state, el, [{ x: el.x, y: 0, z: doorFrontZ + 1.8 }]);
+  assert.equal(state.sensorActive, true);
+  assert.equal(state.doorState, 'opening');
+
+  for (let i = 0; i < 20; i++) {
+    stepElevatorRuntime(state, 0.05, el.floors);
+  }
+  assert.equal(state.doorState, 'open');
+  assert.equal(state.doorProgress, 1);
+
+  // 2. After stepping away from sensor, doors stay completely open for >= 10 seconds (do NOT close early!)
+  for (let i = 0; i < 190; i++) {
+    applyElevatorDoorSensor(state, el, [{ x: el.x + 8, y: 0, z: doorFrontZ + 8 }]);
+    stepElevatorRuntime(state, 0.05, el.floors);
+  }
+  // 190 * 0.05s = 9.5s -> doors MUST still be open!
+  assert.equal(state.doorState, 'open');
+  assert.equal(state.doorProgress, 1);
+
+  // Advance past 10.0s total -> doors now begin closing smoothly
+  for (let i = 0; i < 25; i++) {
+    applyElevatorDoorSensor(state, el, [{ x: el.x + 8, y: 0, z: doorFrontZ + 8 }]);
+    stepElevatorRuntime(state, 0.05, el.floors);
+  }
+  assert.ok(state.doorState === 'closing' || state.doorState === 'closed');
+
+  // 3. Stepping into doorway light-curtain while closing immediately re-opens & holds another 10s
+  if (state.doorState === 'closed') {
+    applyElevatorDoorSensor(state, el, [{ x: el.x, y: 0, z: doorFrontZ + 0.1 }]);
+  } else {
+    applyElevatorDoorSensor(state, el, [{ x: el.x, y: 0, z: doorFrontZ + 0.1 }]);
+  }
+  assert.equal(state.doorState, 'opening');
+  assert.equal(state.holdTimer, 10.0);
+
+  // 4. Approaching idle closed elevator from Floor 5 automatically calls cabin to Floor 5
+  const state2 = createElevatorRuntimeState(el, 1);
+  applyElevatorDoorSensor(state2, el, [
+    { x: el.x, y: el.floors.find((f) => f.floorNumber === 5)!.y, z: doorFrontZ + 1.2 },
+  ]);
+  assert.equal(state2.sensorActive, true);
+  assert.equal(state2.targetFloor, 5);
+});
+
+
 

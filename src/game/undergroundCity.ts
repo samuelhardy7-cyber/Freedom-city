@@ -462,6 +462,35 @@ export const UNDERGROUND_OPEN_CAVE_DWELLINGS: OpenCaveDwellingSpec[] = [
   { id: 'cave_s5', x: 228, z: 13.4, yaw: Math.PI, styleVariant: 'nusantara_south' },
 ];
 
+export const UNDERGROUND_TOURIST_LOST_CITY_SITE = {
+  id: 'wisata_kota_hilang_cina',
+  name: 'Wisata Miniatur Kota Hilang Cina & Pasukan Prajurit Terakota',
+  cx: 152,
+  cz: -1.5,
+  width: 28,
+  depth: 12,
+} as const;
+
+export interface UndergroundOrnamentSpec {
+  id: string;
+  kind: 'moon_gate' | 'shishi_pair' | 'stone_stele';
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+export const UNDERGROUND_ORNAMENT_MONUMENTS: UndergroundOrnamentSpec[] = [
+  { id: 'moongate_nw', kind: 'moon_gate', x: 108, z: -146, yaw: 0 },
+  { id: 'moongate_ne', kind: 'moon_gate', x: 196, z: -146, yaw: 0 },
+  { id: 'moongate_sw', kind: 'moon_gate', x: 108, z: -16, yaw: 0 },
+  { id: 'moongate_se', kind: 'moon_gate', x: 196, z: -16, yaw: 0 },
+  { id: 'shishi_temple', kind: 'shishi_pair', x: 152, z: -40.5, yaw: Math.PI },
+  { id: 'shishi_wisata', kind: 'shishi_pair', x: 152, z: -8.6, yaw: Math.PI },
+  { id: 'shishi_museum', kind: 'shishi_pair', x: 152, z: -154.5, yaw: 0 },
+  { id: 'stele_w', kind: 'stone_stele', x: 118, z: -67, yaw: Math.PI * 0.5 },
+  { id: 'stele_e', kind: 'stone_stele', x: 186, z: -67, yaw: -Math.PI * 0.5 },
+];
+
 export interface TunnelSettlementSpec {
   id: string;
   tunnelId: string;
@@ -783,6 +812,34 @@ export const UNDERGROUND_CITY_BUILDINGS: Array<{
       accentColor: 0x15803d,
     },
   },
+  {
+    spec: {
+      id: 'geo_museum_kota_hilang',
+      x: 152,
+      z: -161,
+      width: 16,
+      depth: 9,
+      height: 9.2,
+      style: 'geo_lab',
+      primaryColor: 0x7c2d12,
+      accentColor: 0xd97706,
+    },
+    entrance: {
+      id: 'ent_geo_museum_kota_hilang',
+      buildingId: 'geo_museum_kota_hilang',
+      name: 'Balai Wisata Miniatur Kota Hilang Cina & Terakota',
+      category: 'commercial',
+      subtype: 'geo_lab',
+      doorX: 152,
+      doorY: UNDERGROUND_CITY_BOUNDS.floorY,
+      doorZ: -156.3,
+      yaw: 0,
+      width: 2.6,
+      height: 2.8,
+      doorStyle: 'wood',
+      accentColor: 0xd97706,
+    },
+  },
 ];
 
 export interface UndergroundVehicleSpawnSpec {
@@ -1000,6 +1057,10 @@ export function getUndergroundZoneLabelAt(x: number, z: number): string {
         return k.label;
       }
     }
+    const lc = UNDERGROUND_TOURIST_LOST_CITY_SITE;
+    if (Math.abs(x - lc.cx) <= lc.width * 0.5 + 4 && Math.abs(z - lc.cz) <= lc.depth * 0.5 + 4) {
+      return 'Wisata Miniatur Kota Hilang Cina & Prajurit Terakota';
+    }
     if (Math.abs(x - 152) <= 28 && z >= -142 && z <= -118) {
       return 'Pasar Pagi Kuno · Higayon (希伽詠)';
     }
@@ -1135,6 +1196,18 @@ export function getUndergroundCityColliders(): ColliderBox[] {
       blocksCamera: true,
     });
   }
+  const lc = UNDERGROUND_TOURIST_LOST_CITY_SITE;
+  boxes.push({
+    id: `col_${lc.id}`,
+    minX: lc.cx - lc.width * 0.5,
+    maxX: lc.cx + lc.width * 0.5,
+    minY: UNDERGROUND_CITY_BOUNDS.floorY,
+    maxY: UNDERGROUND_CITY_BOUNDS.floorY + 3.0,
+    minZ: lc.cz - lc.depth * 0.5,
+    maxZ: lc.cz + lc.depth * 0.5,
+    kind: 'prop',
+    blocksCamera: false,
+  });
   boxes.push({
     id: 'col_geo_cavern_kiosk_pillar',
     minX: UNDERGROUND_CITY_BOUNDS.portalX - 2.2,

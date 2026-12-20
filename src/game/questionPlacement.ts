@@ -311,7 +311,9 @@ function pickCollectibleStyle(
   buildingId: string,
   floorNum: number,
   index: number,
+  subtype?: BuildingEntranceSpec['subtype'],
 ): CollectibleVisualStyle {
+  if (subtype === 'geo_lab' || subtype === 'nusantara_harmony') return 'scroll';
   if (index === 0 && floorNum === 1) return 'terminal';
   const hash =
     buildingId.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0) +
@@ -322,6 +324,8 @@ function pickCollectibleStyle(
 
 function getCollectibleDisplayTitle(style: CollectibleVisualStyle): string {
   switch (style) {
+    case 'scroll':
+      return 'Gulungan Naskah Kuno';
     case 'book':
       return 'Study Textbook';
     case 'tablet':
@@ -447,7 +451,12 @@ export function createInteriorKioskPlacements(
 
       const picked = pickNextUnanswered(bucket, progress);
       const nextQ = picked.next;
-      const visualStyle = pickCollectibleStyle(blueprint.buildingId, floorNum, itemIdx);
+      const visualStyle = pickCollectibleStyle(
+        blueprint.buildingId,
+        floorNum,
+        itemIdx,
+        entrance.subtype,
+      );
       const styleLabel = getCollectibleDisplayTitle(visualStyle);
       const floorLabel = floorNum === 22 ? 'Rooftop' : `Floor ${floorNum}`;
 

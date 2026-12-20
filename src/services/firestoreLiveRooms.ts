@@ -14,7 +14,13 @@ import {
   where,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  auth,
+  db,
+  handleFirestoreError,
+  isFirestoreOfflineError,
+  OperationType,
+} from '../firebase';
 import type { CharacterAnimState, EmoteKind } from '../game/characterAnimator';
 import {
   buildFirestoreSessionSnapshot,
@@ -147,6 +153,9 @@ export async function createFirestorePinRoom(params?: {
     try {
       existingSnap = await getDoc(existingRef);
     } catch (err) {
+      if (isFirestoreOfflineError(err)) {
+        throw new Error('Koneksi ke server cloud sedang offline. Periksa jaringan internet Anda.');
+      }
       handleFirestoreError(err, OperationType.GET, `liveRooms/${chosenCode}`);
     }
     if (existingSnap.exists()) {
@@ -160,6 +169,9 @@ export async function createFirestorePinRoom(params?: {
       try {
         snap = await getDoc(candidateRef);
       } catch (err) {
+        if (isFirestoreOfflineError(err)) {
+          throw new Error('Koneksi ke server cloud sedang offline. Periksa jaringan internet Anda.');
+        }
         handleFirestoreError(err, OperationType.GET, `liveRooms/${candidate}`);
       }
       if (!snap.exists()) {
@@ -189,6 +201,9 @@ export async function createFirestorePinRoom(params?: {
   try {
     await setDoc(roomRef, payload);
   } catch (err) {
+    if (isFirestoreOfflineError(err)) {
+      throw new Error('Koneksi ke server cloud sedang offline. Periksa jaringan internet Anda.');
+    }
     handleFirestoreError(err, OperationType.CREATE, `liveRooms/${chosenCode}`);
   }
 
@@ -215,6 +230,9 @@ export async function ensureFirestoreOpenWorldRoom(): Promise<Record<string, unk
   try {
     snap = await getDoc(roomRef);
   } catch (err) {
+    if (isFirestoreOfflineError(err)) {
+      throw new Error('Koneksi ke server cloud sedang offline. Periksa jaringan internet Anda.');
+    }
     handleFirestoreError(err, OperationType.GET, 'liveRooms/OPEN_WORLD');
   }
   if (snap.exists() && snap.data()?.status !== 'ended') {
@@ -236,6 +254,9 @@ export async function ensureFirestoreOpenWorldRoom(): Promise<Record<string, unk
   try {
     await setDoc(roomRef, payload);
   } catch (err) {
+    if (isFirestoreOfflineError(err)) {
+      throw new Error('Koneksi ke server cloud sedang offline. Periksa jaringan internet Anda.');
+    }
     handleFirestoreError(err, OperationType.CREATE, 'liveRooms/OPEN_WORLD');
   }
 
@@ -260,6 +281,9 @@ export async function joinFirestorePinRoomCheck(
     try {
       snap = await getDoc(roomRef);
     } catch (err) {
+      if (isFirestoreOfflineError(err)) {
+        throw new Error('Koneksi ke server cloud sedang offline. Periksa jaringan internet Anda.');
+      }
       handleFirestoreError(err, OperationType.GET, `liveRooms/${code}`);
     }
     if (!snap.exists()) {
@@ -279,6 +303,9 @@ export async function joinFirestorePinRoomCheck(
     );
     playerDocs = playersSnap.docs.map((d) => d.data() as Record<string, unknown>);
   } catch (err) {
+    if (isFirestoreOfflineError(err)) {
+      throw new Error('Koneksi ke server cloud sedang offline. Periksa jaringan internet Anda.');
+    }
     handleFirestoreError(err, OperationType.LIST, `liveRooms/${code}/players`);
   }
 
@@ -305,6 +332,7 @@ export async function mirrorTeacherSessionToFirestore(
   try {
     snap = await getDoc(roomRef);
   } catch (err) {
+    if (isFirestoreOfflineError(err)) return;
     handleFirestoreError(err, OperationType.GET, `liveRooms/${code}`);
   }
 
@@ -542,6 +570,9 @@ export class FirestoreLiveRoomClient implements LiveRoomTransportClient {
     try {
       roomSnap = await getDoc(roomRef);
     } catch (err) {
+      if (isFirestoreOfflineError(err)) {
+        throw new Error('Koneksi ke server cloud sedang offline. Periksa jaringan internet Anda.');
+      }
       handleFirestoreError(err, OperationType.GET, `liveRooms/${code}`);
     }
     if (!roomSnap.exists()) {
@@ -555,6 +586,9 @@ export class FirestoreLiveRoomClient implements LiveRoomTransportClient {
     try {
       existingPlayerSnap = await getDoc(playerRef);
     } catch (err) {
+      if (isFirestoreOfflineError(err)) {
+        throw new Error('Koneksi ke server cloud sedang offline. Periksa jaringan internet Anda.');
+      }
       handleFirestoreError(err, OperationType.GET, playerPath);
     }
 
@@ -618,6 +652,9 @@ export class FirestoreLiveRoomClient implements LiveRoomTransportClient {
         }
       }
     } catch (err) {
+      if (isFirestoreOfflineError(err)) {
+        throw new Error('Koneksi ke server cloud sedang offline. Periksa jaringan internet Anda.');
+      }
       handleFirestoreError(err, OperationType.WRITE, playerPath);
     }
 
@@ -656,6 +693,10 @@ export class FirestoreLiveRoomClient implements LiveRoomTransportClient {
           }
         },
         (err) => {
+          if (isFirestoreOfflineError(err)) {
+            this.callbacks.onConnectionChange('reconnecting');
+            return;
+          }
           window.clearTimeout(joinTimeout);
           if (!settled) {
             settled = true;
@@ -733,6 +774,10 @@ export class FirestoreLiveRoomClient implements LiveRoomTransportClient {
           }
         },
         (err) => {
+          if (isFirestoreOfflineError(err)) {
+            this.callbacks.onConnectionChange('reconnecting');
+            return;
+          }
           window.clearTimeout(joinTimeout);
           if (!settled) {
             settled = true;
@@ -775,6 +820,10 @@ export class FirestoreLiveRoomClient implements LiveRoomTransportClient {
           }
         },
         (err) => {
+          if (isFirestoreOfflineError(err)) {
+            this.callbacks.onConnectionChange('reconnecting');
+            return;
+          }
           handleFirestoreError(err, OperationType.LIST, `liveRooms/${code}/messages`);
         },
       );
@@ -797,6 +846,10 @@ export class FirestoreLiveRoomClient implements LiveRoomTransportClient {
           }
         },
         (err) => {
+          if (isFirestoreOfflineError(err)) {
+            this.callbacks.onConnectionChange('reconnecting');
+            return;
+          }
           handleFirestoreError(err, OperationType.LIST, `liveRooms/${code}/groups`);
         },
       );
@@ -832,6 +885,10 @@ export class FirestoreLiveRoomClient implements LiveRoomTransportClient {
           }
         },
         (err) => {
+          if (isFirestoreOfflineError(err)) {
+            this.callbacks.onConnectionChange('reconnecting');
+            return;
+          }
           handleFirestoreError(err, OperationType.LIST, `liveRooms/${code}/elevators`);
         },
       );
@@ -1023,6 +1080,10 @@ export class FirestoreLiveRoomClient implements LiveRoomTransportClient {
       moving: false,
       updatedAt: serverTimestamp(),
     }).catch((err) => {
+      if (isFirestoreOfflineError(err)) {
+        this.callbacks.onConnectionChange('reconnecting');
+        return;
+      }
       handleFirestoreError(err, OperationType.WRITE, `liveRooms/${this.roomCode}/elevators/${elevKey}`);
     });
   }
@@ -1051,6 +1112,11 @@ export class FirestoreLiveRoomClient implements LiveRoomTransportClient {
       redacted: res.redacted,
       createdAt: serverTimestamp(),
     }).catch((err) => {
+      if (isFirestoreOfflineError(err)) {
+        this.callbacks.onConnectionChange('reconnecting');
+        this.callbacks.onError('OFFLINE', 'Pesan gagal dikirim karena koneksi sedang offline.');
+        return;
+      }
       handleFirestoreError(err, OperationType.CREATE, `liveRooms/${this.roomCode}/messages/${msgId}`);
     });
   }
@@ -1119,6 +1185,10 @@ export class FirestoreLiveRoomClient implements LiveRoomTransportClient {
         });
       }
     })().catch((err) => {
+      if (isFirestoreOfflineError(err)) {
+        this.callbacks.onConnectionChange('reconnecting');
+        return;
+      }
       handleFirestoreError(err, OperationType.WRITE, `liveRooms/${this.roomCode}/groups`);
     });
   }

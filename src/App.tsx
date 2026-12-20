@@ -7,6 +7,7 @@ import { EmoteWheelModal } from './components/EmoteWheelModal';
 import { FlightDepartureModal } from './components/FlightDepartureModal';
 import { GameHud } from './components/GameHud';
 import { GarageModal } from './components/GarageModal';
+import { HistoricalExhibitModal } from './components/HistoricalExhibitModal';
 import { NpcChatModal } from './components/NpcChatModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PauseModal } from './components/PauseModal';
@@ -31,6 +32,7 @@ import {
 } from './firebase';
 import { UrbanWorldEngine } from './game/UrbanWorldEngine';
 import type { BillboardCustomEntry, CityBillboardSpec } from './game/billboardSystem';
+import type { HistoricalStationSpec } from './game/sacredRomanIslands';
 import { MISSION_DEFINITIONS } from './game/missionSystem';
 import type {
   AuthUserProfile,
@@ -197,7 +199,8 @@ type ActiveModalKind =
   | 'flight'
   | 'npc_chat'
   | 'billboard'
-  | 'world_map';
+  | 'world_map'
+  | 'historical_exhibit';
 
 const INITIAL_PHOTO_STATE: PhotoModeState = {
   active: false,
@@ -304,6 +307,9 @@ export default function App() {
     spec: CityBillboardSpec;
     entry: BillboardCustomEntry;
   } | null>(null);
+  const [activeHistoricalStation, setActiveHistoricalStation] =
+    useState<HistoricalStationSpec | null>(null);
+  const [visitedHistoricalIds, setVisitedHistoricalIds] = useState<string[]>([]);
   const [npcHistories, setNpcHistories] = useState<Record<string, NpcChatMessage[]>>({});
   const [npcPromptsByNpc, setNpcPromptsByNpc] = useState<Record<string, string[]>>({});
   const [npcChatSending, setNpcChatSending] = useState(false);
@@ -331,6 +337,9 @@ export default function App() {
     if (next !== 'npc_chat') {
       setActiveNpcChat(null);
       setNpcChatError(null);
+    }
+    if (next !== 'historical_exhibit') {
+      setActiveHistoricalStation(null);
     }
     setActiveModal(next);
     if (next === 'photo') {
@@ -394,6 +403,13 @@ export default function App() {
           onOpenBillboard: (payload) => {
             setActiveBillboard(payload);
             setActiveModal('billboard');
+          },
+          onOpenHistoricalExhibit: (station) => {
+            setActiveHistoricalStation(station);
+            setVisitedHistoricalIds((prev) =>
+              prev.includes(station.id) ? prev : [...prev, station.id],
+            );
+            setActiveModal('historical_exhibit');
           },
           onElevatorAction: (action) => {
             wsClientRef.current?.sendElevatorAction(action);
@@ -1809,6 +1825,9 @@ export default function App() {
           }
           targetFloor={elevatorPanelState.targetFloor}
           moving={snapshot.interior?.elevatorMoving ?? elevatorPanelState.moving}
+          doorState={snapshot.interior?.elevatorDoorState}
+          holdSeconds={snapshot.interior?.elevatorHoldSeconds}
+          sensorActive={snapshot.interior?.elevatorSensorActive}
           floors={elevatorPanelState.floors}
           onSelectFloor={handleSelectElevatorFloor}
           onClose={() => setModal('none')}
@@ -1856,6 +1875,20 @@ export default function App() {
       {phase === 'playing' && activeModal === 'world_map' && (
         <WorldAtlasModal
           snapshot={snapshot}
+          onClose={() => setModal('none')}
+        />
+      )}
+
+      {phase === 'playing' && activeModal === 'historical_exhibit' && activeHistoricalStation && (
+        <HistoricalExhibitModal
+          station={activeHistoricalStation}
+          visitedIds={visitedHistoricalIds}
+          onSelectStation={(nextStation) => {
+            setActiveHistoricalStation(nextStation);
+            setVisitedHistoricalIds((prev) =>
+              prev.includes(nextStation.id) ? prev : [...prev, nextStation.id],
+            );
+          }}
           onClose={() => setModal('none')}
         />
       )}

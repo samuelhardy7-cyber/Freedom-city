@@ -98,11 +98,13 @@ interface NpcPaletteEntry {
   hair: number;
   iris: number;
   hairKind: 'short' | 'fade' | 'parted' | 'curly' | 'bob' | 'long_wave' | 'ponytail';
-  hat: 'none' | 'cap' | 'hardhat';
+  hat: 'none' | 'cap' | 'hardhat' | 'sunhat' | 'beanie';
   skirt?: 'none' | 'pleated' | 'pencil';
   shoeColor?: number;
   footwearStyle?: 'sneakers' | 'heels' | 'boots' | 'flats';
   handbagColor?: number;
+  sunglasses?: boolean;
+  hasCamera?: boolean;
 }
 
 const NPC_PALETTES: NpcPaletteEntry[] = [
@@ -126,6 +128,15 @@ const NPC_PALETTES: NpcPaletteEntry[] = [
   { gender: 'male', jacket: 0x334155, pants: 0x1f2937, skin: 0xd29c78, hair: 0x1a1715, iris: 0x2d4059, hairKind: 'parted', hat: 'none', shoeColor: 0x18181b, footwearStyle: 'boots' },
   { gender: 'female', jacket: 0x8b5cf6, pants: 0x312e81, skin: 0xf2ccb4, hair: 0x3b2219, iris: 0x4338ca, hairKind: 'bob', hat: 'none', skirt: 'pleated', shoeColor: 0xfafaf9, footwearStyle: 'flats', handbagColor: 0xec4899 },
   { gender: 'female', jacket: 0xec4899, pants: 0x263244, skin: 0xb67b58, hair: 0x191413, iris: 0x322219, hairKind: 'curly', hat: 'none', skirt: 'none', shoeColor: 0xf1f5f9, footwearStyle: 'sneakers', handbagColor: 0x78350f },
+  // 18..25 Tourist, Sahara Desert & Arctic Polar Travelers
+  { gender: 'female', jacket: 0xfb7185, pants: 0xfef3c7, skin: 0xf3cbb2, hair: 0x6b3a24, iris: 0x2563eb, hairKind: 'long_wave', hat: 'sunhat', skirt: 'pleated', shoeColor: 0xfafaf9, footwearStyle: 'flats', sunglasses: true, hasCamera: true },
+  { gender: 'male', jacket: 0x14b8a6, pants: 0xd6c7a9, skin: 0xe6b998, hair: 0x3d2a1e, iris: 0x2c4b6e, hairKind: 'short', hat: 'sunhat', shoeColor: 0xf8fafc, footwearStyle: 'sneakers', sunglasses: true, hasCamera: true },
+  { gender: 'female', jacket: 0xfbbf24, pants: 0x334155, skin: 0xd9a47f, hair: 0x1f1916, iris: 0x3d2a1d, hairKind: 'ponytail', hat: 'sunhat', skirt: 'pleated', shoeColor: 0xfef3c7, footwearStyle: 'flats', hasCamera: true },
+  { gender: 'male', jacket: 0x38bdf8, pants: 0xe2e8f0, skin: 0xf0c7ab, hair: 0x4a3020, iris: 0x295674, hairKind: 'parted', hat: 'cap', shoeColor: 0xf1f5f9, footwearStyle: 'sneakers', sunglasses: true },
+  { gender: 'male', jacket: 0xe6ccb2, pants: 0xc2956e, skin: 0xd49b76, hair: 0x1c1816, iris: 0x3d2a1d, hairKind: 'short', hat: 'sunhat', shoeColor: 0x78350f, footwearStyle: 'boots', sunglasses: true, hasCamera: true },
+  { gender: 'female', jacket: 0xd97706, pants: 0xfef3c7, skin: 0xe8bc9a, hair: 0x2b1d16, iris: 0x2b1d16, hairKind: 'long_wave', hat: 'sunhat', skirt: 'none', shoeColor: 0x92400e, footwearStyle: 'boots', sunglasses: true },
+  { gender: 'male', jacket: 0x1d4ed8, pants: 0x1e293b, skin: 0xf2ccb4, hair: 0x5c3c24, iris: 0x2563eb, hairKind: 'parted', hat: 'beanie', shoeColor: 0x334155, footwearStyle: 'boots', hasCamera: true },
+  { gender: 'female', jacket: 0xdc2626, pants: 0x0f172a, skin: 0xf5d4be, hair: 0x7c4627, iris: 0x3b6e5c, hairKind: 'ponytail', hat: 'beanie', skirt: 'none', shoeColor: 0x1e293b, footwearStyle: 'boots', sunglasses: true, hasCamera: true },
 ];
 
 if (NPC_PALETTES.length !== NPC_VARIANT_COUNT) {
@@ -1887,7 +1898,7 @@ export function animateCharacterRig(
     const amp = state.isSprinting ? 0.85 : 0.52;
     const s = Math.sin(state.gaitPhase);
     const swing = s * amp;
-    const bounce = Math.abs(Math.cos(state.gaitPhase)) * (state.isSprinting ? 0.065 : 0.032) - 0.015;
+    const bounce = Math.abs(Math.cos(state.gaitPhase)) * (state.isSprinting ? 0.055 : 0.028);
 
     rig.leftLegPivot.rotation.x = swing;
     rig.rightLegPivot.rotation.x = -swing;
@@ -2093,7 +2104,7 @@ export function createNpcRig(
   const eyeMat = tm(new THREE.MeshStandardMaterial({ color: 0x090c12, roughness: 0.12 }));
 
   const hips = new THREE.Group();
-  const baseHipY = isFemaleNpc ? 0.88 : 0.89;
+  const baseHipY = isFemaleNpc ? 0.895 : 0.905;
   hips.position.set(0, baseHipY, 0);
   hips.userData.baseHipY = baseHipY;
   root.add(hips);
@@ -2482,6 +2493,18 @@ export function createNpcRig(
     head.add(fadeTop);
   }
 
+  if (pal.hasCamera) {
+    const camBodyMat = tm(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.35 }));
+    const camLensMat = tm(new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.75 }));
+    const camBody = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.036, 0.038, 0.068, 8)), camBodyMat);
+    camBody.rotation.z = Math.PI * 0.5;
+    camBody.position.set(0.01, 0.34, -0.105);
+    const camLens = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.022, 0.024, 0.036, 10)), camLensMat);
+    camLens.rotation.x = Math.PI * 0.5;
+    camLens.position.set(0.01, 0.34, -0.13);
+    torso.add(camBody, camLens);
+  }
+
   if (pal.hat === 'cap') {
     const capMat = tm(new THREE.MeshStandardMaterial({ color: 0x22384f, roughness: 0.65 }));
     const capCrown = new THREE.Mesh(
@@ -2505,6 +2528,47 @@ export function createNpcRig(
     );
     dome.position.y = 0.21;
     head.add(dome);
+  } else if (pal.hat === 'sunhat') {
+    const strawMat = tm(new THREE.MeshStandardMaterial({ color: 0xe6c785, roughness: 0.82 }));
+    const ribbonMat = tm(new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.6 }));
+    const sunHatGeo = tg(
+      createLatheProfile(
+        [
+          [0.21, 0.0],
+          [0.14, 0.015],
+          [0.105, 0.03],
+          [0.098, 0.11],
+          [0.045, 0.125],
+          [0.0, 0.128],
+        ],
+        18,
+      ),
+    );
+    const sunHat = new THREE.Mesh(sunHatGeo, strawMat);
+    sunHat.position.set(0, 0.225, 0.005);
+    sunHat.rotation.x = -0.1;
+    const band = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.104, 0.106, 0.022, 16)), ribbonMat);
+    band.position.set(0, 0.262, 0.005);
+    band.rotation.x = -0.1;
+    head.add(sunHat, band);
+  } else if (pal.hat === 'beanie') {
+    const beanieMat = tm(new THREE.MeshStandardMaterial({ color: pal.jacket, roughness: 0.85 }));
+    const pomMat = tm(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 }));
+    const beanie = new THREE.Mesh(
+      tg(new THREE.SphereGeometry(0.106, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56)),
+      beanieMat,
+    );
+    beanie.position.y = 0.205;
+    const pom = new THREE.Mesh(tg(new THREE.DodecahedronGeometry(0.032, 0)), pomMat);
+    pom.position.y = 0.315;
+    head.add(beanie, pom);
+  }
+  if (pal.sunglasses) {
+    const shadeMat = tm(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.6 }));
+    const visor = new THREE.Mesh(tg(new THREE.CylinderGeometry(0.088, 0.088, 0.034, 12, 1, true, -0.45, 0.9)), shadeMat);
+    visor.position.set(0, 0.17, -0.014);
+    visor.rotation.y = Math.PI;
+    head.add(visor);
   }
   torso.add(head);
 
@@ -2849,6 +2913,64 @@ export function animateNpcRig(
     return;
   }
 
+  if (activity === 'taking_photo' && npc.isPaused) {
+    rig.leftLeg.rotation.x *= 0.82;
+    rig.rightLeg.rotation.x *= 0.82;
+    rig.leftKnee.rotation.x = -0.06;
+    rig.rightKnee.rotation.x = -0.06;
+    rig.hips.position.y = baseHipY + Math.sin(elapsed * 1.8 + seed) * 0.008;
+    rig.hips.rotation.z = Math.sin(elapsed * 0.9 + seed) * 0.02;
+    rig.torso.rotation.set(0.06, Math.sin(elapsed * 0.75 + seed) * 0.16, 0);
+    rig.head.rotation.y = Math.sin(elapsed * 0.75 + seed) * 0.22;
+    rig.head.rotation.x = -0.04;
+    // Raise both hands to eye/chest level framing a scenic snapshot
+    rig.leftArm.rotation.x = 0.82 + Math.sin(elapsed * 2.2 + seed) * 0.04;
+    rig.rightArm.rotation.x = 0.86 + Math.sin(elapsed * 2.2 + seed) * 0.04;
+    rig.leftElbow.rotation.x = 1.15;
+    rig.rightElbow.rotation.x = 1.18;
+    return;
+  }
+
+  if (activity === 'waving' && npc.isPaused) {
+    rig.leftLeg.rotation.x *= 0.82;
+    rig.rightLeg.rotation.x *= 0.82;
+    rig.leftKnee.rotation.x = -0.05;
+    rig.rightKnee.rotation.x = -0.05;
+    rig.hips.position.y = baseHipY + Math.abs(Math.sin(elapsed * 3.0 + seed)) * 0.018;
+    rig.hips.rotation.z = Math.sin(elapsed * 2.2 + seed) * 0.03;
+    rig.torso.rotation.set(0.0, Math.sin(elapsed * 1.4 + seed) * 0.08, 0);
+    rig.head.rotation.y = Math.sin(elapsed * 1.5 + seed) * 0.22;
+    rig.head.rotation.x = 0.04;
+    rig.leftArm.rotation.x = 0.18;
+    rig.leftElbow.rotation.x = 0.3;
+    // Friendly high wave with right arm
+    rig.rightArm.rotation.x = 2.45;
+    rig.rightArm.rotation.z = -0.25 + Math.sin(elapsed * 6.8 + seed) * 0.34;
+    rig.rightElbow.rotation.x = 0.45 + Math.sin(elapsed * 6.8 + seed) * 0.18;
+    return;
+  }
+
+  if (activity === 'dancing') {
+    const beat = elapsed * 5.2 + seed;
+    const bounce = Math.abs(Math.sin(beat));
+    rig.hips.position.y = baseHipY - 0.03 + bounce * 0.045;
+    rig.hips.rotation.z = Math.sin(beat * 0.5) * 0.09;
+    rig.torso.rotation.set(0.06, Math.sin(beat * 0.5) * 0.28, -Math.sin(beat * 0.5) * 0.06);
+    rig.head.rotation.y = Math.sin(beat * 0.5) * 0.22;
+    rig.head.rotation.x = Math.sin(beat) * 0.08;
+    rig.leftLeg.rotation.x = Math.sin(beat) * 0.26;
+    rig.rightLeg.rotation.x = -Math.sin(beat) * 0.26;
+    rig.leftKnee.rotation.x = -(0.18 + Math.max(0, Math.sin(beat)) * 0.35);
+    rig.rightKnee.rotation.x = -(0.18 + Math.max(0, -Math.sin(beat)) * 0.35);
+    rig.leftArm.rotation.x = 1.1 + Math.sin(beat) * 0.42;
+    rig.rightArm.rotation.x = 1.1 - Math.sin(beat) * 0.42;
+    rig.leftArm.rotation.z = 0.38 + Math.cos(beat * 0.5) * 0.18;
+    rig.rightArm.rotation.z = -0.38 - Math.cos(beat * 0.5) * 0.18;
+    rig.leftElbow.rotation.x = 0.85 + Math.sin(beat) * 0.22;
+    rig.rightElbow.rotation.x = 0.85 - Math.sin(beat) * 0.22;
+    return;
+  }
+
   if (activity === 'chatting' && npc.isPaused) {
     rig.leftLeg.rotation.x *= 0.82;
     rig.rightLeg.rotation.x *= 0.82;
@@ -2886,7 +3008,7 @@ export function animateNpcRig(
     const c = Math.cos(npc.gaitPhase);
     const amp = activity === 'stroll' ? 0.42 : 0.52;
     const swing = s * amp;
-    rig.hips.position.y = baseHipY + Math.abs(c) * 0.026 - 0.01;
+    rig.hips.position.y = baseHipY + Math.abs(c) * 0.024;
     rig.hips.rotation.z = s * 0.045;
     rig.torso.rotation.set(-0.03, -s * 0.14, -s * 0.035);
     rig.head.rotation.y = s * 0.1;

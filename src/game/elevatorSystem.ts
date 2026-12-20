@@ -15,6 +15,21 @@ export interface ElevatorRuntimeState {
   moving: boolean;
   passengerIds: string[];
   lastUpdatedAt: number;
+  sensorActive: boolean;
+  sensorFloor: number | null;
+}
+
+export interface ElevatorSensorEntity {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface ElevatorDoorSensorReading {
+  doorwayBlocked: boolean;
+  approachCurrentFloor: boolean;
+  autoCallFloor: number | null;
+  sensorFloor: number | null;
 }
 
 export interface ElevatorStepEvents {
@@ -25,7 +40,7 @@ export interface ElevatorStepEvents {
 }
 
 const DOOR_SPEED = 1.9; // ~0.53s open/close
-const DOOR_HOLD_SECONDS = 3.2;
+export const ELEVATOR_DOOR_HOLD_SECONDS = 10.0;
 const ELEVATOR_CRUISE_SPEED = 6.2; // m/s (climbs 75.6m tower in ~12.5s smoothly)
 
 export function formatFloorCode(floorNumber: number): string {
@@ -57,6 +72,8 @@ export function createElevatorRuntimeState(
     moving: false,
     passengerIds: [],
     lastUpdatedAt: now,
+    sensorActive: false,
+    sensorFloor: null,
   };
 }
 
@@ -83,6 +100,111 @@ function resolveNearestFloorNumber(
   return bestFloor;
 }
 
+export function evaluateElevatorDoorSensor(
+  elevator: InteriorElevator,
+  state: ElevatorRuntimeState,
+  entities: ElevatorSensorEntity[],
+): ElevatorDoorSensorReading {
+  const doorFrontZ = elevator.z + elevator.depth * 0.5;
+  const thresholdHalfW = elevator.width * 0.5 + 0.35;
+  const lobbyHalfW = elevator.width * 0.5 + 0.9;
+
+  let doorwayBlocked = false;
+  let approachCurrentFloor = false;
+  let autoCallFloor: number | null = null;
+  let bestCallDist = Infinity;
+
+  for (let i = 0; i < entities.length; i++) {
+    const ent = entities[i];
+    const dx = Math.abs(ent.x - elevator.x);
+    if (dx > lobbyHalfW) continue;
+
+    // Match entity to nearest floor spec within floor height tolerance
+    let matchedFloor: InteriorElevatorFloor | null = null;
+    let bestYDiff = Infinity;
+    for (let f = 0; f < elevator.floors.length; f++) {
+      const fl = elevator.floors[f];
+      const yDiff = Math.abs(ent.y - fl.y);
+      if (yDiff <= 1.65 && yDiff < bestYDiff) {
+        bestYDiff = yDiff;
+        matchedFloor = fl;
+      }
+    }
+    if (!matchedFloor) continue;
+
+    const inDoorThreshold =
+      dx <= thresholdHalfW && ent.z >= doorFrontZ - 0.7 && ent.z <= doorFrontZ + 1.45;
+    const inLobbyApproach =
+      dx <= lobbyHalfW && ent.z >= doorFrontZ - 0.25 && ent.z <= doorFrontZ + 2.9;
+
+    if (matchedFloor.floorNumber === state.currentFloor && !state.moving) {
+      if (inDoorThreshold) doorwayBlocked = true;
+      if (inLobbyApproach) approachCurrentFloor = true;
+    } else if (
+      dx <= thresholdHalfW + 0.35 &&
+      ent.z >= doorFrontZ - 0.15 &&
+      ent.z <= doorFrontZ + 2.4
+    ) {
+      const dist = Math.hypot(ent.x - elevator.x, ent.z - (doorFrontZ + 0.9));
+      if (dist < bestCallDist) {
+        bestCallDist = dist;
+        autoCallFloor = matchedFloor.floorNumber;
+      }
+    }
+  }
+
+  return {
+    doorwayBlocked,
+    approachCurrentFloor,
+    autoCallFloor,
+    sensorFloor:
+      doorwayBlocked || approachCurrentFloor ? state.currentFloor : autoCallFloor,
+  };
+}
+
+export function applyElevatorDoorSensor(
+  state: ElevatorRuntimeState,
+  elevator: InteriorElevator,
+  entities: ElevatorSensorEntity[],
+  now = Date.now(),
+): ElevatorDoorSensorReading {
+  const reading = evaluateElevatorDoorSensor(elevator, state, entities);
+  state.sensorActive =
+    reading.doorwayBlocked ||
+    reading.approachCurrentFloor ||
+    reading.autoCallFloor !== null;
+  state.sensorFloor = reading.sensorFloor;
+
+  if (!state.moving) {
+    if (reading.doorwayBlocked) {
+      // Light-curtain safety sensor: keep open or reverse closing doors immediately
+      if (state.doorState === 'closed' || state.doorState === 'closing') {
+        state.doorState = 'opening';
+      }
+      state.holdTimer = ELEVATOR_DOOR_HOLD_SECONDS;
+      state.lastUpdatedAt = now;
+    } else if (reading.approachCurrentFloor && state.targetFloor === null) {
+      // Automatic proximity arrival sensor on same floor
+      if (state.doorState === 'closed' || state.doorState === 'closing') {
+        state.doorState = 'opening';
+      }
+      if (state.doorState === 'open' || state.doorState === 'opening') {
+        state.holdTimer = ELEVATOR_DOOR_HOLD_SECONDS;
+      }
+      state.lastUpdatedAt = now;
+    } else if (
+      reading.autoCallFloor !== null &&
+      state.targetFloor === null &&
+      state.doorState === 'closed'
+    ) {
+      // Auto-summon idle elevator when approaching landing sensor on another floor
+      callElevatorToFloor(state, reading.autoCallFloor, elevator.floors, now);
+    }
+  }
+
+  return reading;
+}
+
 export function callElevatorToFloor(
   state: ElevatorRuntimeState,
   requestedFloor: number,
@@ -94,13 +216,13 @@ export function callElevatorToFloor(
 
   state.lastUpdatedAt = now;
 
-  // Already stopped at requested floor -> open/hold doors
+  // Already stopped at requested floor -> open/hold doors for full 10 seconds
   if (!state.moving && Math.abs(state.currentY - spec.y) < 0.08) {
     state.currentFloor = requestedFloor;
     if (state.doorState === 'closed' || state.doorState === 'closing') {
       state.doorState = 'opening';
     } else if (state.doorState === 'open') {
-      state.holdTimer = DOOR_HOLD_SECONDS;
+      state.holdTimer = ELEVATOR_DOOR_HOLD_SECONDS;
     }
     return state;
   }
@@ -116,9 +238,6 @@ export function callElevatorToFloor(
     state.targetFloor = state.targetQueue.shift() ?? null;
   }
 
-  if (!state.moving && state.doorState === 'open') {
-    state.holdTimer = Math.min(state.holdTimer, 0.35);
-  }
   return state;
 }
 
@@ -137,7 +256,7 @@ export function selectElevatorFloor(
     if (state.doorState === 'closed' || state.doorState === 'closing') {
       state.doorState = 'opening';
     } else if (state.doorState === 'open') {
-      state.holdTimer = DOOR_HOLD_SECONDS;
+      state.holdTimer = ELEVATOR_DOOR_HOLD_SECONDS;
     }
     return state;
   }
@@ -178,7 +297,7 @@ export function stepElevatorRuntime(
       state.doorProgress = Math.min(1, state.doorProgress + DOOR_SPEED * dt);
       if (state.doorProgress >= 1) {
         state.doorState = 'open';
-        state.holdTimer = state.targetFloor !== null ? 0.5 : DOOR_HOLD_SECONDS;
+        state.holdTimer = ELEVATOR_DOOR_HOLD_SECONDS;
         events.doorsOpened = true;
       }
       state.lastUpdatedAt = now;

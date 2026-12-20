@@ -6,8 +6,16 @@ import {
   UNDERGROUND_CITY_BUILDINGS,
   UNDERGROUND_CITY_PORTALS,
   UNDERGROUND_INTERCITY_TUNNELS,
+  UNDERGROUND_MARKET_STALLS,
+  UNDERGROUND_OPEN_CAVE_DWELLINGS,
+  UNDERGROUND_ORNAMENT_MONUMENTS,
   UNDERGROUND_OUTPOST_PLAZAS,
+  UNDERGROUND_PLANTATIONS,
+  UNDERGROUND_RICE_TERRACES,
+  UNDERGROUND_TOURIST_LOST_CITY_SITE,
   findNearestUndergroundPortal,
+  getTunnelSettlementPositions,
+  getUndergroundZoneLabelAt,
   isInsideUndergroundCity,
   resolveUndergroundCityCollision,
 } from './undergroundCity.ts';
@@ -657,5 +665,64 @@ test('Traditional Chinese Underground Village connects ALL 8 cities at -168m wit
   assert.ok(carriage.x < 95, `Expected carriage to travel smoothly West into tunnel, x=${carriage.x}`);
   assert.ok(Math.abs(carriage.z - -110) < 1.0);
 });
+
+test('Underground Village features zero lifts, 9 ancient interiors with Lost City diorama, sawah/perkebunan/pasar/caves, and tunnel settlements', async () => {
+  const { createInteriorBlueprintForEntrance } = await import('./interiorData.ts');
+  const { createInteriorDoorStates, resolveInteriorCollision } = await import('./interiorSystem.ts');
+  const { PLAYER_HEIGHT, PLAYER_RADIUS } = await import('./playerPhysics.ts');
+
+  assert.equal(UNDERGROUND_CITY_BUILDINGS.length, 9);
+  assert.equal(UNDERGROUND_RICE_TERRACES.length, 4);
+  assert.equal(UNDERGROUND_PLANTATIONS.length, 4);
+  assert.equal(UNDERGROUND_MARKET_STALLS.length, 10);
+  assert.equal(UNDERGROUND_OPEN_CAVE_DWELLINGS.length, 10);
+  assert.ok(UNDERGROUND_ORNAMENT_MONUMENTS.length >= 9);
+
+  const settlements = getTunnelSettlementPositions();
+  assert.ok(settlements.length >= 20, `Expected >= 20 roadside tunnel settlements, got ${settlements.length}`);
+
+  // Zero "lift" or "katrol" terminology anywhere in portal prompts
+  for (const pt of UNDERGROUND_CITY_PORTALS) {
+    const down = findNearestUndergroundPortal(pt.surfaceX, pt.surfaceY, pt.surfaceZ, 4.8);
+    const up = findNearestUndergroundPortal(pt.ugX, pt.ugY, pt.ugZ, 4.8);
+    assert.ok(down && !/lift|katrol/i.test(down.label), `Unexpected lift copy: ${down?.label}`);
+    assert.ok(up && !/lift|katrol/i.test(up.label), `Unexpected lift copy: ${up?.label}`);
+  }
+
+  // Lost City tourist site zone label & zero road overlap
+  const lc = UNDERGROUND_TOURIST_LOST_CITY_SITE;
+  assert.ok(getUndergroundZoneLabelAt(lc.cx, lc.cz).includes('Kota Hilang Cina'));
+  assert.ok(lc.cz - lc.depth * 0.5 > -10, 'Lost City courtyard must stay clear south of Z=-12 lane');
+
+  // Every single underground building interior has ZERO elevators, ZERO parked cars, and clean spawn
+  for (const b of UNDERGROUND_CITY_BUILDINGS) {
+    const bp = createInteriorBlueprintForEntrance(b.entrance);
+    const doors = createInteriorDoorStates(bp);
+    assert.equal(bp.elevators.length, 0, `${b.spec.id} must have ZERO elevators`);
+    assert.equal(
+      bp.furniture.some((f) => f.kind === 'parked_car'),
+      false,
+      `${b.spec.id} must have ZERO modern parked cars`,
+    );
+    assert.ok(bp.staircases.length >= 1, `${b.spec.id} must have walkable wooden stairs`);
+
+    const spawnCol = resolveInteriorCollision(
+      bp.spawn.x,
+      bp.spawn.z,
+      PLAYER_RADIUS,
+      bp.spawn.y,
+      PLAYER_HEIGHT,
+      bp,
+      doors,
+    );
+    assert.equal(spawnCol.collided, false, `${b.spec.id} interior spawn collided`);
+  }
+
+  // Tourist museum includes miniature Lost City & Terracotta Warriors display_case dioramas
+  const museumEnt = UNDERGROUND_CITY_BUILDINGS.find((b) => b.spec.id === 'geo_museum_kota_hilang')!.entrance;
+  const museumBp = createInteriorBlueprintForEntrance(museumEnt);
+  assert.ok(museumBp.furniture.filter((f) => f.kind === 'display_case').length >= 2);
+});
+
 
 

@@ -585,9 +585,13 @@ export async function checkJoinSession(
   }
 
   // 1. Check Firestore liveRooms first so ALL devices (dev, shared static preview, phones) share the same room!
-  const cloudCheck = await joinFirestorePinRoomCheck(cleanCode);
-  if (cloudCheck.found) {
-    return { snapshot: cloudCheck.snapshot, transport: 'firestore' };
+  try {
+    const cloudCheck = await joinFirestorePinRoomCheck(cleanCode);
+    if (cloudCheck.found) {
+      return { snapshot: cloudCheck.snapshot, transport: 'firestore' };
+    }
+  } catch {
+    // Fall back to same-origin Express backend check when cloud is offline/unreachable
   }
 
   // 2. Fallback to same-origin Express backend (e.g., legacy teacher room only in server memory)

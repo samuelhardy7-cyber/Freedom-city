@@ -124,7 +124,7 @@ export function findSafeOutdoorExitPos(
   );
   return {
     x: resolved.x,
-    y: getGroundHeightAt(resolved.x, resolved.z, layout),
+    y: getGroundHeightAt(resolved.x, resolved.z, layout, entrance.doorY),
     z: resolved.z,
     yaw: entrance.yaw + Math.PI,
   };

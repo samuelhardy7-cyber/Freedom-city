@@ -74,6 +74,7 @@ export function createQuizKioskRig(
   );
 
   // Glowing ground halo ring
+  const ringColor = visualStyle === 'scroll' ? 0xd97706 : accentHex;
   const ring = new THREE.Mesh(
     tGeo(
       visualStyle === 'terminal'
@@ -82,9 +83,9 @@ export function createQuizKioskRig(
     ),
     tMat(
       new THREE.MeshBasicMaterial({
-        color: accentHex,
+        color: ringColor,
         transparent: true,
-        opacity: isCompleted ? 0.32 : 0.78,
+        opacity: visualStyle === 'scroll' ? 0.34 : isCompleted ? 0.32 : 0.78,
         side: THREE.DoubleSide,
       }),
     ),
@@ -95,7 +96,52 @@ export function createQuizKioskRig(
 
   let crystal: THREE.Object3D;
 
-  if (visualStyle === 'book') {
+  if (visualStyle === 'scroll') {
+    // Traditional carved rosewood reading lectern with unrolled ancient Chinese-Nusantara scroll & jade bi-disc
+    const woodDarkMat = tMat(
+      new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.85, metalness: 0.06 }),
+    );
+    const lacquerRedMat = tMat(
+      new THREE.MeshStandardMaterial({ color: 0x8f1d14, roughness: 0.72, metalness: 0.08 }),
+    );
+    const parchmentMat = tMat(
+      new THREE.MeshStandardMaterial({ color: 0xf5e8c8, roughness: 0.88, metalness: 0.02 }),
+    );
+    const jadeMat = tMat(
+      new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.45, metalness: 0.14 }),
+    );
+
+    const baseStep = new THREE.Mesh(tGeo(new THREE.BoxGeometry(0.56, 0.12, 0.46)), woodDarkMat);
+    baseStep.position.y = 0.06;
+    const standPillar = new THREE.Mesh(tGeo(new THREE.BoxGeometry(0.24, 0.78, 0.22)), woodDarkMat);
+    standPillar.position.y = 0.51;
+    const tray = new THREE.Mesh(tGeo(new THREE.BoxGeometry(0.64, 0.08, 0.46)), lacquerRedMat);
+    tray.position.y = 0.92;
+    tray.rotation.x = -0.24;
+
+    const parchment = new THREE.Mesh(tGeo(new THREE.BoxGeometry(0.54, 0.03, 0.34)), parchmentMat);
+    parchment.position.set(0, 0.96, 0.01);
+    parchment.rotation.x = -0.24;
+
+    const rollerGeo = tGeo(new THREE.CylinderGeometry(0.038, 0.038, 0.4, 10));
+    const rollerL = new THREE.Mesh(rollerGeo, goldMat);
+    rollerL.rotation.x = Math.PI * 0.5 - 0.24;
+    rollerL.position.set(-0.26, 0.97, 0.01);
+    const rollerR = new THREE.Mesh(rollerGeo, goldMat);
+    rollerR.rotation.x = Math.PI * 0.5 - 0.24;
+    rollerR.position.set(0.26, 0.97, 0.01);
+
+    group.add(baseStep, standPillar, tray, parchment, rollerL, rollerR);
+
+    const jadeGroup = new THREE.Group();
+    jadeGroup.position.y = 1.42;
+    const biDisc = new THREE.Mesh(tGeo(new THREE.TorusGeometry(0.16, 0.052, 8, 18)), jadeMat);
+    const goldMount = new THREE.Mesh(tGeo(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 10)), goldMat);
+    goldMount.rotation.x = Math.PI * 0.5;
+    jadeGroup.add(biDisc, goldMount);
+    group.add(jadeGroup);
+    crystal = jadeGroup;
+  } else if (visualStyle === 'book') {
     // Illuminated open educational book floating gently above a sleek study plinth
     const plinth = new THREE.Mesh(tGeo(new THREE.CylinderGeometry(0.24, 0.3, 0.72, 10)), baseMat);
     plinth.position.y = 0.36;

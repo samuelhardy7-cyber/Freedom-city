@@ -12,7 +12,14 @@ export type PlacementScope = 'both' | 'indoor' | 'outdoor';
 
 export type FloorPlacement = number | null;
 
-export type CollectibleVisualStyle = 'terminal' | 'book' | 'tablet' | 'card' | 'crystal' | 'artifact';
+export type CollectibleVisualStyle =
+  | 'terminal'
+  | 'book'
+  | 'tablet'
+  | 'card'
+  | 'crystal'
+  | 'artifact'
+  | 'scroll';
 
 export interface SubjectDefinition {
   id: string;

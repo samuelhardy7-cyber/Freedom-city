@@ -308,7 +308,10 @@ export function isInUnderwaterCityCanalWater(
   z: number,
   currentY?: number,
 ): boolean {
-  if (typeof currentY === 'number' && currentY > UNDERWATER_CITY_BOUNDS.ceilingY + 4) {
+  if (
+    typeof currentY === 'number' &&
+    (currentY > UNDERWATER_CITY_BOUNDS.ceilingY + 4 || currentY < UNDERWATER_CITY_BOUNDS.canalBedY - 12)
+  ) {
     return false;
   }
   const dx = x - UNDERWATER_CITY_BOUNDS.cx;
@@ -327,7 +330,11 @@ export function getUnderwaterCityGroundAt(
   z: number,
   currentY?: number,
 ): { onAquaGround: boolean; y: number } {
-  if (typeof currentY === 'number' && currentY <= UNDERWATER_CITY_BOUNDS.ceilingY + 4) {
+  if (
+    typeof currentY === 'number' &&
+    currentY <= UNDERWATER_CITY_BOUNDS.ceilingY + 4 &&
+    currentY >= UNDERWATER_CITY_BOUNDS.canalBedY - 12
+  ) {
     if (
       x >= UNDERWATER_CITY_BOUNDS.minX - 2 &&
       x <= UNDERWATER_CITY_BOUNDS.maxX + 2 &&
@@ -417,7 +424,7 @@ export function resolveUnderwaterCityCollision(
   z: number,
   radius: number,
 ): { x: number; z: number; collided: boolean } {
-  if (y > UNDERWATER_CITY_BOUNDS.ceilingY + 2) {
+  if (y > UNDERWATER_CITY_BOUNDS.ceilingY + 2 || y < UNDERWATER_CITY_BOUNDS.canalBedY - 12) {
     return { x, z, collided: false };
   }
   let nx = x;

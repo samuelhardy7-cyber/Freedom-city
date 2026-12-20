@@ -206,7 +206,7 @@ export function docToRemotePlayerState(
     avatar: hydrateRemoteAvatar(raw.avatar),
     position: {
       x: clampFiniteNumber(raw.x, -2000, 2000, 0),
-      y: clampFiniteNumber(raw.y, -200, 500, 0),
+      y: clampFiniteNumber(raw.y, -390, 500, 0),
       z: clampFiniteNumber(raw.z, -2000, 2000, 6),
     },
     rotation: {

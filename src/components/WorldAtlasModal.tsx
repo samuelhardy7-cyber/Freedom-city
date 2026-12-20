@@ -10,7 +10,9 @@ import {
 } from 'lucide-react';
 import {
   AUTO_EXPANSION_TERRACES,
+  BALI_PARADISE_ISLAND,
   CENDEKIA_ZOO_CONNECTOR,
+  getBaliIslandCoastRadiusAtAngle,
   GOLDEN_ZOO_JUNCTION_PIER,
   NEW_CIVIC_MILITARY_ISLAND,
   UNINHABITED_ISLANDS,
@@ -18,6 +20,16 @@ import {
   ZOO_OCEANARIUM_PLAZA,
   ZOO_RESERVE_BOUNDS,
 } from '../game/islandExpansion';
+import {
+  ARCTIC_POLAR_ISLAND,
+  getArcticIslandCoastRadiusAtAngle,
+  getSaharaIslandCoastRadiusAtAngle,
+  SAHARA_DESERT_ISLAND,
+} from '../game/polarDesertIslands';
+import {
+  getSacredRomanCoastRadiusAtAngle,
+  SACRED_ROMAN_ISLAND,
+} from '../game/sacredRomanIslands';
 import { RAIL_LINES, RAIL_STATIONS, ROAD_TUNNELS } from '../game/transitNetwork';
 import type { HudSnapshot } from '../game/types';
 import {
@@ -77,7 +89,7 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
     if (preset === 'liberty') {
       return `-145 -135 290 270`;
     }
-    return `-480 -395 960 1055`;
+    return `-505 -565 1030 1230`;
   }, [focusCoord, preset, playerX, playerZ]);
 
   const deg = (-snapshot.cameraYaw * 180) / Math.PI;
@@ -150,10 +162,55 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
         kind: 'Luar Angkasa',
         accent: '#f59e0b',
       },
+      {
+        id: BALI_PARADISE_ISLAND.id,
+        name: 'Pulau Bali Baru (Gunung Agung & Pantai)',
+        sub: 'Gunung Agung · Terasering Sawah · Pantai Pasir Putih & Pura Tanah Lot',
+        x: BALI_PARADISE_ISLAND.cx,
+        z: BALI_PARADISE_ISLAND.cz,
+        kind: 'Pulau Bali',
+        accent: '#f59e0b',
+      },
+      {
+        id: 'bali_earth_core',
+        name: 'Goa Dasar Bumi · Kebudayaan Seluruh Indonesia',
+        sub: 'Di bawah Pulau Bali Baru (-340m) · 8 Paviliun Budaya Nusantara',
+        x: BALI_PARADISE_ISLAND.cavePos.x,
+        z: BALI_PARADISE_ISLAND.cavePos.z,
+        kind: 'Dasar Bumi',
+        accent: '#f97316',
+      },
+      {
+        id: SAHARA_DESERT_ISLAND.id,
+        name: 'Pulau Gurun Sahara & Oasis',
+        sub: 'Gumuk Pasir Emas · Laguna Oasis Palem · Tenda Bedouin & Unta',
+        x: SAHARA_DESERT_ISLAND.cx,
+        z: SAHARA_DESERT_ISLAND.cz,
+        kind: 'Gurun Sahara',
+        accent: '#eab308',
+      },
+      {
+        id: ARCTIC_POLAR_ISLAND.id,
+        name: 'Pulau Kutub Utara (Salju & Aurora)',
+        sub: 'Desa Igloo · Danau Es · Gletser · Beruang Kutub & Aurora Borealis',
+        x: ARCTIC_POLAR_ISLAND.cx,
+        z: ARCTIC_POLAR_ISLAND.cz,
+        kind: 'Kutub Utara',
+        accent: '#38bdf8',
+      },
+      {
+        id: SACRED_ROMAN_ISLAND.id,
+        name: 'Pulau Ziarah & Sejarah Romawi',
+        sub: 'Perjalanan Yesus (6 Stasiun) · Paviliun Roman Tersorium',
+        x: SACRED_ROMAN_ISLAND.cx,
+        z: SACRED_ROMAN_ISLAND.cz,
+        kind: 'Sejarah',
+        accent: '#e11d48',
+      },
       ...UNINHABITED_ISLANDS.map((isl) => ({
         id: isl.id,
         name: isl.name,
-        sub: 'Pulau Tropis & Dermaga Perahu',
+        sub: 'Pulau Tropis, Pantai & Bukit Hijau',
         x: isl.cx,
         z: isl.cz,
         kind: 'Pulau',
@@ -205,15 +262,17 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
               </h2>
               <p className="text-[11px] font-mono tabular-nums text-slate-400 truncate">
                 Posisi: ({Math.round(playerX)}, {Math.round(playerZ)}) · Elevasi {playerY.toFixed(1)}m ·{' '}
-                {snapshot.worldRealm === 'underground'
-                  ? 'Desa Kuno Higayon · Cina & Nusantara'
-                  : snapshot.worldRealm === 'underwater'
-                    ? 'Kota Bawah Laut Samudra Nusantara'
-                    : snapshot.worldRealm === 'space'
-                      ? 'Koloni Orbit Antariksa'
-                      : activeMallFloor
-                        ? `Mall Chengdu B${activeMallFloor}`
-                        : snapshot.cityName || 'Liberty Metro'}
+                {snapshot.worldRealm === 'earth_core'
+                  ? 'Goa Dasar Bumi · Taman Kebudayaan Seluruh Indonesia'
+                  : snapshot.worldRealm === 'underground'
+                    ? 'Desa Kuno Higayon · Cina & Nusantara'
+                    : snapshot.worldRealm === 'underwater'
+                      ? 'Kota Bawah Laut Samudra Nusantara'
+                      : snapshot.worldRealm === 'space'
+                        ? 'Koloni Orbit Antariksa'
+                        : activeMallFloor
+                          ? `Mall Chengdu B${activeMallFloor}`
+                          : snapshot.cityName || 'Liberty Metro'}
               </p>
             </div>
           </div>
@@ -356,7 +415,7 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
                     <line
                       key={`agx_${gx}`}
                       x1={gx}
-                      y1="-450"
+                      y1="-580"
                       x2={gx}
                       y2="700"
                       stroke="#38bdf8"
@@ -364,7 +423,7 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
                       strokeWidth="0.9"
                     />
                   ))}
-                  {[-300, -200, -100, 0, 100, 200, 300, 400, 500, 600].map((gz) => (
+                  {[-500, -400, -300, -200, -100, 0, 100, 200, 300, 400, 500, 600].map((gz) => (
                     <line
                       key={`agz_${gz}`}
                       x1="-520"
@@ -648,6 +707,293 @@ export const WorldAtlasModal: FC<WorldAtlasModalProps> = ({ snapshot, onClose })
                       />
                     </g>
                   ))}
+
+                  {/* Pulau Bali Baru (Ekspansi: Gunung Agung, Tirta Gangga, Puri Ubud, Kecak & Uluwatu) */}
+                  <g key="atlas_bali_island">
+                    {(() => {
+                      const segs = 56;
+                      const makePoly = (scale: number, pad = 0) =>
+                        Array.from({ length: segs }, (_, idx) => {
+                          const a = (idx / segs) * Math.PI * 2;
+                          const r = getBaliIslandCoastRadiusAtAngle(a) * scale + pad;
+                          return `${(BALI_PARADISE_ISLAND.cx + Math.cos(a) * r).toFixed(2)},${(BALI_PARADISE_ISLAND.cz + Math.sin(a) * r).toFixed(2)}`;
+                        }).join(' ');
+                      return (
+                        <>
+                          <polygon points={makePoly(1, 7)} fill="#0ea5e9" fillOpacity="0.18" />
+                          <polygon
+                            points={makePoly(1)}
+                            fill="#ead49a"
+                            stroke="#fcd34d"
+                            strokeWidth="1.2"
+                          />
+                          <polygon points={makePoly(0.8)} fill="#2f7d43" />
+                        </>
+                      );
+                    })()}
+                    <circle
+                      cx={BALI_PARADISE_ISLAND.gunungAgungPeak.x}
+                      cy={BALI_PARADISE_ISLAND.gunungAgungPeak.z}
+                      r={19}
+                      fill="#57534e"
+                      stroke="#f59e0b"
+                      strokeWidth="1.2"
+                    />
+                    <circle
+                      cx={BALI_PARADISE_ISLAND.gunungAgungPeak.x}
+                      cy={BALI_PARADISE_ISLAND.gunungAgungPeak.z}
+                      r={5}
+                      fill="#1f2937"
+                    />
+                    <rect
+                      x={BALI_PARADISE_ISLAND.pier.minX}
+                      y={BALI_PARADISE_ISLAND.pier.minZ}
+                      width={BALI_PARADISE_ISLAND.pier.maxX - BALI_PARADISE_ISLAND.pier.minX}
+                      height={BALI_PARADISE_ISLAND.pier.maxZ - BALI_PARADISE_ISLAND.pier.minZ}
+                      fill="#b87b48"
+                    />
+                    {/* Tirta Gangga Water Palace */}
+                    <circle
+                      cx={BALI_PARADISE_ISLAND.tirtaGanggaPos.x}
+                      cy={BALI_PARADISE_ISLAND.tirtaGanggaPos.z}
+                      r={7.5}
+                      fill="#06b6d4"
+                      fillOpacity="0.72"
+                      stroke="#bae6fd"
+                      strokeWidth="1.1"
+                    />
+                    {/* Air Terjun Sekumpul */}
+                    <circle
+                      cx={BALI_PARADISE_ISLAND.waterfallPos.x}
+                      cy={BALI_PARADISE_ISLAND.waterfallPos.z}
+                      r={4.2}
+                      fill="#38bdf8"
+                      stroke="#e0f2fe"
+                      strokeWidth="1"
+                    />
+                    {/* Puri Ubud */}
+                    <rect
+                      x={BALI_PARADISE_ISLAND.puriUbudPos.x - 5}
+                      y={BALI_PARADISE_ISLAND.puriUbudPos.z - 5}
+                      width={10}
+                      height={10}
+                      rx="1.5"
+                      fill="#b91c1c"
+                      stroke="#fcd34d"
+                      strokeWidth="1.1"
+                    />
+                    {/* Panggung Tari Kecak */}
+                    <circle
+                      cx={BALI_PARADISE_ISLAND.kecakStagePos.x}
+                      cy={BALI_PARADISE_ISLAND.kecakStagePos.z}
+                      r={5.2}
+                      fill="#ea580c"
+                      stroke="#fed7aa"
+                      strokeWidth="1"
+                    />
+                    {/* Pura Luhur Uluwatu */}
+                    <circle
+                      cx={BALI_PARADISE_ISLAND.uluwatuPos.x}
+                      cy={BALI_PARADISE_ISLAND.uluwatuPos.z}
+                      r={4.5}
+                      fill="#a855f7"
+                      stroke="#f3e8ff"
+                      strokeWidth="1"
+                    />
+                    {/* Pura Segara Tanah Lot */}
+                    <circle
+                      cx={BALI_PARADISE_ISLAND.tanahLotPos.x}
+                      cy={BALI_PARADISE_ISLAND.tanahLotPos.z}
+                      r={4.2}
+                      fill="#92400e"
+                      stroke="#fde68a"
+                      strokeWidth="1"
+                    />
+                    {/* Goa Agung */}
+                    <circle
+                      cx={BALI_PARADISE_ISLAND.cavePos.x}
+                      cy={BALI_PARADISE_ISLAND.cavePos.z}
+                      r={4.2}
+                      fill="#f59e0b"
+                      stroke="#fef3c7"
+                      strokeWidth="1.2"
+                    />
+                  </g>
+
+                  {/* Pulau Gurun Sahara & Oasis */}
+                  <g key="atlas_sahara_island">
+                    {(() => {
+                      const segs = 48;
+                      const makePoly = (scale: number, pad = 0) =>
+                        Array.from({ length: segs }, (_, idx) => {
+                          const a = (idx / segs) * Math.PI * 2;
+                          const r = getSaharaIslandCoastRadiusAtAngle(a) * scale + pad;
+                          return `${(SAHARA_DESERT_ISLAND.cx + Math.cos(a) * r).toFixed(2)},${(SAHARA_DESERT_ISLAND.cz + Math.sin(a) * r).toFixed(2)}`;
+                        }).join(' ');
+                      return (
+                        <>
+                          <polygon points={makePoly(1, 7)} fill="#0ea5e9" fillOpacity="0.16" />
+                          <polygon points={makePoly(1)} fill="#eab354" stroke="#fde68a" strokeWidth="1.2" />
+                          <polygon points={makePoly(0.76)} fill="#d99a3e" fillOpacity="0.65" />
+                        </>
+                      );
+                    })()}
+                    <circle
+                      cx={SAHARA_DESERT_ISLAND.oasisPos.x}
+                      cy={SAHARA_DESERT_ISLAND.oasisPos.z}
+                      r={SAHARA_DESERT_ISLAND.oasisPos.radius}
+                      fill="#14b8a6"
+                      stroke="#4ade80"
+                      strokeWidth="1.3"
+                    />
+                    <circle
+                      cx={SAHARA_DESERT_ISLAND.campPos.x}
+                      cy={SAHARA_DESERT_ISLAND.campPos.z}
+                      r={4.2}
+                      fill="#dc2626"
+                      stroke="#fef3c7"
+                      strokeWidth="1"
+                    />
+                    <circle
+                      cx={SAHARA_DESERT_ISLAND.ruinsPos.x}
+                      cy={SAHARA_DESERT_ISLAND.ruinsPos.z}
+                      r={3.8}
+                      fill="#b45309"
+                      stroke="#fcd34d"
+                      strokeWidth="1"
+                    />
+                    <rect
+                      x={SAHARA_DESERT_ISLAND.pier.minX}
+                      y={SAHARA_DESERT_ISLAND.pier.minZ}
+                      width={SAHARA_DESERT_ISLAND.pier.maxX - SAHARA_DESERT_ISLAND.pier.minX}
+                      height={SAHARA_DESERT_ISLAND.pier.maxZ - SAHARA_DESERT_ISLAND.pier.minZ}
+                      fill="#9c6533"
+                    />
+                    <text
+                      x={SAHARA_DESERT_ISLAND.cx}
+                      y={SAHARA_DESERT_ISLAND.cz + 76}
+                      textAnchor="middle"
+                      fill="#fef3c7"
+                      fontSize="13"
+                      fontWeight="700"
+                    >
+                      Gurun Sahara & Oasis
+                    </text>
+                  </g>
+
+                  {/* Pulau Kutub Utara (Salju & Aurora) */}
+                  <g key="atlas_arctic_island">
+                    {(() => {
+                      const segs = 48;
+                      const makePoly = (scale: number, pad = 0) =>
+                        Array.from({ length: segs }, (_, idx) => {
+                          const a = (idx / segs) * Math.PI * 2;
+                          const r = getArcticIslandCoastRadiusAtAngle(a) * scale + pad;
+                          return `${(ARCTIC_POLAR_ISLAND.cx + Math.cos(a) * r).toFixed(2)},${(ARCTIC_POLAR_ISLAND.cz + Math.sin(a) * r).toFixed(2)}`;
+                        }).join(' ');
+                      return (
+                        <>
+                          <polygon points={makePoly(1, 7)} fill="#38bdf8" fillOpacity="0.22" />
+                          <polygon points={makePoly(1)} fill="#e0f2fe" stroke="#7dd3fc" strokeWidth="1.2" />
+                          <polygon points={makePoly(0.8)} fill="#f8fafc" />
+                        </>
+                      );
+                    })()}
+                    <circle
+                      cx={ARCTIC_POLAR_ISLAND.icePondPos.x}
+                      cy={ARCTIC_POLAR_ISLAND.icePondPos.z}
+                      r={ARCTIC_POLAR_ISLAND.icePondPos.radius}
+                      fill="#38bdf8"
+                      stroke="#bae6fd"
+                      strokeWidth="1.1"
+                    />
+                    <circle
+                      cx={ARCTIC_POLAR_ISLAND.iglooVillagePos.x}
+                      cy={ARCTIC_POLAR_ISLAND.iglooVillagePos.z}
+                      r={5.2}
+                      fill="#cbd5e1"
+                      stroke="#f97316"
+                      strokeWidth="1.1"
+                    />
+                    <rect
+                      x={ARCTIC_POLAR_ISLAND.pier.minX}
+                      y={ARCTIC_POLAR_ISLAND.pier.minZ}
+                      width={ARCTIC_POLAR_ISLAND.pier.maxX - ARCTIC_POLAR_ISLAND.pier.minX}
+                      height={ARCTIC_POLAR_ISLAND.pier.maxZ - ARCTIC_POLAR_ISLAND.pier.minZ}
+                      fill="#5c4738"
+                    />
+                    <text
+                      x={ARCTIC_POLAR_ISLAND.cx}
+                      y={ARCTIC_POLAR_ISLAND.cz - 72}
+                      textAnchor="middle"
+                      fill="#e0f2fe"
+                      fontSize="13"
+                      fontWeight="700"
+                    >
+                      Kutub Utara · Salju & Aurora
+                    </text>
+                  </g>
+
+                  {/* Pulau Ziarah & Sejarah Romawi (Perjalanan Yesus & Tersorium) */}
+                  <g key="atlas_sacred_island">
+                    {(() => {
+                      const segs = 48;
+                      const makePoly = (scale: number, pad = 0) =>
+                        Array.from({ length: segs }, (_, idx) => {
+                          const a = (idx / segs) * Math.PI * 2;
+                          const r = getSacredRomanCoastRadiusAtAngle(a) * scale + pad;
+                          return `${(SACRED_ROMAN_ISLAND.cx + Math.cos(a) * r).toFixed(2)},${(SACRED_ROMAN_ISLAND.cz + Math.sin(a) * r).toFixed(2)}`;
+                        }).join(' ');
+                      return (
+                        <>
+                          <polygon points={makePoly(1, 7)} fill="#38bdf8" fillOpacity="0.18" />
+                          <polygon points={makePoly(1)} fill="#dfd1b1" stroke="#fde68a" strokeWidth="1.2" />
+                          <polygon points={makePoly(0.76)} fill="#7d9254" fillOpacity="0.72" />
+                        </>
+                      );
+                    })()}
+                    <circle
+                      cx={SACRED_ROMAN_ISLAND.jordanPoolPos.x}
+                      cy={SACRED_ROMAN_ISLAND.jordanPoolPos.z}
+                      r={SACRED_ROMAN_ISLAND.jordanPoolPos.radius}
+                      fill="#14b8a6"
+                      stroke="#bae6fd"
+                      strokeWidth="1.1"
+                    />
+                    <circle
+                      cx={SACRED_ROMAN_ISLAND.golgotaPos.x}
+                      cy={SACRED_ROMAN_ISLAND.golgotaPos.z}
+                      r={5.4}
+                      fill="#bcae98"
+                      stroke="#f59e0b"
+                      strokeWidth="1.2"
+                    />
+                    <circle
+                      cx={SACRED_ROMAN_ISLAND.tersoriumPos.x}
+                      cy={SACRED_ROMAN_ISLAND.tersoriumPos.z}
+                      r={5.4}
+                      fill="#e11d48"
+                      stroke="#fde68a"
+                      strokeWidth="1.1"
+                    />
+                    <rect
+                      x={SACRED_ROMAN_ISLAND.pier.minX}
+                      y={SACRED_ROMAN_ISLAND.pier.minZ}
+                      width={SACRED_ROMAN_ISLAND.pier.maxX - SACRED_ROMAN_ISLAND.pier.minX}
+                      height={SACRED_ROMAN_ISLAND.pier.maxZ - SACRED_ROMAN_ISLAND.pier.minZ}
+                      fill="#9c7238"
+                    />
+                    <text
+                      x={SACRED_ROMAN_ISLAND.cx}
+                      y={SACRED_ROMAN_ISLAND.cz - 72}
+                      textAnchor="middle"
+                      fill="#fde68a"
+                      fontSize="12.5"
+                      fontWeight="700"
+                    >
+                      Ziarah & Roman Tersorium
+                    </text>
+                  </g>
 
                   {/* Auto-Expansion Coastal Terraces */}
                   {AUTO_EXPANSION_TERRACES.map((ter) => (

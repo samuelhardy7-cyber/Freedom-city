@@ -8,13 +8,16 @@ import {
   UNDERGROUND_INTERCITY_TUNNELS,
   UNDERGROUND_MARKET_STALLS,
   UNDERGROUND_OPEN_CAVE_DWELLINGS,
+  UNDERGROUND_ORNAMENT_MONUMENTS,
   UNDERGROUND_OUTPOST_PLAZAS,
   UNDERGROUND_PLANTATIONS,
   UNDERGROUND_RICE_TERRACES,
+  UNDERGROUND_TOURIST_LOST_CITY_SITE,
   UNDERGROUND_VILLAGE_GARDENS,
   getTunnelSettlementPositions,
   type OpenCaveDwellingSpec,
   type RealmNpcPatrol,
+  type UndergroundOrnamentSpec,
   type UndergroundTunnelSpec,
 } from './undergroundCity.ts';
 import type { CityTextures } from './textures.ts';
@@ -688,6 +691,30 @@ function buildSculptedChineseBuilding(
     );
     mahkota.position.y = s.height + 3.9;
     g.add(jogloBase, jogloTop, mahkota);
+  } else if (s.id === 'geo_museum_kota_hilang') {
+    // Imperial Museum Exhibition Hall double-tiered golden-eaved clay roof + scroll ridge
+    const lowerEave = new THREE.Mesh(
+      new THREE.BoxGeometry(s.width + 2.6, 0.45, s.depth + 2.6),
+      pal.clayTileMat,
+    );
+    lowerEave.position.y = s.height + 0.35;
+    const upperRoof = new THREE.Mesh(
+      new THREE.ConeGeometry(Math.max(s.width, s.depth) * 0.54, 2.8, 4),
+      pal.redLacquerMat,
+    );
+    upperRoof.rotation.y = Math.PI * 0.25;
+    upperRoof.position.y = s.height + 2.0;
+    const goldRidge = new THREE.Mesh(
+      new THREE.BoxGeometry(s.width * 0.62, 0.42, 0.52),
+      pal.goldLeafMat,
+    );
+    goldRidge.position.y = s.height + 3.3;
+    const finial = new THREE.Mesh(
+      new THREE.ConeGeometry(0.45, 1.0, 6),
+      pal.goldLeafMat,
+    );
+    finial.position.y = s.height + 3.95;
+    g.add(lowerEave, upperRoof, goldRidge, finial);
   } else {
     const roofW = s.width * 0.98 + 2.0;
     const roofD = s.depth * 0.98 + 2.0;
@@ -931,6 +958,366 @@ function buildTraditionalMarketStall(
   lantern.position.set(-1.15, 2.55, 1.15);
   g.add(lantern);
   swayingLanterns.push(lantern);
+
+  return g;
+}
+
+/**
+ * Ancient Chinese Ornaments: Circular Moon Gates (YueMen), Sculpted Stone Guardian Lions (Shishi),
+ * Carved Dragon-Top Stone Steles, and Bronze Tripod Ding Incense Cauldrons.
+ */
+function buildOrnamentMonument(
+  spec: UndergroundOrnamentSpec,
+  pal: TraditionalPalette,
+  swayingLanterns: THREE.Object3D[],
+): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(spec.x, UNDERGROUND_CITY_BOUNDS.floorY, spec.z);
+  g.rotation.y = spec.yaw;
+
+  if (spec.kind === 'moon_gate') {
+    const plasterMat = new THREE.MeshStandardMaterial({ color: 0xe7d8c3, roughness: 0.88 });
+    // Two flanking lime-plaster wing walls leaving a wide 4.4m walk-through opening
+    for (const sx of [-1, 1]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(1.5, 4.4, 0.68), plasterMat);
+      pier.position.set(sx * 2.95, 2.2, 0);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 4.4, 8), pal.redLacquerMat);
+      col.position.set(sx * 2.2, 2.2, 0);
+      g.add(pier, col);
+    }
+    // Circular red-lacquered Moon Gate arch crown
+    const archRing = new THREE.Mesh(
+      new THREE.TorusGeometry(2.25, 0.22, 8, 24, Math.PI),
+      pal.redLacquerMat,
+    );
+    archRing.position.set(0, 2.6, 0);
+    const lintelWall = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.72, 0.72), plasterMat);
+    lintelWall.position.set(0, 4.75, 0);
+    const tileRoof = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.34, 1.35), pal.clayTileMat);
+    tileRoof.position.set(0, 5.25, 0);
+    const goldMedallion = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 12), pal.goldLeafMat);
+    goldMedallion.rotation.x = Math.PI * 0.5;
+    goldMedallion.position.set(0, 4.85, 0.38);
+    g.add(archRing, lintelWall, tileRoof, goldMedallion);
+
+    const lan = buildRedSilkLantern(pal, 0.65);
+    lan.position.set(0, 4.82, 0);
+    g.add(lan);
+    swayingLanterns.push(lan);
+  } else if (spec.kind === 'shishi_pair') {
+    const graniteMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.8 });
+    for (const sx of [-4.1, 4.1]) {
+      const lion = new THREE.Group();
+      lion.position.set(sx, 0, 0);
+
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.65, 1.45), pal.stoneMat);
+      plinth.position.y = 0.325;
+      const plinthTrim = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.16, 1.56), pal.redLacquerMat);
+      plinthTrim.position.y = 0.68;
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.85, 0.96), graniteMat);
+      body.position.set(0, 1.15, -0.05);
+      const chest = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), graniteMat);
+      chest.position.set(0, 1.35, 0.28);
+      const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 1), graniteMat);
+      head.position.set(0, 1.85, 0.34);
+      const mane = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.12, 6, 12), pal.goldLeafMat);
+      mane.position.set(0, 1.82, 0.22);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), pal.goldLeafMat);
+      orb.position.set(sx < 0 ? 0.2 : -0.2, 0.92, 0.48);
+
+      lion.add(plinth, plinthTrim, body, chest, head, mane, orb);
+      g.add(lion);
+    }
+  } else {
+    // Carved Imperial Dragon-Top Stone Tablet Stele + Bronze Ding Incense Cauldron
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.55, 1.3), pal.stoneMat);
+    base.position.y = 0.275;
+    const tablet = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.8, 0.38), pal.loessEarthMat);
+    tablet.position.y = 1.95;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.42, 10), pal.goldLeafMat);
+    crown.rotation.x = Math.PI * 0.5;
+    crown.position.y = 3.35;
+    const dingBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.32, 0.52, 10), pal.goldLeafMat);
+    dingBowl.position.set(0, 0.82, 0.95);
+    g.add(base, tablet, crown, dingBowl);
+  }
+
+  return g;
+}
+
+/**
+ * Tourist Attraction: Miniature Ancient Lost City of China & Terracotta Warrior Army
+ * ("Wisata Miniatur Kota Hilang Cina & Pasukan Prajurit Terakota")
+ * Combines miniature Great Wall fortifications, Imperial Palace & 5-tier Pagoda with 60 instanced Terracotta Warriors & Chariots.
+ */
+function buildMiniatureLostCityAndWarriors(
+  pal: TraditionalPalette,
+  swayingLanterns: THREE.Object3D[],
+): THREE.Group {
+  const site = UNDERGROUND_TOURIST_LOST_CITY_SITE;
+  const g = new THREE.Group();
+  g.position.set(site.cx, UNDERGROUND_CITY_BOUNDS.floorY, site.cz);
+
+  const w = site.width;
+  const d = site.depth;
+
+  const pitSoilMat = new THREE.MeshStandardMaterial({ color: 0x573b26, roughness: 0.96 });
+  const jadeCanalMat = new THREE.MeshStandardMaterial({
+    color: 0x0f766e,
+    emissive: 0x064e3b,
+    emissiveIntensity: 0.22,
+    roughness: 0.2,
+  });
+  const wallStoneMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.85 });
+  const armorMat = new THREE.MeshStandardMaterial({ color: 0xa15132, roughness: 0.78 });
+  const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.42, metalness: 0.35 });
+
+  // 1. Stepped stone retaining wall rim & wooden tourist viewing deck fence
+  const baseCurb = new THREE.Mesh(new THREE.BoxGeometry(w, 0.55, d), pal.stoneMat);
+  baseCurb.position.y = 0.275;
+  const pitBed = new THREE.Mesh(new THREE.BoxGeometry(w - 1.4, 0.12, d - 1.4), pitSoilMat);
+  pitBed.position.y = 0.52;
+  g.add(baseCurb, pitBed);
+
+  // Perimeter red-lacquer tourist balustrade & corner lanterns
+  for (const sz of [-d * 0.5 + 0.25, d * 0.5 - 0.25]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.8, 0.12, 0.14), pal.redLacquerMat);
+    rail.position.set(0, 1.25, sz);
+    g.add(rail);
+  }
+  for (const sx of [-w * 0.5 + 0.25, w * 0.5 - 0.25]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, d - 0.8), pal.redLacquerMat);
+    rail.position.set(sx, 1.25, 0);
+    g.add(rail);
+  }
+  for (let px = -w * 0.5 + 0.35; px <= w * 0.5 - 0.25; px += 3.4) {
+    for (const sz of [-d * 0.5 + 0.25, d * 0.5 - 0.25]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.82, 0.18), pal.darkTimberMat);
+      post.position.set(px, 0.94, sz);
+      g.add(post);
+    }
+  }
+  for (const [cx, cz] of [
+    [-w * 0.5 + 0.4, -d * 0.5 + 0.4],
+    [w * 0.5 - 0.4, -d * 0.5 + 0.4],
+    [-w * 0.5 + 0.4, d * 0.5 - 0.4],
+    [w * 0.5 - 0.4, d * 0.5 - 0.4],
+  ]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.2, 8), pal.redLacquerMat);
+    pole.position.set(cx, 1.6, cz);
+    const lan = buildRedSilkLantern(pal, 0.56);
+    lan.position.set(cx, 3.15, cz);
+    g.add(pole, lan);
+    swayingLanterns.push(lan);
+  }
+
+  // Carved Wooden Tourist Attraction Signboard facing north courtyard walkway
+  const plaqueTex = makeWoodPlaqueTexture(
+    'WISATA MINIATUR KOTA HILANG CINA',
+    'REPLIKA KOTA TERLARANG, TEMBOK BESAR & PRAJURIT TERAKOTA',
+    'PUSAT WISATA SEJARAH HIGAYON · 希伽詠',
+  );
+  const plaqueFrame = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.55, 0.24), pal.darkTimberMat);
+  plaqueFrame.position.set(0, 2.25, -d * 0.5 - 0.1);
+  const plaqueFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.8, 1.32),
+    new THREE.MeshBasicMaterial({ map: plaqueTex }),
+  );
+  plaqueFace.rotation.y = Math.PI;
+  plaqueFace.position.set(0, 2.25, -d * 0.5 - 0.24);
+  for (const sx of [-3.3, 3.3]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.3, 8), pal.redLacquerMat);
+    leg.position.set(sx, 1.15, -d * 0.5 - 0.1);
+    g.add(leg);
+  }
+  g.add(plaqueFrame, plaqueFace);
+
+  // 2. WEST SECTOR (x: -12.5 .. -0.6): MINIATURE LOST CITY OF CHINA
+  const cityX = -6.5;
+  // Miniature Jade Moat Canal & 2 Arched Stone Bridges
+  const moat = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.08, 9.2), jadeCanalMat);
+  moat.position.set(cityX, 0.58, 0);
+  const cityIsland = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.24, 7.6), pal.stoneMat);
+  cityIsland.position.set(cityX, 0.66, 0);
+  g.add(moat, cityIsland);
+
+  for (const bz of [-4.15, 4.15]) {
+    const miniBridge = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.2, 1.25), pal.stoneMat);
+    miniBridge.position.set(cityX, 0.74, bz);
+    g.add(miniBridge);
+  }
+
+  // Miniature Great Wall Perimeter Ramparts + 4 Corner Watchtowers
+  for (const sz of [-3.65, 3.65]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.68, 0.36), wallStoneMat);
+    wall.position.set(cityX, 1.1, sz);
+    g.add(wall);
+  }
+  for (const sx of [-4.65, 4.65]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.68, 7.2), wallStoneMat);
+    wall.position.set(cityX + sx, 1.1, 0);
+    g.add(wall);
+  }
+  for (const wx of [-4.65, 4.65]) {
+    for (const wz of [-3.65, 3.65]) {
+      const towerBase = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.15, 0.85), wallStoneMat);
+      towerBase.position.set(cityX + wx, 1.35, wz);
+      const towerRoof = new THREE.Mesh(new THREE.ConeGeometry(0.72, 0.55, 4), pal.clayTileMat);
+      towerRoof.rotation.y = Math.PI * 0.25;
+      towerRoof.position.set(cityX + wx, 2.18, wz);
+      g.add(towerBase, towerRoof);
+    }
+  }
+
+  // Central Miniature Imperial Hall (Hall of Supreme Harmony replica)
+  const hallBase = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.45, 2.4), pal.stoneMat);
+  hallBase.position.set(cityX, 1.0, 0);
+  const hallBody = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.95, 1.9), pal.redLacquerMat);
+  hallBody.position.set(cityX, 1.65, 0);
+  const hallRoof1 = new THREE.Mesh(new THREE.ConeGeometry(2.55, 0.72, 4), pal.goldLeafMat);
+  hallRoof1.rotation.y = Math.PI * 0.25;
+  hallRoof1.position.set(cityX, 2.38, 0);
+  const hallRoof2 = new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.65, 4), pal.goldLeafMat);
+  hallRoof2.rotation.y = Math.PI * 0.25;
+  hallRoof2.position.set(cityX, 2.88, 0);
+  g.add(hallBase, hallBody, hallRoof1, hallRoof2);
+
+  // Miniature 5-Tier Imperial Pagoda in NW inner courtyard
+  const pagX = cityX - 2.6;
+  const pagZ = -1.6;
+  for (let tier = 0; tier < 5; tier++) {
+    const s = 1 - tier * 0.14;
+    const ty = 1.05 + tier * 0.54;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.48 * s, 0.54 * s, 0.36, 8), pal.redLacquerMat);
+    body.position.set(pagX, ty, pagZ);
+    const eave = new THREE.Mesh(new THREE.ConeGeometry(0.76 * s, 0.26, 8), pal.clayTileMat);
+    eave.position.set(pagX, ty + 0.26, pagZ);
+    g.add(body, eave);
+  }
+  const pagSpire = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.55, 6), pal.goldLeafMat);
+  pagSpire.position.set(pagX, 3.88, pagZ);
+  g.add(pagSpire);
+
+  // Miniature Courtyard Side Pavilions (batched InstancedMesh for 8 mini halls)
+  const miniHallOffsets: Array<[number, number]> = [
+    [cityX + 2.6, -1.6],
+    [cityX + 2.6, 1.6],
+    [cityX - 2.6, 1.6],
+    [cityX, -2.3],
+    [cityX, 2.3],
+  ];
+  const miniBodyGeo = new THREE.BoxGeometry(1.25, 0.62, 0.92);
+  const miniRoofGeo = new THREE.ConeGeometry(1.0, 0.48, 4);
+  miniRoofGeo.rotateY(Math.PI * 0.25);
+  const miniBodyInst = new THREE.InstancedMesh(miniBodyGeo, pal.redLacquerMat, miniHallOffsets.length);
+  const miniRoofInst = new THREE.InstancedMesh(miniRoofGeo, pal.clayTileMat, miniHallOffsets.length);
+  const dummy = new THREE.Object3D();
+  miniHallOffsets.forEach(([mx, mz], idx) => {
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.position.set(mx, 1.08, mz);
+    dummy.updateMatrix();
+    miniBodyInst.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(mx, 1.62, mz);
+    dummy.updateMatrix();
+    miniRoofInst.setMatrixAt(idx, dummy.matrix);
+  });
+  miniBodyInst.instanceMatrix.needsUpdate = true;
+  miniRoofInst.instanceMatrix.needsUpdate = true;
+  g.add(miniBodyInst, miniRoofInst);
+
+  // 3. EAST SECTOR (x: +0.6 .. +12.5): TERRACOTTA WARRIOR ARMY EXCAVATION PIT (PASUKAN TERAKOTA)
+  const armyCenterX = 6.6;
+  const pitFrame = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.16, 9.2), pal.loessEarthMat);
+  pitFrame.position.set(armyCenterX, 0.58, 0);
+  g.add(pitFrame);
+
+  // Partitioned rammed-earth corridor walls & ancient excavation timber joists across pit
+  for (const rz of [-2.8, 0.0, 2.8]) {
+    const earthWall = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.52, 0.28), pal.loessEarthMat);
+    earthWall.position.set(armyCenterX, 0.82, rz);
+    g.add(earthWall);
+  }
+
+  // 60 Miniature Terracotta Warriors (6 rows × 10 soldiers) rendered via InstancedMesh!
+  const warriorCount = 60;
+  const wBaseGeo = new THREE.BoxGeometry(0.32, 0.08, 0.32);
+  const wLegGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.42, 7);
+  const wArmorGeo = new THREE.CylinderGeometry(0.15, 0.17, 0.48, 8);
+  const wHeadGeo = new THREE.SphereGeometry(0.12, 8, 6);
+  const wHelmetGeo = new THREE.ConeGeometry(0.14, 0.14, 6);
+  const wSpearGeo = new THREE.CylinderGeometry(0.02, 0.02, 1.35, 5);
+
+  const wBaseInst = new THREE.InstancedMesh(wBaseGeo, pal.stoneMat, warriorCount);
+  const wLegInst = new THREE.InstancedMesh(wLegGeo, pal.terracottaMat, warriorCount);
+  const wArmorInst = new THREE.InstancedMesh(wArmorGeo, armorMat, warriorCount);
+  const wHeadInst = new THREE.InstancedMesh(wHeadGeo, pal.terracottaMat, warriorCount);
+  const wHelmetInst = new THREE.InstancedMesh(wHelmetGeo, bronzeMat, warriorCount);
+  const wSpearInst = new THREE.InstancedMesh(wSpearGeo, bronzeMat, warriorCount);
+
+  let wi = 0;
+  const rowZs = [-3.9, -2.0, -0.95, 0.95, 2.0, 3.9];
+  for (let r = 0; r < rowZs.length; r++) {
+    for (let c = 0; c < 10; c++) {
+      const wx = 2.0 + c * 1.02;
+      const wz = rowZs[r];
+      dummy.rotation.set(0, -Math.PI * 0.5, 0);
+      dummy.scale.set(1, 1, 1);
+
+      dummy.position.set(wx, 0.68, wz);
+      dummy.updateMatrix();
+      wBaseInst.setMatrixAt(wi, dummy.matrix);
+
+      dummy.position.set(wx, 0.92, wz);
+      dummy.updateMatrix();
+      wLegInst.setMatrixAt(wi, dummy.matrix);
+
+      dummy.position.set(wx, 1.34, wz);
+      dummy.updateMatrix();
+      wArmorInst.setMatrixAt(wi, dummy.matrix);
+
+      dummy.position.set(wx, 1.7, wz);
+      dummy.updateMatrix();
+      wHeadInst.setMatrixAt(wi, dummy.matrix);
+
+      dummy.position.set(wx, 1.84, wz);
+      dummy.updateMatrix();
+      wHelmetInst.setMatrixAt(wi, dummy.matrix);
+
+      dummy.position.set(wx - 0.16, 1.38, wz + 0.18);
+      dummy.updateMatrix();
+      wSpearInst.setMatrixAt(wi, dummy.matrix);
+
+      wi++;
+    }
+  }
+  for (const inst of [wBaseInst, wLegInst, wArmorInst, wHeadInst, wHelmetInst, wSpearInst]) {
+    inst.instanceMatrix.needsUpdate = true;
+    g.add(inst);
+  }
+
+  // 2 Imperial Terracotta War Chariots & Bronze Horses at front of army facing the Lost City
+  for (const cz of [-1.45, 1.45]) {
+    const chariot = new THREE.Group();
+    chariot.position.set(1.05, 0.66, cz);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.52, 0.72), bronzeMat);
+    cab.position.y = 0.42;
+    for (const wz of [-0.4, 0.4]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 12), pal.darkTimberMat);
+      wheel.rotation.x = Math.PI * 0.5;
+      wheel.position.set(0, 0.32, wz);
+      chariot.add(wheel);
+    }
+    const horseBody = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.42, 0.34), pal.terracottaMat);
+    horseBody.position.set(-0.85, 0.58, 0);
+    const horseNeck = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.44, 0.22), pal.terracottaMat);
+    horseNeck.position.set(-1.18, 0.85, 0);
+    horseNeck.rotation.z = 0.35;
+    chariot.add(cab, horseBody, horseNeck);
+    g.add(chariot);
+  }
 
   return g;
 }
@@ -1279,10 +1666,10 @@ export function buildUndergroundCityMeshes(
   const frameGeo = new THREE.BoxGeometry(25.2, 13.2, 0.55);
 
   const wallMuralPlacements: Array<{ x: number; y: number; z: number; rotY: number }> = [
-    { x: b.cx, y: b.floorY + 19.5, z: b.minZ + 0.35, rotY: 0 },
-    { x: b.cx, y: b.floorY + 19.5, z: b.maxZ - 0.35, rotY: Math.PI },
-    { x: b.minX + 0.35, y: b.floorY + 17.5, z: -48, rotY: Math.PI * 0.5 },
-    { x: b.maxX - 0.35, y: b.floorY + 17.5, z: -48, rotY: -Math.PI * 0.5 },
+    { x: b.cx, y: b.floorY + 22.8, z: b.minZ + 0.35, rotY: 0 },
+    { x: b.cx, y: b.floorY + 22.8, z: b.maxZ - 0.35, rotY: Math.PI },
+    { x: b.minX + 0.35, y: b.floorY + 21.0, z: -48, rotY: Math.PI * 0.5 },
+    { x: b.maxX - 0.35, y: b.floorY + 21.0, z: -48, rotY: -Math.PI * 0.5 },
   ];
   for (const wm of wallMuralPlacements) {
     const muralGroup = new THREE.Group();
@@ -1352,9 +1739,29 @@ export function buildUndergroundCityMeshes(
     swayingLanterns.push(lantern);
   }
 
-  // 8 Ancient Sculpted Buildings (Enterable with distinct furnished interiors)
+  // 9 Ancient Sculpted Buildings (Enterable with distinct furnished interiors)
   for (const item of UNDERGROUND_CITY_BUILDINGS) {
     cavernGroup.add(buildSculptedChineseBuilding(item, pal, swayingLanterns));
+  }
+
+  // Open-Air Tourist Attraction: Miniature Lost City of China & Terracotta Warrior Army
+  cavernGroup.add(buildMiniatureLostCityAndWarriors(pal, swayingLanterns));
+
+  // Ancient Chinese Ornaments: Moon Gates (YueMen), Guardian Lions (Shishi), Imperial Steles
+  for (const om of UNDERGROUND_ORNAMENT_MONUMENTS) {
+    cavernGroup.add(buildOrnamentMonument(om, pal, swayingLanterns));
+  }
+
+  // Carved Gold Finials & Bronze Tripod Incense Cauldrons on Central Courtyard Corners
+  for (const [bx, bz] of [
+    [b.cx - 11.5, b.cz - 11.5],
+    [b.cx + 11.5, b.cz - 11.5],
+    [b.cx - 11.5, b.cz + 11.5],
+    [b.cx + 11.5, b.cz + 11.5],
+  ]) {
+    const ding = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.38, 0.85, 10), pal.goldLeafMat);
+    ding.position.set(bx, b.floorY + 0.45, bz);
+    cavernGroup.add(ding);
   }
 
   // 10 Traditional Open-Air Market Stalls (Pasar Pagi Desa)

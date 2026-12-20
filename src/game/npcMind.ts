@@ -16,7 +16,7 @@ export interface NpcPersonaSpec {
   openingThought: string;
 }
 
-export const NPC_VARIANT_COUNT = 18;
+export const NPC_VARIANT_COUNT = 26;
 
 const OUTDOOR_PERSONAS: NpcPersonaSpec[] = [
   {
@@ -179,6 +179,70 @@ const OUTDOOR_PERSONAS: NpcPersonaSpec[] = [
     defaultGoal: 'patrol_observe',
     openingThought: 'Billboard kota tampil tajam dengan ilustrasi karya seniman lokal.',
   },
+  {
+    name: 'Clara Vance',
+    role: 'Wisatawan Fotografi Bali',
+    personality: 'Vibrant traveler carrying a camera everywhere to capture temples, beaches, and Kecak fire dances.',
+    defaultMood: 'happy',
+    defaultGoal: 'patrol_observe',
+    openingThought: 'Pura Agung dan pantai pasir putih Bali ini indah sekali untuk difoto!',
+  },
+  {
+    name: 'Kenji Sato',
+    role: 'Turis Pecinta Budaya',
+    personality: 'Friendly sightseer fascinated by Tirta Gangga water fountains and Balinese architecture.',
+    defaultMood: 'friendly',
+    defaultGoal: 'greet_passerby',
+    openingThought: 'Taman Air Tirta Gangga dan panggung tari Kecak di pulau ini luar biasa.',
+  },
+  {
+    name: 'Elena Morales',
+    role: 'Backpacker Mancanegara',
+    personality: 'Energetic, upbeat traveler who waves at fellow tourists and loves rice terrace views.',
+    defaultMood: 'happy',
+    defaultGoal: 'ponder_weather',
+    openingThought: 'Terasering sawah dan ombak pantai di Bali bikin betah berlama-lama!',
+  },
+  {
+    name: 'Tariq Al-Mansoor',
+    role: 'Penjelajah Gurun Sahara',
+    personality: 'Warm desert guide who navigates sand dunes and welcomes visitors to the oasis camp.',
+    defaultMood: 'friendly',
+    defaultGoal: 'greet_passerby',
+    openingThought: 'Air oasis di tengah bukit pasir Sahara ini menyegarkan sekali.',
+  },
+  {
+    name: 'Soren Lindqvist',
+    role: 'Peneliti Aurora Kutub Utara',
+    personality: 'Enthusiastic Nordic glaciologist studying aurora borealis ribbons, igloos, and polar bears.',
+    defaultMood: 'curious',
+    defaultGoal: 'ponder_weather',
+    openingThought: 'Cahaya aurora di langit Kutub Utara malam maupun siang hari selalu memukau!',
+  },
+  {
+    name: 'Hannah Frost',
+    role: 'Fotografer Ekspedisi Arktik',
+    personality: 'Adventurous winter traveler watching penguins skate and igloo hearths glow.',
+    defaultMood: 'happy',
+    defaultGoal: 'patrol_observe',
+    openingThought: 'Angin salju terasa segar—penguin dan beruang kutub terlihat ceria di es!',
+  },
+  {
+    name: 'Miriam Galilea',
+    role: 'Pemandu Ziarah Sejarah',
+    personality: 'Warm, calm historical guide sharing stories from Bethlehem, Galilee, and the Olive Grove.',
+    defaultMood: 'friendly',
+    defaultGoal: 'greet_passerby',
+    openingThought: 'Selamat datang di jalur ziarah! Tekan E pada tiap prasasti untuk membaca kisahnya.',
+  },
+  {
+    name: 'Marcus Valerius',
+    role: 'Kurator Arkeologi Romawi',
+    personality: 'Knowledgeable museum curator explaining Roman aqueducts, forica, and the tersorium (xylospongium).',
+    defaultMood: 'curious',
+    defaultGoal: 'patrol_observe',
+    openingThought: 'Di paviliun Romawi sebelah selatan tersedia pameran dan diagram Tersorium abad ke-1!',
+  },
 ];
 
 const ROLE_BY_SUBTYPE: Partial<Record<BuildingSubtype, { role: string; goal: NpcGoal; mood: NpcMood }>> = {
@@ -209,10 +273,30 @@ function hashSeed(input: string): number {
 
 export function assignNpcPersona(
   npc: NpcState,
-  options?: { buildingSubtype?: BuildingSubtype; buildingName?: string },
+  options?: {
+    buildingSubtype?: BuildingSubtype;
+    buildingName?: string;
+    biomeLoop?: 'bali' | 'sahara' | 'arctic' | 'sacred';
+  },
 ): void {
   const h = hashSeed(npc.id);
-  const base = OUTDOOR_PERSONAS[(h + Math.abs(npc.variant)) % OUTDOOR_PERSONAS.length];
+  const baliIndices = [1, 8, 9, 11, 14, 15, 20, 21, 22];
+  const saharaIndices = [1, 5, 10, 15, 20, 22, 23];
+  const arcticIndices = [1, 5, 15, 24, 25];
+  const sacredIndices = [8, 9, 15, 26, 27];
+  const cityIndices = Array.from({ length: 20 }, (_, i) => i);
+  const pool =
+    options?.biomeLoop === 'bali'
+      ? baliIndices
+      : options?.biomeLoop === 'sahara'
+        ? saharaIndices
+        : options?.biomeLoop === 'arctic'
+          ? arcticIndices
+          : options?.biomeLoop === 'sacred'
+            ? sacredIndices
+            : cityIndices;
+  const chosenIdx = pool[(h + Math.abs(npc.variant)) % pool.length];
+  const base = OUTDOOR_PERSONAS[chosenIdx];
   const subtypeMeta = options?.buildingSubtype
     ? ROLE_BY_SUBTYPE[options.buildingSubtype]
     : undefined;
@@ -329,6 +413,16 @@ function pickContextualAutonomousDecision(
   }
 
   const citySpecificThought = (() => {
+    const d = ctx.districtName.toLowerCase();
+    if (d.includes('bali') || d.includes('pura') || d.includes('kecak') || d.includes('tirta') || d.includes('ubud')) {
+      return 'Liburan di Pulau Bali Baru luar biasa—Pura Agung, Pantai Pasir Putih, dan Tari Kecak sangat memukau!';
+    }
+    if (d.includes('sahara') || d.includes('oasis') || d.includes('bedouin') || d.includes('obelisk')) {
+      return 'Gumuk pasir keemasan dan laguna oasis Sahara ini terasa seperti keajaiban alam.';
+    }
+    if (d.includes('kutub') || d.includes('igloo') || d.includes('aurora') || d.includes('gletser') || d.includes('salju')) {
+      return 'Desa igloo hangat, beruang kutub, dan pita Aurora di Kutub Utara sungguh mengesankan!';
+    }
     const c = ctx.cityName.toLowerCase();
     if (c.includes('jayakarta')) return 'Puncak lidah api Monas Nusantara tampak megah di pusat Kota Jayakarta.';
     if (c.includes('mataram')) return 'Siluet Candi Agung Nusantara di Mataram terasa sangat khidmat dan bersejarah.';

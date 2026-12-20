@@ -17,6 +17,7 @@ import type {
 } from './types';
 import { resolveSpaceCityCollision } from './spaceCity';
 import { VEHICLE_SPECS } from './vehicleData';
+import { resolveEarthCoreCollision } from './baliEarthCore';
 import { resolveUndergroundCityCollision } from './undergroundCity';
 import { resolveUnderwaterCityCollision, UNDERWATER_CITY_BOUNDS } from './underwaterCity';
 import {
@@ -94,6 +95,21 @@ export function resolveVehicleWorldCollision(
       const mag = Math.hypot(dx, dz);
       vehicle.x = spaceEdge.x;
       vehicle.z = spaceEdge.z;
+      if (mag > 1e-5) {
+        totalHitNormalX += dx / mag;
+        totalHitNormalZ += dz / mag;
+      }
+    }
+  } else if (vehicle.y <= -290) {
+    const hullPad = Math.max(circleRadius, spec.length * 0.45);
+    const coreEdge = resolveEarthCoreCollision(vehicle.x, vehicle.y, vehicle.z, hullPad);
+    if (coreEdge.collided) {
+      collided = true;
+      const dx = coreEdge.x - vehicle.x;
+      const dz = coreEdge.z - vehicle.z;
+      const mag = Math.hypot(dx, dz);
+      vehicle.x = coreEdge.x;
+      vehicle.z = coreEdge.z;
       if (mag > 1e-5) {
         totalHitNormalX += dx / mag;
         totalHitNormalZ += dz / mag;
@@ -496,7 +512,7 @@ export function stepPlayerVehiclePhysics(
   const col = resolveVehicleWorldCollision(vehicle, layout);
 
   if (isMarine) {
-    const inAquaCanalDepth = vehicle.y <= UNDERWATER_CITY_BOUNDS.ceilingY + 4;
+    const inAquaCanalDepth = vehicle.y <= UNDERWATER_CITY_BOUNDS.ceilingY + 4 && vehicle.y > -290;
     // Keep marine vessels in navigable water (prevent beaching onto dry land islands or bridge decks)
     const waterCheck = inAquaCanalDepth
       ? getWaterInfoAt(vehicle.x, vehicle.z, vehicle.y, layout)

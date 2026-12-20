@@ -3557,32 +3557,45 @@ function buildGeoLab(
   const isTemple = buildingId === 'geo_reactor_hall';
   const isTavern = buildingId === 'geo_warung_makan_s';
   const isGuildhall = buildingId === 'geo_balai_tani_s';
+  const isLostCityMuseum = buildingId === 'geo_museum_kota_hilang';
 
   const minX = isCaveHouse ? -7.0 : -8.5;
   const maxX = isCaveHouse ? 7.0 : 8.5;
   const minZ = isCaveHouse ? -5.0 : -6.5;
   const maxZ = isCaveHouse ? 5.0 : 6.5;
   const FLOOR_H = 3.6;
-  const floorsCount = isCaveHouse || isTavern ? 2 : 3;
+  const floorsCount = isCaveHouse || isTavern || isLostCityMuseum ? 2 : 3;
   const walls: InteriorWallBox[] = [];
   const floorSlabs: InteriorFloorSlab[] = [];
   const staircases: InteriorStaircase[] = [];
   const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 2.4, 2.6, maxZ, 'wood', accentColor)];
   const furniture: InteriorFurnitureProp[] = [];
   const lights: InteriorLightSpec[] = [
-    { x: -1.8, y: 3.25, z: 0.4, color: 0xfde68a, intensity: 2.8, distance: 17 },
+    { x: -3.0, y: 3.15, z: -1.4, color: 0xfde68a, intensity: 2.9, distance: 18 },
+    { x: 2.2, y: 3.15, z: 1.6, color: 0xfdba74, intensity: 2.4, distance: 16 },
   ];
 
   if (isCaveHouse) {
-    // Cozy Cave Dwelling (Rumah Gua Yaodong-Jawa): wooden dipan bed, bale-bale sofa, low tea table, hearth & shelves
+    // Cozy Cave Dwelling (Rumah Gua Yaodong-Jawa): wooden dipan bed, bale-bale sofa, low tea table, hearth & antique shelves (clear of east stair well)
     furniture.push(
       { id: `${buildingId}_bed1`, kind: 'bed', x: -4.6, y: 0, z: -2.8, rotY: Math.PI * 0.5, width: 2.0, height: 0.95, depth: 2.3, primaryColor: 0x991b1b, accentColor: 0xe7d3b0 },
-      { id: `${buildingId}_sofa1`, kind: 'sofa', x: 1.5, y: 0, z: -3.6, rotY: 0, width: 2.8, height: 0.9, depth: 1.0, primaryColor: 0x78350f, accentColor: 0xd97706 },
-      { id: `${buildingId}_tea1`, kind: 'coffee_table', x: 1.5, y: 0, z: -1.6, rotY: 0, width: 1.8, height: 0.5, depth: 1.0, primaryColor: 0x5c2d0c, accentColor: 0xb45309 },
+      { id: `${buildingId}_sofa1`, kind: 'sofa', x: -0.9, y: 0, z: -3.7, rotY: 0, width: 2.5, height: 0.9, depth: 0.95, primaryColor: 0x78350f, accentColor: 0xd97706 },
+      { id: `${buildingId}_tea1`, kind: 'coffee_table', x: -0.9, y: 0, z: -1.7, rotY: 0, width: 1.7, height: 0.5, depth: 0.95, primaryColor: 0x5c2d0c, accentColor: 0xb45309 },
       { id: `${buildingId}_hearth`, kind: 'kitchen_counter', x: -4.8, y: 0, z: 2.8, rotY: Math.PI * 0.5, width: 2.6, height: 0.9, depth: 0.9, primaryColor: 0x57534e, accentColor: 0x9a4c28 },
-      { id: `${buildingId}_shelf`, kind: 'shelf_rack', x: 5.5, y: 0, z: -2.5, rotY: -Math.PI * 0.5, width: 1.0, height: 1.9, depth: 2.4, primaryColor: 0x451a03, accentColor: 0xd97706 },
-      { id: `${buildingId}_rack`, kind: 'clothing_rack', x: 5.5, y: 0, z: 2.2, rotY: -Math.PI * 0.5, width: 2.0, height: 1.8, depth: 0.75, primaryColor: 0x991b1b, accentColor: 0xd97706 },
-      { id: `${buildingId}_plant`, kind: 'plant', x: -2.8, y: 0, z: 3.6, rotY: 0, width: 0.75, height: 1.5, depth: 0.75, primaryColor: 0x3f6212, blocksCamera: false },
+      { id: `${buildingId}_shelf`, kind: 'shelf_rack', x: 1.9, y: 0, z: -4.1, rotY: 0, width: 2.2, height: 1.9, depth: 0.72, primaryColor: 0x451a03, accentColor: 0xd97706 },
+      { id: `${buildingId}_rack`, kind: 'clothing_rack', x: 4.9, y: 0, z: 4.0, rotY: 0, width: 2.0, height: 1.8, depth: 0.72, primaryColor: 0x991b1b, accentColor: 0xd97706 },
+      { id: `${buildingId}_plant`, kind: 'plant', x: -2.6, y: 0, z: 3.8, rotY: 0, width: 0.75, height: 1.5, depth: 0.75, primaryColor: 0x3f6212, blocksCamera: false },
+    );
+  } else if (isLostCityMuseum) {
+    // Balai Wisata Miniatur Kota Hilang Cina & Terakota: indoor twin Lost City + Terracotta Army diorama tables, relic racks & bamboo planters
+    furniture.push(
+      { id: 'mus_lostcity_diorama', kind: 'display_case', x: -4.2, y: 0, z: -1.4, rotY: 0, width: 3.4, height: 1.55, depth: 2.1, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
+      { id: 'mus_warriors_diorama', kind: 'display_case', x: 0.8, y: 0, z: -1.4, rotY: 0, width: 3.4, height: 1.55, depth: 2.1, primaryColor: 0x5c2d0c, accentColor: 0x9a4c28 },
+      { id: 'mus_rec', kind: 'reception_desk', x: -4.5, y: 0, z: 3.4, rotY: 0, width: 2.6, height: 1.0, depth: 0.9, primaryColor: 0x7c2d12, accentColor: 0xd97706 },
+      { id: 'mus_shelf1', kind: 'shelf_rack', x: -1.8, y: 0, z: -5.2, rotY: 0, width: 3.6, height: 2.0, depth: 0.75, primaryColor: 0x451a03, accentColor: 0xd97706 },
+      { id: 'mus_bench', kind: 'sofa', x: -1.6, y: 0, z: 1.8, rotY: Math.PI, width: 2.4, height: 0.85, depth: 0.9, primaryColor: 0x991b1b, accentColor: 0xf59e0b },
+      { id: 'mus_pl1', kind: 'plant', x: -7.1, y: 0, z: -5.2, rotY: 0, width: 0.75, height: 1.75, depth: 0.75, primaryColor: 0x15803d, blocksCamera: false },
+      { id: 'mus_pl2', kind: 'plant', x: 3.2, y: 0, z: 5.0, rotY: 0, width: 0.75, height: 1.75, depth: 0.75, primaryColor: 0x15803d, blocksCamera: false },
     );
   } else if (isBazaar) {
     // Traditional Chinese-Nusantara Indoor Market: wooden stalls, batik/silk cloth racks, spice & ceramic shelves
@@ -3603,11 +3616,12 @@ function buildGeoLab(
       { id: 'tul_pl1', kind: 'plant', x: -7.1, y: 0, z: 5.0, rotY: 0, width: 0.75, height: 1.65, depth: 0.75, primaryColor: 0x3f6212, blocksCamera: false },
     );
   } else if (isTemple) {
-    // Kelenteng & Candi Ancestral Hall: ceremonial wooden altar table, incense shelves, bamboo planters
+    // Kelenteng & Candi Ancestral Hall: ceremonial wooden altar table, lost-city relic display, incense shelves, bamboo planters
     furniture.push(
-      { id: 'tmp_altar', kind: 'conference_table', x: -1.8, y: 0, z: -3.2, rotY: 0, width: 4.4, height: 0.98, depth: 1.4, primaryColor: 0x991b1b, accentColor: 0xf59e0b },
+      { id: 'tmp_altar', kind: 'conference_table', x: -2.0, y: 0, z: -3.2, rotY: 0, width: 4.2, height: 0.98, depth: 1.4, primaryColor: 0x991b1b, accentColor: 0xf59e0b },
       { id: 'tmp_tea', kind: 'dining_table', x: -4.8, y: 0, z: 1.6, rotY: 0, width: 2.8, height: 0.78, depth: 1.1, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
-      { id: 'tmp_shelf', kind: 'shelf_rack', x: 2.2, y: 0, z: -4.8, rotY: 0, width: 2.6, height: 1.8, depth: 0.75, primaryColor: 0x451a03, accentColor: 0xf59e0b },
+      { id: 'tmp_relic', kind: 'display_case', x: 1.5, y: 0, z: 1.2, rotY: 0, width: 2.4, height: 1.5, depth: 1.4, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
+      { id: 'tmp_shelf', kind: 'shelf_rack', x: 2.0, y: 0, z: -4.8, rotY: 0, width: 2.6, height: 1.8, depth: 0.75, primaryColor: 0x451a03, accentColor: 0xf59e0b },
       { id: 'tmp_pl1', kind: 'plant', x: -7.1, y: 0, z: -4.8, rotY: 0, width: 0.8, height: 1.8, depth: 0.8, primaryColor: 0x15803d, blocksCamera: false },
       { id: 'tmp_pl2', kind: 'plant', x: 3.4, y: 0, z: 4.8, rotY: 0, width: 0.8, height: 1.8, depth: 0.8, primaryColor: 0x15803d, blocksCamera: false },
     );
@@ -3629,10 +3643,11 @@ function buildGeoLab(
       { id: 'subak_pl', kind: 'plant', x: -7.1, y: 0, z: 5.0, rotY: 0, width: 0.75, height: 1.65, depth: 0.75, primaryColor: 0x15803d, blocksCamera: false },
     );
   } else {
-    // Balai Teh, Jamu & Tabib Kuno (geo_research_hq): apothecary wood counter, tea tables, herbal racks
+    // Balai Teh, Jamu & Tabib Kuno (geo_research_hq): apothecary wood counter, tea tables, herbal racks & relic table
     furniture.push(
       { id: 'geo_rec', kind: 'reception_desk', x: -2.4, y: 0, z: -2.0, rotY: 0, width: 3.4, height: 1.02, depth: 0.95, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
       { id: 'geo_wb1', kind: 'dining_table', x: -4.8, y: 0, z: 1.5, rotY: 0, width: 3.0, height: 0.85, depth: 1.1, primaryColor: 0x78350f, accentColor: 0xb45309 },
+      { id: 'geo_relic', kind: 'display_case', x: 1.6, y: 0, z: 1.2, rotY: 0, width: 2.2, height: 1.5, depth: 1.3, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
       { id: 'geo_disp1', kind: 'shelf_rack', x: 1.8, y: 0, z: -4.2, rotY: 0, width: 2.8, height: 1.55, depth: 0.75, primaryColor: 0x451a03, accentColor: 0xd97706 },
       { id: 'geo_pl1', kind: 'plant', x: -7.1, y: 0, z: 5.0, rotY: 0, width: 0.75, height: 1.65, depth: 0.75, primaryColor: 0x3f6212, blocksCamera: false },
     );
@@ -3646,7 +3661,7 @@ function buildGeoLab(
   for (let f = 1; f <= floorsCount; f++) {
     const fy = Number(((f - 1) * FLOOR_H).toFixed(2));
     const ceilY = Number((fy + FLOOR_H).toFixed(2));
-    addPerimeterBox(walls, `geo_f${f}`, minX, maxX, minZ, maxZ, fy, ceilY, 0x573b26, f === 1 ? 2.4 : 0, 2.6, true, true);
+    addPerimeterBox(walls, `geo_f${f}`, minX, maxX, minZ, maxZ, fy, ceilY, 0xeadbc4, f === 1 ? 2.4 : 0, 2.6, true, true);
     floorSlabs.push({
       id: `geo_fl_${f}`,
       floorNumber: f,
@@ -3664,13 +3679,24 @@ function buildGeoLab(
         { id: `geo_rail_w_${f}`, minX: stairMinX - 0.18, maxX: stairMinX - 0.04, minY: fy, maxY: fy + 1.05, minZ: stairMinZ, maxZ: stairMaxZ, color: 0x991b1b, kind: 'railing', blocksCamera: false },
         { id: `geo_rail_s_${f}`, minX: stairMinX - 0.1, maxX: stairMaxX + 0.1, minY: fy, maxY: fy + 1.05, minZ: stairMaxZ + 0.04, maxZ: stairMaxZ + 0.18, color: 0x991b1b, kind: 'railing', blocksCamera: false },
       );
-      lights.push({ x: -2.0, y: fy + 3.25, z: 0, color: 0xfef3c7, intensity: 2.6, distance: 16 });
+      lights.push(
+        { x: -2.6, y: fy + 3.15, z: -0.8, color: 0xfef3c7, intensity: 2.7, distance: 17 },
+        { x: 2.0, y: fy + 3.15, z: 1.5, color: 0xfdba74, intensity: 2.2, distance: 15 },
+      );
     }
     if (f === 2) {
       if (isCaveHouse) {
         furniture.push(
           { id: `${buildingId}_f2_bed`, kind: 'bed', x: -4.2, y: fy, z: -2.2, rotY: 0, width: 2.0, height: 0.95, depth: 2.2, primaryColor: 0x7c2d12, accentColor: 0xfef3c7 },
           { id: `${buildingId}_f2_tea`, kind: 'coffee_table', x: -0.6, y: fy, z: 1.6, rotY: 0, width: 1.8, height: 0.52, depth: 1.0, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
+          { id: `${buildingId}_f2_rack`, kind: 'shelf_rack', x: 0.8, y: fy, z: -3.6, rotY: 0, width: 2.2, height: 1.8, depth: 0.72, primaryColor: 0x451a03, accentColor: 0xd97706 },
+        );
+      } else if (isLostCityMuseum) {
+        furniture.push(
+          { id: 'mus_f2_diorama', kind: 'display_case', x: -3.6, y: fy, z: -1.6, rotY: 0, width: 3.4, height: 1.55, depth: 1.8, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
+          { id: 'mus_f2_tea', kind: 'dining_table', x: -3.6, y: fy, z: 2.4, rotY: 0, width: 3.0, height: 0.84, depth: 1.1, primaryColor: 0x78350f, accentColor: 0xd97706 },
+          { id: 'mus_f2_shelf', kind: 'shelf_rack', x: 0.4, y: fy, z: -4.8, rotY: 0, width: 3.0, height: 1.9, depth: 0.75, primaryColor: 0x451a03, accentColor: 0xd97706 },
+          { id: 'mus_f2_pl', kind: 'plant', x: -7.1, y: fy, z: 4.8, rotY: 0, width: 0.75, height: 1.65, depth: 0.75, primaryColor: 0x15803d, blocksCamera: false },
         );
       } else {
         furniture.push(
@@ -3683,6 +3709,7 @@ function buildGeoLab(
       furniture.push(
         { id: `${buildingId}_f3_conf`, kind: 'conference_table', x: -3.4, y: fy, z: 0, rotY: 0, width: 3.6, height: 0.84, depth: 1.6, primaryColor: 0x451a03, accentColor: 0xd97706 },
         { id: `${buildingId}_f3_sofa`, kind: 'sofa', x: 0.5, y: fy, z: -4.2, rotY: 0, width: 2.6, height: 0.9, depth: 0.95, primaryColor: 0x7c2d12, accentColor: 0xd97706 },
+        { id: `${buildingId}_f3_relic`, kind: 'display_case', x: -4.6, y: fy, z: 3.8, rotY: 0, width: 2.2, height: 1.45, depth: 1.2, primaryColor: 0x5c2d0c, accentColor: 0xd97706 },
       );
     }
     if (f < floorsCount) {
@@ -3719,8 +3746,8 @@ function buildGeoLab(
     furniture,
     lights,
     ambientColor: 0xfef3c7,
-    wallColor: 0x573b26,
-    ceilingColor: 0x3b2416,
+    wallColor: 0xeadbc4,
+    ceilingColor: 0x452714,
     accentColor,
   };
 }
@@ -4585,6 +4612,347 @@ function buildZooOceanarium(
   };
 }
 
+export interface NusantaraHarmonyFloorSpec {
+  floorNumber: number;
+  code: string;
+  title: string;
+  subtitle: string;
+  accentHex: string;
+  accentColor: number;
+  floorSurface: InteriorFloorSlab['surface'];
+}
+
+export const NUSANTARA_HARMONY_FLOOR_SPECS: NusantaraHarmonyFloorSpec[] = [
+  {
+    floorNumber: 1,
+    code: '1F',
+    title: 'LOBI BHINNEKA TUNGGAL IKA',
+    subtitle: 'Gerbang Persatuan · Lambang Negara Garuda Pancasila & Gamelan',
+    accentHex: '#f59e0b',
+    accentColor: 0xf59e0b,
+    floorSurface: 'marble',
+  },
+  {
+    floorNumber: 2,
+    code: '2F',
+    title: 'MASJID AGUNG NUSANTARA · AGAMA ISLAM',
+    subtitle: 'Mihrab Lengkung · Kubah Muqarnas · Mimbar · Bedug & Saf Sajadah',
+    accentHex: '#10b981',
+    accentColor: 0x10b981,
+    floorSurface: 'carpet',
+  },
+  {
+    floorNumber: 3,
+    code: '3F',
+    title: 'GEREJA KRISTEN PROTESTAN',
+    subtitle: 'Salib Cahaya · Altar Perjamuan · Mimbar Firman · Pipa Organ & Jemaat',
+    accentHex: '#38bdf8',
+    accentColor: 0x38bdf8,
+    floorSurface: 'wood',
+  },
+  {
+    floorNumber: 4,
+    code: '4F',
+    title: 'GEREJA KATEDRAL KATOLIK',
+    subtitle: 'Altar Tabernakel · Salib Korpus · Relung Patung Kudus & Lilin Votif',
+    accentHex: '#fb7185',
+    accentColor: 0xf43f5e,
+    floorSurface: 'marble',
+  },
+  {
+    floorNumber: 5,
+    code: '5F',
+    title: 'PURA AGUNG DHARMA · AGAMA HINDU',
+    subtitle: 'Padmasana Tiga Tingkat · Candi Bentar · Tedung Bali & Dupa Suci',
+    accentHex: '#fb923c',
+    accentColor: 0xf97316,
+    floorSurface: 'tile',
+  },
+  {
+    floorNumber: 6,
+    code: '6F',
+    title: 'VIHARA BODHI · AGAMA BUDDHA',
+    subtitle: 'Takhta Teratai Emas · Stupa · Roda Dharma Berputar & Ruang Meditasi',
+    accentHex: '#facc15',
+    accentColor: 0xfacc15,
+    floorSurface: 'wood',
+  },
+  {
+    floorNumber: 7,
+    code: '7F',
+    title: 'KLENTENG AGUNG · AGAMA KONGHUCU',
+    subtitle: 'Altar Tian Merah-Emas · Tungku Hio Berasap · Lampion & Persembahan',
+    accentHex: '#ef4444',
+    accentColor: 0xef4444,
+    floorSurface: 'tile',
+  },
+  {
+    floorNumber: 8,
+    code: '8F',
+    title: 'GALERI WAYANG, BATIK & PUSAKA',
+    subtitle: 'Panggung Kelir Gunungan Berayun · Gamelan Gong · Koleksi Wastra Adat',
+    accentHex: '#2dd4bf',
+    accentColor: 0x14b8a6,
+    floorSurface: 'wood',
+  },
+  {
+    floorNumber: 9,
+    code: '9F',
+    title: 'BALAI RUMAH ADAT & MUSIK DAERAH',
+    subtitle: 'Angklung Bambu Berayun · Sasando Rote · Tifa & Diorama Adat Nusantara',
+    accentHex: '#c084fc',
+    accentColor: 0xa855f7,
+    floorSurface: 'wood',
+  },
+  {
+    floorNumber: 10,
+    code: '10F',
+    title: 'KUBAH KERUKUNAN & TERATAI ABADI',
+    subtitle: 'Kolam Teratai Bercahaya · Cincin Harmoni 6 Agama · Puncak Menara',
+    accentHex: '#fde047',
+    accentColor: 0xfde047,
+    floorSurface: 'marble',
+  },
+];
+
+function buildNusantaraHarmonyTower(
+  buildingId: string,
+  name: string,
+  accentColor: number,
+): InteriorBlueprint {
+  const minX = -12.5;
+  const maxX = 12.5;
+  const minZ = -10.5;
+  const maxZ = 10.5;
+  const FLOOR_H = 3.8;
+  const floorsCount = 10;
+
+  const walls: InteriorWallBox[] = [];
+  const floorSlabs: InteriorFloorSlab[] = [];
+  const staircases: InteriorStaircase[] = [];
+  const doors: InteriorDoorSpec[] = [makeExitDoor('exit_door', 2.6, 2.7, maxZ, 'wood', accentColor)];
+  const furniture: InteriorFurnitureProp[] = [];
+  const lights: InteriorLightSpec[] = [];
+
+  const elX = -9.6;
+  const elZ = -7.8;
+  const elW = 2.1;
+  const elD = 2.0;
+  const exitZ = -5.4;
+
+  const elevFloors: InteriorElevatorFloor[] = [];
+  const stairLaneA = { minX: 5.8, maxX: 10.0, minZ: 6.4, maxZ: 7.9 };
+  const stairLaneB = { minX: 5.8, maxX: 10.0, minZ: 4.7, maxZ: 6.2 };
+
+  for (let f = 1; f <= floorsCount; f++) {
+    const spec = NUSANTARA_HARMONY_FLOOR_SPECS[f - 1];
+    const fy = Number(((f - 1) * FLOOR_H).toFixed(2));
+    const ceilY = Number((fy + FLOOR_H).toFixed(2));
+    const tag = `nh_f${f}`;
+
+    floorSlabs.push({
+      id: `${tag}_slab`,
+      floorNumber: f,
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      y: fy,
+      ceilingY: ceilY,
+      surface: spec.floorSurface,
+    });
+
+    const wallTint =
+      f === 2 ? 0xd1fae5 : f === 3 ? 0xe0f2fe : f === 4 ? 0xffe4e6 : f === 5 ? 0xffedd5 : f === 6 ? 0xfef9c3 : f === 7 ? 0xfee2e2 : 0xf3e8d2;
+    addPerimeterBox(walls, tag, minX, maxX, minZ, maxZ, fy, ceilY, wallTint, f === 1 ? 2.6 : 0, 2.7, true, true);
+    addShaftWallsForLevel(walls, `${tag}_shaft`, elX, elZ, elW, elD, fy, ceilY);
+
+    if (f >= 2) {
+      carveFloorSlabsHole(
+        floorSlabs,
+        f,
+        elX - elW * 0.5 - 0.08,
+        elX + elW * 0.5 + 0.08,
+        elZ - elD * 0.5 - 0.08,
+        elZ + elD * 0.5 + 0.05,
+      );
+    }
+
+    elevFloors.push({
+      floorNumber: f,
+      y: fy,
+      label: `${spec.code} · ${spec.title}`,
+      exitX: elX,
+      exitZ,
+      exitYaw: Math.PI,
+    });
+
+    lights.push(
+      { x: 0, y: ceilY - 0.28, z: -5.4, color: 0xfff8e7, intensity: 8.8, distance: 26 },
+      { x: 0, y: ceilY - 0.28, z: 0.4, color: 0xfef3c7, intensity: 6.4, distance: 24 },
+      { x: -4.8, y: ceilY - 0.32, z: 2.2, color: spec.accentColor, intensity: 4.6, distance: 22 },
+      { x: 4.8, y: ceilY - 0.32, z: 2.2, color: 0xfde68a, intensity: 4.8, distance: 22 },
+    );
+
+    // Rich Theme-Specific Sacred & Cultural Furnishings per Floor (1F .. 10F)
+    if (f === 1) {
+      furniture.push(
+        { id: `${tag}_garuda`, kind: 'garuda_statue', x: 0, y: fy, z: -3.4, rotY: 0, width: 3.4, height: 3.2, depth: 2.2, primaryColor: 0xf59e0b, accentColor: 0x7c2d12 },
+        { id: `${tag}_rec`, kind: 'reception_desk', x: -5.2, y: fy, z: 2.2, rotY: 0.35, width: 2.8, height: 1.0, depth: 1.0, primaryColor: 0x5c2d0c, accentColor: 0xfbbf24 },
+        { id: `${tag}_sofa`, kind: 'sofa', x: 3.4, y: fy, z: 1.2, rotY: -Math.PI * 0.5, width: 2.4, height: 0.85, depth: 0.9, primaryColor: 0x991b1b, accentColor: 0xf59e0b },
+        { id: `${tag}_pl1`, kind: 'plant', x: -11.2, y: fy, z: 8.8, rotY: 0, width: 0.75, height: 1.7, depth: 0.75, primaryColor: 0x15803d, blocksCamera: false },
+        { id: `${tag}_pl2`, kind: 'plant', x: 4.2, y: fy, z: -8.6, rotY: 0, width: 0.75, height: 1.7, depth: 0.75, primaryColor: 0x15803d, blocksCamera: false },
+      );
+    } else if (f === 2) {
+      // 2F Masjid Agung Nusantara · Agama Islam
+      furniture.push(
+        { id: `${tag}_mihrab`, kind: 'islamic_mihrab', x: 0, y: fy, z: -7.6, rotY: 0, width: 5.2, height: 3.45, depth: 2.2, primaryColor: 0x059669, accentColor: 0xfbbf24 },
+        { id: `${tag}_rug1`, kind: 'prayer_rug_row', x: 0, y: fy, z: -3.5, rotY: 0, width: 7.4, height: 0.04, depth: 1.85, primaryColor: 0x047857, accentColor: 0xfde047 },
+        { id: `${tag}_rug2`, kind: 'prayer_rug_row', x: 0, y: fy, z: -0.7, rotY: 0, width: 7.4, height: 0.04, depth: 1.85, primaryColor: 0x065f46, accentColor: 0xfde047 },
+        { id: `${tag}_rug3`, kind: 'prayer_rug_row', x: 0, y: fy, z: 2.1, rotY: 0, width: 7.4, height: 0.04, depth: 1.85, primaryColor: 0x047857, accentColor: 0xfde047 },
+        { id: `${tag}_quran`, kind: 'shelf_rack', x: 4.6, y: fy, z: -8.2, rotY: 0, width: 2.2, height: 1.85, depth: 0.75, primaryColor: 0x5c2d0c, accentColor: 0xfbbf24 },
+      );
+    } else if (f === 3) {
+      // 3F Gereja Kristen Protestan
+      furniture.push(
+        { id: `${tag}_altar`, kind: 'protestant_altar', x: 0, y: fy, z: -7.5, rotY: 0, width: 5.4, height: 3.35, depth: 2.2, primaryColor: 0xf8fafc, accentColor: 0x0284c7 },
+        { id: `${tag}_pew_l1`, kind: 'church_pew', x: -3.1, y: fy, z: -3.4, rotY: 0, width: 3.3, height: 0.92, depth: 0.9, primaryColor: 0x7c2d12, accentColor: 0x38bdf8 },
+        { id: `${tag}_pew_r1`, kind: 'church_pew', x: 3.1, y: fy, z: -3.4, rotY: 0, width: 3.3, height: 0.92, depth: 0.9, primaryColor: 0x7c2d12, accentColor: 0x38bdf8 },
+        { id: `${tag}_pew_l2`, kind: 'church_pew', x: -3.1, y: fy, z: -0.4, rotY: 0, width: 3.3, height: 0.92, depth: 0.9, primaryColor: 0x7c2d12, accentColor: 0x38bdf8 },
+        { id: `${tag}_pew_r2`, kind: 'church_pew', x: 3.1, y: fy, z: -0.4, rotY: 0, width: 3.3, height: 0.92, depth: 0.9, primaryColor: 0x7c2d12, accentColor: 0x38bdf8 },
+        { id: `${tag}_pew_l3`, kind: 'church_pew', x: -3.1, y: fy, z: 2.5, rotY: 0, width: 3.3, height: 0.92, depth: 0.9, primaryColor: 0x7c2d12, accentColor: 0x38bdf8 },
+        { id: `${tag}_pew_r3`, kind: 'church_pew', x: 3.1, y: fy, z: 2.5, rotY: 0, width: 3.3, height: 0.92, depth: 0.9, primaryColor: 0x7c2d12, accentColor: 0x38bdf8 },
+      );
+    } else if (f === 4) {
+      // 4F Gereja Katedral Katolik
+      furniture.push(
+        { id: `${tag}_sanctuary`, kind: 'catholic_sanctuary', x: 0, y: fy, z: -7.5, rotY: 0, width: 5.6, height: 3.45, depth: 2.3, primaryColor: 0xe11d48, accentColor: 0xfbbf24 },
+        { id: `${tag}_pew_l1`, kind: 'church_pew', x: -3.1, y: fy, z: -3.2, rotY: 0, width: 3.3, height: 0.92, depth: 0.9, primaryColor: 0x5c2d0c, accentColor: 0xfde047 },
+        { id: `${tag}_pew_r1`, kind: 'church_pew', x: 3.1, y: fy, z: -3.2, rotY: 0, width: 3.3, height: 0.92, depth: 0.9, primaryColor: 0x5c2d0c, accentColor: 0xfde047 },
+        { id: `${tag}_pew_l2`, kind: 'church_pew', x: -3.1, y: fy, z: -0.2, rotY: 0, width: 3.3, height: 0.92, depth: 0.9, primaryColor: 0x5c2d0c, accentColor: 0xfde047 },
+        { id: `${tag}_pew_r2`, kind: 'church_pew', x: 3.1, y: fy, z: -0.2, rotY: 0, width: 3.3, height: 0.92, depth: 0.9, primaryColor: 0x5c2d0c, accentColor: 0xfde047 },
+        { id: `${tag}_pew_l3`, kind: 'church_pew', x: -3.1, y: fy, z: 2.6, rotY: 0, width: 3.3, height: 0.92, depth: 0.9, primaryColor: 0x5c2d0c, accentColor: 0xfde047 },
+        { id: `${tag}_pew_r3`, kind: 'church_pew', x: 3.1, y: fy, z: 2.6, rotY: 0, width: 3.3, height: 0.92, depth: 0.9, primaryColor: 0x5c2d0c, accentColor: 0xfde047 },
+      );
+    } else if (f === 5) {
+      // 5F Pura Agung Dharma · Agama Hindu
+      furniture.push(
+        { id: `${tag}_padma`, kind: 'hindu_padmasana', x: 0, y: fy, z: -6.8, rotY: 0, width: 5.0, height: 3.45, depth: 2.8, primaryColor: 0xd6c39e, accentColor: 0xf97316 },
+        { id: `${tag}_mat_l`, kind: 'prayer_rug_row', x: -2.8, y: fy, z: -1.4, rotY: 0, width: 3.4, height: 0.04, depth: 2.4, primaryColor: 0xf97316, accentColor: 0xfef3c7 },
+        { id: `${tag}_mat_r`, kind: 'prayer_rug_row', x: 2.8, y: fy, z: -1.4, rotY: 0, width: 3.4, height: 0.04, depth: 2.4, primaryColor: 0xea580c, accentColor: 0xfef3c7 },
+        { id: `${tag}_pl1`, kind: 'plant', x: -6.2, y: fy, z: -8.2, rotY: 0, width: 0.8, height: 1.85, depth: 0.8, primaryColor: 0x15803d, blocksCamera: false },
+        { id: `${tag}_pl2`, kind: 'plant', x: 4.8, y: fy, z: -8.2, rotY: 0, width: 0.8, height: 1.85, depth: 0.8, primaryColor: 0x15803d, blocksCamera: false },
+      );
+    } else if (f === 6) {
+      // 6F Vihara Bodhi · Agama Buddha
+      furniture.push(
+        { id: `${tag}_buddha`, kind: 'buddha_lotus_altar', x: 0, y: fy, z: -7.1, rotY: 0, width: 5.2, height: 3.4, depth: 2.5, primaryColor: 0xfacc15, accentColor: 0x991b1b },
+        { id: `${tag}_med1`, kind: 'prayer_rug_row', x: -2.6, y: fy, z: -1.8, rotY: 0, width: 3.2, height: 0.04, depth: 1.8, primaryColor: 0xd97706, accentColor: 0xfef08a },
+        { id: `${tag}_med2`, kind: 'prayer_rug_row', x: 2.6, y: fy, z: -1.8, rotY: 0, width: 3.2, height: 0.04, depth: 1.8, primaryColor: 0xd97706, accentColor: 0xfef08a },
+        { id: `${tag}_med3`, kind: 'prayer_rug_row', x: -2.6, y: fy, z: 1.4, rotY: 0, width: 3.2, height: 0.04, depth: 1.8, primaryColor: 0xb45309, accentColor: 0xfef08a },
+        { id: `${tag}_med4`, kind: 'prayer_rug_row', x: 2.6, y: fy, z: 1.4, rotY: 0, width: 3.2, height: 0.04, depth: 1.8, primaryColor: 0xb45309, accentColor: 0xfef08a },
+        { id: `${tag}_tripitaka`, kind: 'shelf_rack', x: 4.8, y: fy, z: -8.2, rotY: 0, width: 2.2, height: 1.85, depth: 0.72, primaryColor: 0x7c2d12, accentColor: 0xfacc15 },
+      );
+    } else if (f === 7) {
+      // 7F Klenteng Agung · Agama Konghucu
+      furniture.push(
+        { id: `${tag}_klenteng`, kind: 'konghucu_altar', x: 0, y: fy, z: -7.1, rotY: 0, width: 5.4, height: 3.4, depth: 2.5, primaryColor: 0xdc2626, accentColor: 0xfbbf24 },
+        { id: `${tag}_off1`, kind: 'coffee_table', x: -3.1, y: fy, z: -1.8, rotY: 0, width: 2.1, height: 0.65, depth: 1.1, primaryColor: 0x991b1b, accentColor: 0xfbbf24 },
+        { id: `${tag}_off2`, kind: 'coffee_table', x: 3.1, y: fy, z: -1.8, rotY: 0, width: 2.1, height: 0.65, depth: 1.1, primaryColor: 0x991b1b, accentColor: 0xfbbf24 },
+        { id: `${tag}_sofa`, kind: 'sofa', x: 0, y: fy, z: 2.2, rotY: Math.PI, width: 2.8, height: 0.85, depth: 0.9, primaryColor: 0x7f1d1d, accentColor: 0xfbbf24 },
+      );
+    } else if (f === 8) {
+      // 8F Galeri Wayang, Batik & Pusaka Nusantara
+      furniture.push(
+        { id: `${tag}_wayang`, kind: 'wayang_stage', x: 0, y: fy, z: -6.4, rotY: 0, width: 5.6, height: 3.15, depth: 2.3, primaryColor: 0x5c2d0c, accentColor: 0xfbbf24 },
+        { id: `${tag}_batik1`, kind: 'clothing_rack', x: -5.8, y: fy, z: -1.6, rotY: Math.PI * 0.5, width: 2.4, height: 1.85, depth: 0.8, primaryColor: 0x7c2d12, accentColor: 0x14b8a6 },
+        { id: `${tag}_batik2`, kind: 'clothing_rack', x: -5.8, y: fy, z: 2.0, rotY: Math.PI * 0.5, width: 2.4, height: 1.85, depth: 0.8, primaryColor: 0x991b1b, accentColor: 0xf59e0b },
+        { id: `${tag}_pusaka`, kind: 'display_case', x: 3.6, y: fy, z: -1.2, rotY: 0, width: 2.6, height: 1.5, depth: 1.3, primaryColor: 0x451a03, accentColor: 0xfbbf24 },
+      );
+    } else if (f === 9) {
+      // 9F Balai Rumah Adat & Musik Daerah
+      furniture.push(
+        { id: `${tag}_musik`, kind: 'nusantara_music_set', x: 0, y: fy, z: -6.0, rotY: 0, width: 5.4, height: 2.95, depth: 2.2, primaryColor: 0x92400e, accentColor: 0xc084fc },
+        { id: `${tag}_diorama1`, kind: 'display_case', x: -4.8, y: fy, z: -1.2, rotY: 0, width: 2.8, height: 1.5, depth: 1.4, primaryColor: 0x5c2d0c, accentColor: 0xf59e0b },
+        { id: `${tag}_diorama2`, kind: 'display_case', x: 3.2, y: fy, z: -1.2, rotY: 0, width: 2.8, height: 1.5, depth: 1.4, primaryColor: 0x5c2d0c, accentColor: 0x38bdf8 },
+        { id: `${tag}_table`, kind: 'dining_table', x: -1.2, y: fy, z: 2.6, rotY: 0, width: 3.0, height: 0.82, depth: 1.1, primaryColor: 0x78350f, accentColor: 0xfbbf24 },
+      );
+    } else {
+      // 10F Kubah Kerukunan & Teratai Abadi
+      furniture.push(
+        { id: `${tag}_pool`, kind: 'harmony_lotus_pool', x: 0, y: fy, z: -2.2, rotY: 0, width: 5.0, height: 2.6, depth: 5.0, primaryColor: 0xfde047, accentColor: 0x38bdf8 },
+        { id: `${tag}_sofa_w`, kind: 'sofa', x: -6.2, y: fy, z: -2.2, rotY: Math.PI * 0.5, width: 2.6, height: 0.85, depth: 0.9, primaryColor: 0x7c2d12, accentColor: 0xfde047 },
+        { id: `${tag}_sofa_e`, kind: 'sofa', x: 5.2, y: fy, z: -2.2, rotY: -Math.PI * 0.5, width: 2.6, height: 0.85, depth: 0.9, primaryColor: 0x7c2d12, accentColor: 0xfde047 },
+        { id: `${tag}_pl1`, kind: 'plant', x: -6.6, y: fy, z: -8.2, rotY: 0, width: 0.8, height: 1.85, depth: 0.8, primaryColor: 0x15803d, blocksCamera: false },
+        { id: `${tag}_pl2`, kind: 'plant', x: 4.8, y: fy, z: -8.2, rotY: 0, width: 0.8, height: 1.85, depth: 0.8, primaryColor: 0x15803d, blocksCamera: false },
+      );
+    }
+
+    // Continuous Alternating Switchback Stairs: 1F <-> 2F <-> ... <-> 10F
+    if (f < floorsCount) {
+      const useA = f % 2 === 1;
+      const lane = useA ? stairLaneA : stairLaneB;
+      const nextY = ceilY;
+      carveFloorSlabsHole(floorSlabs, f + 1, lane.minX, lane.maxX, lane.minZ, lane.maxZ);
+      staircases.push({
+        id: `nh_st_${f}_${f + 1}`,
+        fromFloor: f,
+        toFloor: f + 1,
+        minX: lane.minX,
+        maxX: lane.maxX,
+        minZ: lane.minZ,
+        maxZ: lane.maxZ,
+        yStart: fy,
+        yEnd: nextY,
+        axis: 'x',
+        direction: useA ? 1 : -1,
+      });
+
+      const rTag = `nh_rail_${f}`;
+      walls.push(
+        { id: `${rTag}_n`, minX: lane.minX - 0.08, maxX: lane.maxX + 0.08, minY: nextY, maxY: nextY + 1.0, minZ: lane.minZ - 0.1, maxZ: lane.minZ + 0.04, color: 0x92400e, kind: 'railing', blocksCamera: false },
+        { id: `${rTag}_s`, minX: lane.minX - 0.08, maxX: lane.maxX + 0.08, minY: nextY, maxY: nextY + 1.0, minZ: lane.maxZ - 0.04, maxZ: lane.maxZ + 0.1, color: 0x92400e, kind: 'railing', blocksCamera: false },
+      );
+      if (useA) {
+        walls.push({ id: `${rTag}_w`, minX: lane.minX - 0.1, maxX: lane.minX + 0.04, minY: nextY, maxY: nextY + 1.0, minZ: lane.minZ, maxZ: lane.maxZ, color: 0x92400e, kind: 'railing', blocksCamera: false });
+      } else {
+        walls.push({ id: `${rTag}_e`, minX: lane.maxX - 0.04, maxX: lane.maxX + 0.1, minY: nextY, maxY: nextY + 1.0, minZ: lane.minZ, maxZ: lane.maxZ, color: 0x92400e, kind: 'railing', blocksCamera: false });
+      }
+    }
+  }
+
+  return {
+    id: `int_${buildingId}`,
+    buildingId,
+    name,
+    category: 'business',
+    subtype: 'nusantara_harmony',
+    floorsCount,
+    bounds: { minX, maxX, minZ, maxZ },
+    spawn: { x: 0, y: 0, z: 8.2, yaw: 0 },
+    floorSlabs,
+    staircases,
+    elevators: [
+      {
+        id: 'bldg_elev',
+        x: elX,
+        z: elZ,
+        width: elW,
+        depth: elD,
+        floors: elevFloors,
+      },
+    ],
+    walls,
+    doors,
+    furniture,
+    lights,
+    ambientColor: 0xfff8e7,
+    wallColor: 0xf6ebd8,
+    ceilingColor: 0x7c4a26,
+    accentColor,
+  };
+}
+
 interface BasementAndElevLayout {
   baseMinX: number;
   baseMaxX: number;
@@ -4802,6 +5170,7 @@ function getBasementAndElevLayout(bp: InteriorBlueprint): BasementAndElevLayout 
         stairLaneB: { minX: 2.8, maxX: 6.5, minZ: 2.6, maxZ: 4.0 },
       };
     case 'zoo_oceanarium':
+    case 'nusantara_harmony':
       return {
         baseMinX: bounds.minX,
         baseMaxX: bounds.maxX,
@@ -4834,8 +5203,8 @@ function addShaftWallsForLevel(
 }
 
 function attachBasementsAndUniversalElevator(bp: InteriorBlueprint): InteriorBlueprint {
-  if (bp.subtype === 'zoo_oceanarium') {
-    // Oceanarium already includes 12-stop elevator (B10..2F) and 10 deep-sea exhibition levels instead of car parking
+  if (bp.subtype === 'zoo_oceanarium' || bp.subtype === 'geo_lab' || bp.subtype === 'nusantara_harmony') {
+    // Oceanarium has 10-level seabed + 12-stop lift; Geo_Lab has ZERO elevators; Nusantara Harmony sits at -340m with 10 cultural/religious floors
     return bp;
   }
   const cfg = getBasementAndElevLayout(bp);
@@ -5381,6 +5750,9 @@ export function createInteriorBlueprintForEntrance(
     case 'space_station':
       bp = buildSpaceStation(buildingId, name, accentColor);
       break;
+    case 'nusantara_harmony':
+      bp = buildNusantaraHarmonyTower(buildingId, name, accentColor);
+      break;
   }
   return attachBasementsAndUniversalElevator(bp);
 }
@@ -5407,4 +5779,5 @@ export const ALL_BUILDING_SUBTYPES: BuildingSubtype[] = [
   'geo_lab',
   'aqua_palace',
   'space_station',
+  'nusantara_harmony',
 ];

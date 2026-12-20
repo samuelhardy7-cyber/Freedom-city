@@ -1046,6 +1046,11 @@ export function createInitialVehicles(layout: CityLayout = CITY_LAYOUT): Vehicle
   addPlayerVehicle('veh_c2_yacht', 'yacht', 222.0, 34.0, Math.PI * 0.55, 0x1e3a8a);
   addPlayerVehicle('veh_c2_submarine', 'submarine', 194.0, 48.0, Math.PI * 0.4, 0xf59e0b);
   addPlayerVehicle('veh_island_speedboat', 'speedboat', 110.5, 141.0, Math.PI * 0.5, 0x14b8a6);
+  addPlayerVehicle('veh_bali_speedboat', 'speedboat', 260.0, 495.0, Math.PI * 0.5, 0xf59e0b);
+  addPlayerVehicle('veh_sahara_speedboat', 'speedboat', -294.5, 410.0, -Math.PI * 0.5, 0xd97706);
+  addPlayerVehicle('veh_sahara_offroad', 'offroad', -347.0, 412.5, Math.PI * 0.5, 0xeab308);
+  addPlayerVehicle('veh_arctic_speedboat', 'speedboat', 165.0, -390.0, Math.PI, 0x38bdf8);
+  addPlayerVehicle('veh_arctic_offroad', 'offroad', 158.0, -427.0, 0, 0xef4444);
 
   // Traditional Rural Chinese Village Carriages, Rickshaws & Carts across Hub & 7 City Outposts (Y = -168m)
   for (const r of UNDERGROUND_CITY_ROVER_SPAWNS) {

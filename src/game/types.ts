@@ -1127,7 +1127,7 @@ export interface HudSnapshot {
   playerMode: PlayerControlMode;
   currentVehicleKind: VehicleKind | null;
   currentVehicleLabel: string | null;
-  worldRealm?: 'surface' | 'underground' | 'underwater' | 'space' | 'earth_core' | 'solomon_temple';
+  worldRealm?: 'surface' | 'underground' | 'underwater' | 'space' | 'earth_core' | 'solomon_temple' | 'bible_archive';
   activeRocketFlight?: {
     direction: 'launch' | 'return';
     altitudeM: number;

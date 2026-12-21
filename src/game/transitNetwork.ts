@@ -27,6 +27,10 @@ import {
   clampSolomonTempleCamera,
   isInsideSolomonTemple,
 } from './solomonTemple.ts';
+import {
+  clampBibleArchiveCamera,
+  isInsideBibleArchive,
+} from './bibleArchive.ts';
 
 export type RailMode = 'mrt' | 'lrt' | 'train';
 
@@ -1388,7 +1392,7 @@ export function getLrtStationPlatformGroundAt(
 
 export function isInsideDrySubterraneanSpace(x: number, y: number, z: number): boolean {
   if (y > 0.45) return false;
-  if (isInsideSolomonTemple(x, y, z)) return true;
+  if (isInsideBibleArchive(x, y, z) || isInsideSolomonTemple(x, y, z)) return true;
   // 1. Inside any road tunnel ramp or covered expressway tube
   for (let i = 0; i < ROAD_TUNNELS.length; i++) {
     const t = ROAD_TUNNELS[i];
@@ -1594,7 +1598,12 @@ export function clampTunnelCamera(
     }
   }
 
-  // Clamp inside subterranean Bait Allah Zaman Salomo first when <= -290m
+  // Clamp inside subterranean Level 2 Balai Kisah & Artefak Alkitab first when <= -370m
+  if (oy <= -370 && isInsideBibleArchive(ox, oy, oz)) {
+    return clampBibleArchiveCamera(ox, oy, oz, tx, ty, tz);
+  }
+
+  // Clamp inside subterranean Bait Allah Zaman Salomo when <= -290m
   if (oy <= -290 && isInsideSolomonTemple(ox, oy, oz)) {
     return clampSolomonTempleCamera(ox, oy, oz, tx, ty, tz);
   }

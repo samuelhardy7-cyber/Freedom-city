@@ -5,6 +5,7 @@ import {
   HISTORICAL_STATIONS,
   SACRED_ROMAN_ISLAND,
 } from './sacredRomanIslands';
+import { buildSacredRomanAdditionsRig } from './sacredRomanAdditionsMesh';
 import type { PolarDesertIslandRig } from './polarDesertMesh';
 
 type TrackGeoFn = <T extends THREE.BufferGeometry>(g: T) => T;
@@ -1847,6 +1848,8 @@ export function buildSacredRomanIslandRig(
       Math.hypot(tx - isl.makamPos.x, tz - isl.makamPos.z) < 10.5 ||
       Math.hypot(tx - isl.golgotaPos.x, tz - isl.golgotaPos.z) < 9.5 ||
       Math.hypot(tx - isl.zaitunPos.x, tz - isl.zaitunPos.z) < 8.5 ||
+      Math.hypot(tx - isl.armorOfGodPos.x, tz - isl.armorOfGodPos.z) < 12.2 ||
+      Math.hypot(tx - isl.amphitheaterPos.x, tz - isl.amphitheaterPos.z) < 15.8 ||
       (tx > isl.cx + 26 && Math.abs(tz - isl.cz) < 8.5)
     ) {
       continue;
@@ -2074,11 +2077,16 @@ export function buildSacredRomanIslandRig(
     doves.push({ pivot: dp, wingL, wingR, phase: i * 1.57, radius: 14 + i * 4.5 });
   }
 
+  // Attach Armor of God hero monument & Roman Amphitheater construction site
+  const additionsRig = buildSacredRomanAdditionsRig(trackGeo, trackMat);
+  group.add(additionsRig.group);
+
   return {
     group,
     update: (elapsed, activeOnSurface = true) => {
       group.visible = activeOnSurface;
       if (!activeOnSurface) return;
+      additionsRig.update(elapsed);
 
       starPivot.rotation.y = elapsed * 0.48;
       tersoriumPivot.rotation.y = elapsed * 0.55;
@@ -2146,6 +2154,7 @@ export function buildSacredRomanIslandRig(
       }
     },
     dispose: () => {
+      additionsRig.dispose();
       disposableTextures.forEach((t) => t.dispose());
     },
   };

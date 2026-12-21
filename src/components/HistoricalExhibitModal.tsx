@@ -23,7 +23,7 @@ interface HistoricalExhibitModalProps {
 }
 
 const STATION_HERO_IMAGES: Record<
-  Exclude<HistoricalStationId, 'roman_tersorium'>,
+  Exclude<HistoricalStationId, 'roman_tersorium' | 'armor_of_god' | 'roman_amphitheater'>,
   { src: string; alt: string; caption: string }
 > = {
   betlehem: {
@@ -63,6 +63,46 @@ const STATION_HERO_IMAGES: Record<
       'Makam batu kapur di taman tenang dengan batu penutup bundar (golal) terguling di dalam rel batu, pergola kayu, dan bunga lili putih.',
   },
 };
+
+const ARMOR_OF_GOD_IMG = {
+  src: '/assets/aistudio/Perlengkapan_Senjata_Allah_di_Fajar_Dramatis_e943dbfb.png',
+  alt: 'Infografis Perlengkapan Senjata Allah berdasarkan Efesus 6:10–17',
+  caption:
+    'Perlengkapan Senjata Allah (Efesus 6:10–17): Ketopong Keselamatan, Baju Zirah Kebenaran, Ikat Pinggang Kebenaran, Perisai Iman, Pedang Roh, dan Kasut Siap Memberitakan Injil.',
+} as const;
+
+const ARMOR_PARTS = [
+  { name: 'Ketopong Keselamatan', desc: 'Melindungi pikiran kita dengan keyakinan bahwa kita diselamatkan oleh Yesus Kristus.' },
+  { name: 'Baju Zirah Kebenaran', desc: 'Menjaga hati dan pikiran kita tetap hidup dalam kebenaran.' },
+  { name: 'Ikat Pinggang Kebenaran', desc: 'Menjaga hidup kita tertib, jujur, dan menaati Firman Tuhan.' },
+  { name: 'Perisai Iman', desc: 'Memadamkan semua panah api dari si jahat, seperti keraguan, takut, dan godaan.' },
+  { name: 'Pedang Roh', desc: 'Yaitu Firman Allah. Senjata untuk melawan segala pencobaan.' },
+  { name: 'Kasut Siap Memberitakan Injil', desc: 'Membuat kita selalu siap berjalan dan memberitakan kabar baik tentang Yesus Kristus.' },
+] as const;
+
+const AMPHITHEATER_GALLERY = [
+  {
+    src: '/assets/aistudio/Pembangunan_Amfiteater_Romawi_Kuno_9cf59eba.png',
+    label: 'Konstruksi Amfiteater',
+    alt: 'Pembangunan amfiteater Romawi kuno dengan derek roda kayu dan perancah',
+    caption:
+      'Arsitek Romawi mengawasi pembangunan amfiteater batu kapur bertingkat dengan perancah kayu, gerobak lembu pengangkut batu, pemahat batu, dan derek roda kayu raksasa (polyspaston).',
+  },
+  {
+    src: '/assets/aistudio/Kota_Romawi_Kuno_Sedang_Dibangun_7c6328a2.png',
+    label: 'Panorama Kota Romawi',
+    alt: 'Panorama kota Romawi kuno yang sedang dibangun lengkap dengan akuaduk dan jembatan batu',
+    caption:
+      'Pemandangan luas kota Romawi kuno di tepi sungai dengan jembatan batu lengkung, deretan akuaduk, kuil bukit, dan amfiteater megah yang sedang dibangun.',
+  },
+  {
+    src: '/assets/aistudio/Pembangunan_Amfiteater_Romawi_Kuno__1__1f7ceb2b.png',
+    label: 'Derek Roda & Pekerja',
+    alt: 'Pekerja menarik balok batu dan derek roda kayu di proyek amfiteater Romawi',
+    caption:
+      'Pekerja mengangkut balok batu travertine memakai kereta luncur kayu (traha), sementara derek roda kayu mengangkat batu ke atas rangka lengkung kayu (armatura).',
+  },
+] as const;
 
 const ANIMATION_STEPS = [
   {
@@ -274,10 +314,12 @@ export const HistoricalExhibitModal: FC<HistoricalExhibitModalProps> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<'gallery' | 'animation' | 'info'>('gallery');
+  const [amphiIdx, setAmphiIdx] = useState(0);
   const [zoomedImg, setZoomedImg] = useState<{ src: string; alt: string; caption: string } | null>(null);
 
   useEffect(() => {
     setTab('gallery');
+    setAmphiIdx(0);
     setZoomedImg(null);
   }, [station.id]);
 
@@ -301,9 +343,12 @@ export const HistoricalExhibitModal: FC<HistoricalExhibitModalProps> = ({
   const nextStation = HISTORICAL_STATIONS[(idx + 1) % HISTORICAL_STATIONS.length];
   const visitedCount = new Set([...visitedIds, station.id]).size;
   const isTersorium = station.diagramKind === 'tersorium';
-  const stationHero = !isTersorium
-    ? STATION_HERO_IMAGES[station.id as Exclude<HistoricalStationId, 'roman_tersorium'>]
-    : null;
+  const isArmor = station.diagramKind === 'armor';
+  const isAmphitheater = station.diagramKind === 'amphitheater';
+  const stationHero =
+    !isTersorium && !isArmor && !isAmphitheater
+      ? STATION_HERO_IMAGES[station.id as Exclude<HistoricalStationId, 'roman_tersorium' | 'armor_of_god' | 'roman_amphitheater'>]
+      : null;
 
   return (
     <div
@@ -455,7 +500,90 @@ export const HistoricalExhibitModal: FC<HistoricalExhibitModalProps> = ({
 
           {isTersorium && tab === 'animation' && <TersoriumAnimatedExplainer />}
 
-          {(!isTersorium || tab === 'info') && (
+          {isArmor && (
+            <>
+              <button
+                type="button"
+                onClick={() => setZoomedImg(ARMOR_OF_GOD_IMG)}
+                className="group relative block w-full overflow-hidden rounded-xl border border-amber-500/40 bg-slate-950 text-left hover:border-amber-400 cursor-pointer"
+              >
+                <img
+                  src={ARMOR_OF_GOD_IMG.src}
+                  alt={ARMOR_OF_GOD_IMG.alt}
+                  referrerPolicy="no-referrer"
+                  className="aspect-video w-full object-contain bg-slate-950"
+                />
+                <div className="flex items-center justify-between gap-2 bg-slate-950/90 px-3 py-1.5 text-[11px] text-amber-200">
+                  <span>Klik untuk memperbesar gambar penuh · Efesus 6:10–17</span>
+                  <ZoomIn className="h-3.5 w-3.5 shrink-0" />
+                </div>
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                {ARMOR_PARTS.map((part) => (
+                  <div key={part.name} className="rounded-lg border border-slate-700/80 bg-slate-900/90 p-2.5">
+                    <div className="text-[11px] font-bold text-amber-300">{part.name}</div>
+                    <p className="mt-0.5 text-[10.5px] leading-snug text-slate-300">{part.desc}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="text-[11px] text-slate-400">
+                Rujukan: <span className="font-medium text-slate-200">{station.reference}</span>
+              </div>
+            </>
+          )}
+
+          {isAmphitheater && (
+            <>
+              <button
+                type="button"
+                onClick={() => setZoomedImg(AMPHITHEATER_GALLERY[amphiIdx])}
+                className="group relative block w-full overflow-hidden rounded-xl border border-amber-500/40 bg-slate-950 text-left hover:border-amber-400 cursor-pointer"
+              >
+                <img
+                  src={AMPHITHEATER_GALLERY[amphiIdx].src}
+                  alt={AMPHITHEATER_GALLERY[amphiIdx].alt}
+                  referrerPolicy="no-referrer"
+                  className="aspect-video w-full object-cover"
+                />
+                <div className="flex items-center justify-between gap-2 bg-slate-950/90 px-3 py-1.5 text-[11px] text-slate-200">
+                  <span className="truncate">{AMPHITHEATER_GALLERY[amphiIdx].caption}</span>
+                  <ZoomIn className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                </div>
+              </button>
+              <div className="grid grid-cols-3 gap-2">
+                {AMPHITHEATER_GALLERY.map((item, gIdx) => (
+                  <button
+                    key={item.src}
+                    type="button"
+                    onClick={() => setAmphiIdx(gIdx)}
+                    className={`overflow-hidden rounded-lg border text-left transition cursor-pointer ${
+                      gIdx === amphiIdx
+                        ? 'border-amber-400 bg-amber-500/15'
+                        : 'border-slate-700/80 bg-slate-900 hover:border-slate-500'
+                    }`}
+                  >
+                    <img
+                      src={item.src}
+                      alt={item.alt}
+                      referrerPolicy="no-referrer"
+                      className="aspect-video w-full object-cover"
+                    />
+                    <div className="px-2 py-1 text-[10.5px] font-semibold text-slate-200 truncate">{item.label}</div>
+                  </button>
+                ))}
+              </div>
+              <div className="rounded-xl border border-slate-700/80 bg-slate-900/90 p-3">
+                <p className="text-[12px] leading-relaxed text-slate-200">{station.summary}</p>
+                <ul className="mt-2 space-y-1 text-[11px] leading-snug text-slate-300 list-disc pl-4">
+                  {station.highlights.map((h, i) => (
+                    <li key={i}>{h}</li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          )}
+
+          {(!isTersorium && !isArmor && !isAmphitheater || (isTersorium && tab === 'info')) && (
             <>
               {stationHero && (
                 <button

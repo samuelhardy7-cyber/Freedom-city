@@ -208,6 +208,7 @@ export function isInsideSolomonTemple(x: number, y: number, z: number): boolean 
   const b = SOLOMON_TEMPLE_BOUNDS;
   return (
     y <= -290 &&
+    y > -370 &&
     x >= b.minX - 18 &&
     x <= b.maxX + 18 &&
     z >= b.minZ - 18 &&
@@ -350,6 +351,9 @@ export function resolveSolomonTempleCollision(
     pushOutCircle(colX, -434.2, 0.85);
     pushOutCircle(colX, -415.8, 0.85);
   }
+
+  // Monumental NE Spiral Pillar Staircase leading down to Balai Kisah & Artefak Alkitab
+  pushOutCircle(-327.0, -437.8, 2.15);
 
   // Ark of the Covenant altar pedestal in Holy of Holies
   const pushOutBox = (bx0: number, bx1: number, bz0: number, bz1: number) => {

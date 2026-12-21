@@ -124,19 +124,21 @@ test('Sacred Roman Island terrain, pier, Jordan pool, Golgotha ridge, and Tersor
   assert.match(getDistrictAt(isl.tersoriumPos.x, isl.tersoriumPos.z).name, /Tersorium|Romawi/i);
 });
 
-test('all 7 historical stations are well-structured, dry, free of colliders, and discoverable via proximity search', () => {
-  assert.equal(HISTORICAL_STATIONS.length, 7);
+test('all 9 historical stations are well-structured, dry, free of colliders, and discoverable via proximity search', () => {
+  assert.equal(HISTORICAL_STATIONS.length, 9);
   const orders = HISTORICAL_STATIONS.map((s) => s.order);
-  assert.deepEqual(orders, [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(orders, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
 
   const ids = new Set(HISTORICAL_STATIONS.map((s) => s.id));
-  assert.equal(ids.size, 7);
+  assert.equal(ids.size, 9);
   assert.ok(ids.has('roman_tersorium'));
+  assert.ok(ids.has('armor_of_god'));
+  assert.ok(ids.has('roman_amphitheater'));
 
   const jesusStations = HISTORICAL_STATIONS.filter((s) => s.category === 'perjalanan_yesus');
   const romanStations = HISTORICAL_STATIONS.filter((s) => s.category === 'sejarah_romawi');
-  assert.equal(jesusStations.length, 6);
-  assert.equal(romanStations.length, 1);
+  assert.equal(jesusStations.length, 7);
+  assert.equal(romanStations.length, 2);
 
   const colliders = getSacredRomanIslandColliders();
   assert.ok(colliders.length >= 6);

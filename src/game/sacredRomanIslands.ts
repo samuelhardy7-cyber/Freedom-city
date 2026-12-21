@@ -12,7 +12,9 @@ export type SacredRomanZone =
   | 'perjamuan'
   | 'golgota'
   | 'makam_kosong'
-  | 'roman_tersorium';
+  | 'roman_tersorium'
+  | 'armor_of_god'
+  | 'roman_amphitheater';
 
 export interface SacredRomanTerrainHit {
   onIsland: boolean;
@@ -33,7 +35,9 @@ export type HistoricalStationId =
   | 'perjamuan'
   | 'golgota'
   | 'makam_kosong'
-  | 'roman_tersorium';
+  | 'roman_tersorium'
+  | 'armor_of_god'
+  | 'roman_amphitheater';
 
 export interface HistoricalStationSpec {
   id: HistoricalStationId;
@@ -56,7 +60,9 @@ export interface HistoricalStationSpec {
     | 'chalice'
     | 'cross'
     | 'tomb'
-    | 'tersorium';
+    | 'tersorium'
+    | 'armor'
+    | 'amphitheater';
 }
 
 /**
@@ -89,6 +95,8 @@ export const SACRED_ROMAN_ISLAND = {
   golgotaPos: { x: -393, z: -418, height: 12.6 },
   makamPos: { x: -383, z: -391 },
   tersoriumPos: { x: -332, z: -395 },
+  armorOfGodPos: { x: -356, z: -384 },
+  amphitheaterPos: { x: -319, z: -449 },
 } as const;
 
 export const HISTORICAL_STATIONS: HistoricalStationSpec[] = [
@@ -240,6 +248,52 @@ export const HISTORICAL_STATIONS: HistoricalStationSpec[] = [
     accentHex: '#e11d48',
     diagramKind: 'tersorium',
   },
+  {
+    id: 'armor_of_god',
+    order: 8,
+    title: 'Perlengkapan Senjata Allah',
+    subtitle: 'Baju Zirah Kebenaran, Perisai Iman & Pedang Roh',
+    eraLabel: 'sekitar 60–62 M · Surat Rasul Paulus',
+    category: 'perjalanan_yesus',
+    plaqueX: -356.0,
+    plaqueZ: -391.2,
+    plaqueYaw: Math.PI,
+    reference: 'Efesus 6:10–17',
+    summary:
+      'Monumen ksatria Romawi di tebing fajar yang menggambarkan enam perlengkapan rohani dari Efesus 6:10–17. Setiap bagian baju zirah prajurit Romawi abad ke-1 digunakan sebagai teladan keteguhan iman, kebenaran, kedamaian, dan Firman Allah.',
+    highlights: [
+      'Ketopong Keselamatan: Melindungi pikiran kita dengan keyakinan bahwa kita diselamatkan oleh Yesus Kristus.',
+      'Baju Zirah Kebenaran: Menjaga hati dan pikiran kita tetap hidup dalam kebenaran.',
+      'Ikat Pinggang Kebenaran: Menjaga hidup kita tertib, jujur, dan menaati Firman Tuhan.',
+      'Perisai Iman: Memadamkan semua panah api dari si jahat, seperti keraguan, takut, dan godaan.',
+      'Pedang Roh: Yaitu Firman Allah. Senjata untuk melawan segala pencobaan.',
+      'Kasut Siap Memberitakan Injil: Membuat kita selalu siap berjalan dan memberitakan kabar baik tentang Yesus Kristus.',
+    ],
+    accentHex: '#dc2626',
+    diagramKind: 'armor',
+  },
+  {
+    id: 'roman_amphitheater',
+    order: 9,
+    title: 'Pembangunan Amfiteater & Kota Romawi Kuno',
+    subtitle: 'Arsitektur Lengkung Batu, Derek Roda & Akuaduk',
+    eraLabel: 'Abad ke-1 M · Rekayasa Kekaisaran Romawi',
+    category: 'sejarah_romawi',
+    plaqueX: -321.2,
+    plaqueZ: -440.8,
+    plaqueYaw: Math.PI * 0.05,
+    reference: 'Vitruvius (De Architectura) · Rekonstruksi Polyspaston',
+    summary:
+      'Area rekonstruksi pembangunan amfiteater batu kapur bertingkat khas Romawi lengkap dengan perancah kayu, rangka kayu lengkung (armatura), derek roda pengangkat batu raksasa (polyspaston), kereta batu, dan jalur akuaduk di kejauhan.',
+    highlights: [
+      'Struktur lengkung bertingkat (fornices) mendistribusikan beban batu berat agar bangunan tahan gempa dan kokoh ratusan tahun.',
+      'Derek roda kayu raksasa (polyspaston) digerakkan tenaga pekerja untuk mengangkat balok batu travertine ke lantai atas.',
+      'Rangka kayu setengah lingkaran (armatura) menopang batu-batu lengkungan hingga batu kunci (keystone) terpasang.',
+      'Akuaduk berbaris lengkung menyalurkan air bersih melintasi lembah ke kota, pemandian, dan fasilitas umum (forica).',
+    ],
+    accentHex: '#f59e0b',
+    diagramKind: 'amphitheater',
+  },
 ];
 
 function smoothstep01(edge0: number, edge1: number, x: number): number {
@@ -372,6 +426,8 @@ export function getSacredRomanHeightAndZoneAt(
   const dZaitunTerrace = flattenTerrace(isl.zaitunPos.x, isl.zaitunPos.z, 6.8, 11.5, 2.85);
   const dMakam = flattenTerrace(isl.makamPos.x, isl.makamPos.z, 6.6, 11.0, 2.35);
   const dTersorium = flattenTerrace(isl.tersoriumPos.x, isl.tersoriumPos.z, 8.6, 13.0, 2.0);
+  const dArmorOfGod = flattenTerrace(isl.armorOfGodPos.x, isl.armorOfGodPos.z, 7.6, 11.8, 2.25);
+  const dAmphitheater = flattenTerrace(isl.amphitheaterPos.x, isl.amphitheaterPos.z, 10.6, 15.2, 2.05);
   // Golgotha crest plateau
   if (dGolgota < 6.8) {
     const flatTop = 1 - smoothstep01(3.8, 6.8, dGolgota);
@@ -420,6 +476,10 @@ export function getSacredRomanHeightAndZoneAt(
     zone = 'jordan_pool';
   } else if (dTersorium < 10.5) {
     zone = 'roman_tersorium';
+  } else if (dArmorOfGod < 9.5) {
+    zone = 'armor_of_god';
+  } else if (dAmphitheater < 12.2) {
+    zone = 'roman_amphitheater';
   } else if (dMakam < 8.5) {
     zone = 'makam_kosong';
   } else if (dGolgota < 11.5) {
@@ -624,6 +684,52 @@ export function getSacredRomanIslandColliders(): IslandColliderSpec[] {
         blocksCamera: false,
       };
     }),
+    // Armor of God cliff monument base & display easel stand
+    {
+      id: 'sacred_armor_cliff',
+      minX: isl.armorOfGodPos.x - 2.6,
+      maxX: isl.armorOfGodPos.x + 2.6,
+      minZ: isl.armorOfGodPos.z - 2.4,
+      maxZ: isl.armorOfGodPos.z + 2.4,
+      minY: 1.8,
+      maxY: 10.2,
+      kind: 'prop',
+      blocksCamera: false,
+    },
+    {
+      id: 'sacred_armor_board',
+      minX: isl.armorOfGodPos.x + 3.4,
+      maxX: isl.armorOfGodPos.x + 9.2,
+      minZ: isl.armorOfGodPos.z - 2.6,
+      maxZ: isl.armorOfGodPos.z + 0.6,
+      minY: 1.8,
+      maxY: 6.8,
+      kind: 'building',
+      blocksCamera: true,
+    },
+    // Roman Amphitheater construction site main facade arc & treadwheel crane base
+    {
+      id: 'sacred_amphi_facade_main',
+      minX: isl.amphitheaterPos.x - 6.6,
+      maxX: isl.amphitheaterPos.x + 7.2,
+      minZ: isl.amphitheaterPos.z - 6.5,
+      maxZ: isl.amphitheaterPos.z - 1.5,
+      minY: 1.8,
+      maxY: 12.2,
+      kind: 'building',
+      blocksCamera: true,
+    },
+    {
+      id: 'sacred_amphi_crane',
+      minX: isl.amphitheaterPos.x - 10.2,
+      maxX: isl.amphitheaterPos.x - 6.2,
+      minZ: isl.amphitheaterPos.z - 4.4,
+      maxZ: isl.amphitheaterPos.z + 0.4,
+      minY: 1.8,
+      maxY: 11.8,
+      kind: 'prop',
+      blocksCamera: false,
+    },
   ];
 }
 

@@ -10,6 +10,17 @@ import {
   SOLOMON_TEMPLE_BOUNDS,
   type BibleStoryId,
 } from './solomonTemple';
+import {
+  BIBLE_ARCHIVE_BOUNDS,
+  SOLOMON_TEMPLE_NPCS,
+} from './bibleArchive';
+import { buildSpiralStairPillar } from './bibleArchiveMesh';
+import {
+  buildBiblicalNpcRig,
+  createBiblicalNpcMaterials,
+  updateBiblicalNpcRigs,
+  type AnimatedBiblicalNpcRig,
+} from './biblicalNpcMesh';
 
 type TrackGeoFn = <T extends THREE.BufferGeometry>(g: T) => T;
 type TrackMatFn = <T extends THREE.Material>(m: T) => T;
@@ -712,6 +723,33 @@ export function buildSolomonTempleRig(
     group.add(pGrp);
   }
 
+  // Monumental NE Spiral Pillar Staircase descending to Balai Kisah & Artefak Alkitab (-395m)
+  const descendPillar = buildSpiralStairPillar(
+    hallH,
+    BIBLE_ARCHIVE_BOUNDS.solomonPillarRadius,
+    marbleCreamMat,
+    bronzeMat,
+    goldMat,
+    flameMat,
+    trackGeo,
+    'down',
+  );
+  descendPillar.group.position.set(
+    BIBLE_ARCHIVE_BOUNDS.solomonPillarX,
+    b.floorY,
+    BIBLE_ARCHIVE_BOUNDS.solomonPillarZ,
+  );
+  allFlames.push(...descendPillar.flames);
+  group.add(descendPillar.group);
+
+  // 5 Period-Accurate Animated Biblical NPCs serving in Bait Allah Zaman Salomo
+  const npcMats = createBiblicalNpcMaterials(trackMat);
+  const templeNpcs: AnimatedBiblicalNpcRig[] = SOLOMON_TEMPLE_NPCS.map((spec, idx) => {
+    const rig = buildBiblicalNpcRig(spec, npcMats, trackGeo, idx);
+    group.add(rig.root);
+    return rig;
+  });
+
   return {
     group,
     update: (elapsed, active) => {
@@ -720,6 +758,8 @@ export function buildSolomonTempleRig(
 
       // Subtle living temple animations (zero allocations per frame!)
       ascendRing.scale.setScalar(1 + Math.sin(elapsed * 2.5) * 0.08);
+      const dpScale = 1 + Math.sin(elapsed * 2.3) * 0.07;
+      descendPillar.ring.scale.set(dpScale, dpScale, 1);
       for (let i = 0; i < storyRings.length; i++) {
         const s = 1 + Math.sin(elapsed * 2.6 + i * 0.8) * 0.08;
         storyRings[i].scale.set(s, s, 1);
@@ -736,6 +776,7 @@ export function buildSolomonTempleRig(
       }
       seaWater.rotation.z = elapsed * 0.12;
       sanctuaryHalo.rotation.x = elapsed * 0.08;
+      updateBiblicalNpcRigs(templeNpcs, elapsed);
     },
     dispose: () => {
       disposableTextures.forEach((t) => t.dispose());

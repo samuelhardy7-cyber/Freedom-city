@@ -285,6 +285,18 @@ import {
   buildSolomonTempleRig,
   type SolomonTempleRig,
 } from './solomonTempleMesh';
+import {
+  BIBLE_ARCHIVE_BOUNDS,
+  findNearestBibleArchiveExhibit,
+  findNearestBibleArchivePortal,
+  findNearestBiblicalNpc,
+  isInsideBibleArchive,
+  type BibleArchiveExhibitSpec,
+} from './bibleArchive';
+import {
+  buildBibleArchiveRig,
+  type BibleArchiveRig,
+} from './bibleArchiveMesh';
 import type {
   AccessoryId,
   AirportSpec,
@@ -390,6 +402,7 @@ export interface EngineCallbacks {
   onOpenBillboard?: (payload: { spec: CityBillboardSpec; entry: BillboardCustomEntry }) => void;
   onOpenHistoricalExhibit?: (station: HistoricalStationSpec) => void;
   onOpenBibleStory?: (story: BibleStorySpec) => void;
+  onOpenBibleArchive?: (exhibit: BibleArchiveExhibitSpec) => void;
 }
 
 const _tmpColor = new THREE.Color();
@@ -588,7 +601,8 @@ export class UrbanWorldEngine {
     | 'billboard'
     | 'world_map'
     | 'historical_exhibit'
-    | 'bible_story' = 'none';
+    | 'bible_story'
+    | 'bible_archive' = 'none';
   private activeTalkingNpcId: string | null = null;
   private photoState: PhotoModeState = {
     active: false,
@@ -619,8 +633,9 @@ export class UrbanWorldEngine {
   private underwaterCityRig!: UnderwaterCityRig;
   private baliEarthCoreRig!: BaliEarthCoreRig;
   private solomonTempleRig!: SolomonTempleRig;
+  private bibleArchiveRig!: BibleArchiveRig;
   private spaceCityRig!: SpaceCityRig;
-  private currentRealm: 'surface' | 'underground' | 'underwater' | 'space' | 'earth_core' | 'solomon_temple' = 'surface';
+  private currentRealm: 'surface' | 'underground' | 'underwater' | 'space' | 'earth_core' | 'solomon_temple' | 'bible_archive' = 'surface';
   private normalCameraFar = 1650;
   private rocketSequence: {
     mode: 'launch_to_space' | 'return_to_earth';
@@ -852,6 +867,17 @@ export class UrbanWorldEngine {
       },
     );
     this.scene.add(this.solomonTempleRig.group);
+    this.bibleArchiveRig = buildBibleArchiveRig(
+      (g) => {
+        earthCoreGeos.push(g);
+        return g;
+      },
+      (m) => {
+        earthCoreMats.push(m);
+        return m;
+      },
+    );
+    this.scene.add(this.bibleArchiveRig.group);
     this.spaceCityRig = buildSpaceCityMeshes(textures, !this.isSoftwareGl);
     this.scene.add(this.spaceCityRig.kosmodromGroup);
     this.scene.add(this.spaceCityRig.spaceColonyGroup);
@@ -1028,6 +1054,7 @@ export class UrbanWorldEngine {
       this.underwaterCityRig.dispose();
       this.baliEarthCoreRig.dispose();
       this.solomonTempleRig.dispose();
+      this.bibleArchiveRig.dispose();
       earthCoreGeos.forEach((g) => g.dispose());
       earthCoreMats.forEach((m) => m.dispose());
       this.spaceCityRig.dispose();
@@ -1406,6 +1433,16 @@ export class UrbanWorldEngine {
           sz = -390.6;
           syaw = Math.PI * 0.48;
           spitch = 0.08;
+        } else if (srZone === 'armor') {
+          sx = -354.5;
+          sz = -394.6;
+          syaw = Math.PI;
+          spitch = 0.06;
+        } else if (srZone === 'amphitheater') {
+          sx = -319.5;
+          sz = -434.2;
+          syaw = 0.0;
+          spitch = 0.1;
         }
         this.playerState.x = sx;
         this.playerState.z = sz;
@@ -1417,7 +1454,12 @@ export class UrbanWorldEngine {
         this.snapCameraBehindPlayer();
       } else if (spawnPreset === 'solomon_temple') {
         const storyId = params?.get('story');
-        if (storyId === 'holy_of_holies') {
+        const zoneId = params?.get('zone');
+        if (zoneId === 'pillar') {
+          this.playerState.x = -335.4;
+          this.playerState.z = -431.4;
+          this.playerState.yaw = Math.atan2(-8.4, 6.4);
+        } else if (storyId === 'holy_of_holies') {
           this.playerState.x = -367.5;
           this.playerState.z = -425.0;
           this.playerState.yaw = Math.PI * 0.5;
@@ -1429,6 +1471,23 @@ export class UrbanWorldEngine {
         this.playerState.y = getGroundHeightAt(this.playerState.x, this.playerState.z, CITY_LAYOUT, -340.0);
         this.playerState.cameraYaw = this.playerState.yaw;
         this.playerState.cameraPitch = 0.06;
+        animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
+        this.syncRealmVisibility(true);
+        this.snapCameraBehindPlayer();
+      } else if (spawnPreset === 'bible_archive') {
+        const view = params?.get('view');
+        if (view === 'artifacts') {
+          this.playerState.x = -346.5;
+          this.playerState.z = -414.5;
+          this.playerState.yaw = Math.PI * 0.92;
+        } else {
+          this.playerState.x = BIBLE_ARCHIVE_BOUNDS.archiveSpawnX;
+          this.playerState.z = BIBLE_ARCHIVE_BOUNDS.archiveSpawnZ;
+          this.playerState.yaw = BIBLE_ARCHIVE_BOUNDS.archiveSpawnYaw;
+        }
+        this.playerState.y = getGroundHeightAt(this.playerState.x, this.playerState.z, CITY_LAYOUT, BIBLE_ARCHIVE_BOUNDS.floorY);
+        this.playerState.cameraYaw = this.playerState.yaw;
+        this.playerState.cameraPitch = 0.08;
         animateCharacterRig(this.playerRig, this.playerState, this.playerState.y, 0);
         this.syncRealmVisibility(true);
         this.snapCameraBehindPlayer();
@@ -2028,24 +2087,32 @@ export class UrbanWorldEngine {
     );
     this.builtCity.skyUniforms.sunDir.value.normalize();
 
+    const inBibleArchive =
+      !this.activeBlueprint &&
+      this.phase === 'playing' &&
+      isInsideBibleArchive(this.playerState.x, this.playerState.y, this.playerState.z);
     const inSolomonTemple =
       !this.activeBlueprint &&
       this.phase === 'playing' &&
+      !inBibleArchive &&
       isInsideSolomonTemple(this.playerState.x, this.playerState.y, this.playerState.z);
     const inEarthCore =
       !this.activeBlueprint &&
       this.phase === 'playing' &&
+      !inBibleArchive &&
       !inSolomonTemple &&
       this.playerState.y <= -290;
     const inUnderwaterDome =
       !this.activeBlueprint &&
       this.phase === 'playing' &&
+      !inBibleArchive &&
       !inSolomonTemple &&
       !inEarthCore &&
       this.playerState.y <= -185;
     const inGeoCavern =
       !this.activeBlueprint &&
       this.phase === 'playing' &&
+      !inBibleArchive &&
       !inSolomonTemple &&
       !inEarthCore &&
       !inUnderwaterDome &&
@@ -2056,7 +2123,27 @@ export class UrbanWorldEngine {
       (this.playerState.y >= 120 || (Boolean(this.rocketSequence) && this.playerState.y >= 90));
 
     const fog = this.scene.fog as THREE.FogExp2;
-    if (inSolomonTemple) {
+    if (inBibleArchive) {
+      const baAlpha = 1 - Math.exp(-8.5 * dt);
+      _tmpColor.setHex(0x21180f);
+      (this.scene.background as THREE.Color).lerp(_tmpColor, baAlpha);
+      fog.color.lerp(_tmpColor, baAlpha);
+      fog.density = dampValue(fog.density, 0.0024, 8.5, dt);
+
+      _tmpColor.setHex(0xffd794);
+      this.sunLight.color.lerp(_tmpColor, baAlpha);
+      this.sunLight.intensity = dampValue(this.sunLight.intensity, 1.15, 8.5, dt);
+
+      _tmpColor.setHex(0xf6cf88);
+      this.hemiLight.color.lerp(_tmpColor, baAlpha);
+      _tmpColor.setHex(0xd97706);
+      this.fillLight.color.lerp(_tmpColor, baAlpha);
+      _tmpColor.setHex(0x3a2513);
+      this.hemiLight.groundColor.lerp(_tmpColor, baAlpha);
+      this.hemiLight.intensity = dampValue(this.hemiLight.intensity, 1.72, 8.5, dt);
+      this.fillLight.intensity = dampValue(this.fillLight.intensity, 0.92, 8.5, dt);
+      this.scene.environmentIntensity = dampValue(this.scene.environmentIntensity, 0.72, 8.5, dt);
+    } else if (inSolomonTemple) {
       const stAlpha = 1 - Math.exp(-8.5 * dt);
       _tmpColor.setHex(0x2a1c0e);
       (this.scene.background as THREE.Color).lerp(_tmpColor, stAlpha);
@@ -3469,7 +3556,8 @@ export class UrbanWorldEngine {
       | 'billboard'
       | 'world_map'
       | 'historical_exhibit'
-      | 'bible_story',
+      | 'bible_story'
+      | 'bible_archive',
   ): void {
     this.previewMode = mode;
     if (mode !== 'npc_chat') {
@@ -4681,9 +4769,27 @@ export class UrbanWorldEngine {
       this.playerState.z,
       5.4,
     );
+    const nearArchivePortal = findNearestBibleArchivePortal(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      4.9,
+    );
+    const nearArchiveExhibit = findNearestBibleArchiveExhibit(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      5.4,
+    );
+    const nearBiblicalNpc = findNearestBiblicalNpc(
+      this.playerState.x,
+      this.playerState.y,
+      this.playerState.z,
+      4.2,
+    );
 
     const candidates: Array<{
-      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'garage_enter' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station' | 'mall_portal' | 'geo_portal' | 'aqua_portal' | 'earth_core_portal' | 'solomon_portal' | 'rocket_flight' | 'billboard' | 'historical_exhibit' | 'bible_story';
+      kind: 'rooftop_enter' | 'climb_ladder' | 'entrance' | 'garage_enter' | 'vehicle' | 'mission' | 'quiz' | 'board_flight' | 'npc_talk' | 'transit_board' | 'transit_station' | 'mall_portal' | 'geo_portal' | 'aqua_portal' | 'earth_core_portal' | 'solomon_portal' | 'bible_archive_portal' | 'rocket_flight' | 'billboard' | 'historical_exhibit' | 'bible_story' | 'bible_archive_exhibit' | 'biblical_npc';
       dist: number;
     }> = [];
     if (nearRocket) {
@@ -4792,6 +4898,24 @@ export class UrbanWorldEngine {
       candidates.push({
         kind: 'bible_story',
         dist: nearBibleStory.distance * 0.72,
+      });
+    }
+    if (nearArchivePortal) {
+      candidates.push({
+        kind: 'bible_archive_portal',
+        dist: nearArchivePortal.distance * 0.45,
+      });
+    }
+    if (nearArchiveExhibit) {
+      candidates.push({
+        kind: 'bible_archive_exhibit',
+        dist: nearArchiveExhibit.distance * 0.7,
+      });
+    }
+    if (nearBiblicalNpc) {
+      candidates.push({
+        kind: 'biblical_npc',
+        dist: nearBiblicalNpc.distance * 0.9,
       });
     }
     if (nearExhibit) {
@@ -5000,6 +5124,24 @@ export class UrbanWorldEngine {
       this.audio.playUiClick();
       this.setPreviewMode('bible_story');
       this.callbacks.onOpenBibleStory?.(nearBibleStory.story);
+    } else if (chosen === 'bible_archive_portal' && nearArchivePortal) {
+      this.teleportPlayerAcrossPortal(
+        nearArchivePortal.targetX,
+        nearArchivePortal.targetY,
+        nearArchivePortal.targetZ,
+        nearArchivePortal.targetYaw,
+        nearArchivePortal.mode === 'descend'
+          ? 'Menuruni tangga pilar menuju Balai Kisah & Artefak Alkitab...'
+          : 'Kembali ke ruang utama Bait Allah Zaman Salomo!',
+      );
+    } else if (chosen === 'bible_archive_exhibit' && nearArchiveExhibit) {
+      this.clearHeldInputs();
+      this.audio.playUiClick();
+      this.setPreviewMode('bible_archive');
+      this.callbacks.onOpenBibleArchive?.(nearArchiveExhibit.exhibit);
+    } else if (chosen === 'biblical_npc' && nearBiblicalNpc) {
+      this.audio.playUiClick();
+      this.showActivityToast(`${nearBiblicalNpc.npc.name} (${nearBiblicalNpc.npc.title}): "${nearBiblicalNpc.npc.dialogue}"`, 6.5);
     } else if (chosen === 'historical_exhibit' && nearExhibit) {
       this.clearHeldInputs();
       this.audio.playUiClick();
@@ -5208,25 +5350,31 @@ export class UrbanWorldEngine {
 
   private syncRealmVisibility(force = false): void {
     const inInteriorEnclosed = Boolean(this.activeBlueprint);
+    const inBibleArchive =
+      !inInteriorEnclosed &&
+      isInsideBibleArchive(this.playerState.x, this.playerState.y, this.playerState.z);
     const inSolomonTemple =
       !inInteriorEnclosed &&
+      !inBibleArchive &&
       isInsideSolomonTemple(this.playerState.x, this.playerState.y, this.playerState.z);
-    const inEarthCore = !inInteriorEnclosed && !inSolomonTemple && this.playerState.y <= -290;
-    const inUnderwater = !inInteriorEnclosed && !inSolomonTemple && !inEarthCore && this.playerState.y <= -185;
-    const inCavern = !inInteriorEnclosed && !inSolomonTemple && !inEarthCore && !inUnderwater && this.playerState.y <= -120;
+    const inEarthCore = !inInteriorEnclosed && !inBibleArchive && !inSolomonTemple && this.playerState.y <= -290;
+    const inUnderwater = !inInteriorEnclosed && !inBibleArchive && !inSolomonTemple && !inEarthCore && this.playerState.y <= -185;
+    const inCavern = !inInteriorEnclosed && !inBibleArchive && !inSolomonTemple && !inEarthCore && !inUnderwater && this.playerState.y <= -120;
     const inSpaceHigh = !inInteriorEnclosed && (this.playerState.y >= 160 || (Boolean(this.rocketSequence) && this.playerState.y >= 120));
-    const showSurface = !inInteriorEnclosed && !inSolomonTemple && !inEarthCore && !inCavern && !inUnderwater && !inSpaceHigh;
-    const nextRealm: 'surface' | 'underground' | 'underwater' | 'space' | 'earth_core' | 'solomon_temple' = inSolomonTemple
-      ? 'solomon_temple'
-      : inEarthCore
-        ? 'earth_core'
-        : inUnderwater
-          ? 'underwater'
-          : inCavern
-            ? 'underground'
-            : inSpaceHigh
-              ? 'space'
-              : 'surface';
+    const showSurface = !inInteriorEnclosed && !inBibleArchive && !inSolomonTemple && !inEarthCore && !inCavern && !inUnderwater && !inSpaceHigh;
+    const nextRealm: 'surface' | 'underground' | 'underwater' | 'space' | 'earth_core' | 'solomon_temple' | 'bible_archive' = inBibleArchive
+      ? 'bible_archive'
+      : inSolomonTemple
+        ? 'solomon_temple'
+        : inEarthCore
+          ? 'earth_core'
+          : inUnderwater
+            ? 'underwater'
+            : inCavern
+              ? 'underground'
+              : inSpaceHigh
+                ? 'space'
+                : 'surface';
 
     const targetFar = inSpaceHigh || (Boolean(this.rocketSequence) && this.playerState.y >= 120)
       ? 1650
@@ -5261,6 +5409,7 @@ export class UrbanWorldEngine {
     this.baliEarthCoreRig.surfaceGroup.visible = showSurface;
     this.baliEarthCoreRig.cavernGroup.visible = inEarthCore;
     this.solomonTempleRig.group.visible = inSolomonTemple;
+    this.bibleArchiveRig.group.visible = inBibleArchive;
     this.spaceCityRig.kosmodromGroup.visible = showSurface;
     this.spaceCityRig.spaceColonyGroup.visible = inSpaceHigh;
     this.spaceCityRig.cosmicBackdropGroup.visible = inSpaceHigh;
@@ -6897,6 +7046,45 @@ export class UrbanWorldEngine {
             dist: nearBibleStoryPrompt.distance * 0.72,
           });
         }
+        const nearArchivePortalPrompt = findNearestBibleArchivePortal(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          4.9,
+        );
+        if (nearArchivePortalPrompt) {
+          prompts.push({
+            kind: 'earth_core_portal',
+            label: nearArchivePortalPrompt.label,
+            dist: nearArchivePortalPrompt.distance * 0.45,
+          });
+        }
+        const nearArchiveExhibitPrompt = findNearestBibleArchiveExhibit(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          5.4,
+        );
+        if (nearArchiveExhibitPrompt) {
+          prompts.push({
+            kind: 'historical_exhibit',
+            label: `${nearArchiveExhibitPrompt.exhibit.category === 'artefak' ? 'Artefak' : 'Kisah'}: ${nearArchiveExhibitPrompt.exhibit.title}`,
+            dist: nearArchiveExhibitPrompt.distance * 0.7,
+          });
+        }
+        const nearBiblicalNpcPrompt = findNearestBiblicalNpc(
+          this.playerState.x,
+          this.playerState.y,
+          this.playerState.z,
+          4.2,
+        );
+        if (nearBiblicalNpcPrompt) {
+          prompts.push({
+            kind: 'npc_talk',
+            label: `Bicara: ${nearBiblicalNpcPrompt.npc.name}`,
+            dist: nearBiblicalNpcPrompt.distance * 0.9,
+          });
+        }
         const nearExhibit = findNearestHistoricalStation(
           this.playerState.x,
           this.playerState.y,
@@ -7039,6 +7227,14 @@ export class UrbanWorldEngine {
     );
 
     const activeCity = getCityAt(coordX, coordZ, CITY_LAYOUT);
+    const activeCityName =
+      this.currentRealm === 'bible_archive'
+        ? 'Arsip Alkitab Kuno'
+        : this.currentRealm === 'solomon_temple'
+          ? 'Bait Allah Salomo'
+          : coordX <= -275 && coordX >= -435 && coordZ <= -350 && coordZ >= -500 && coordY > -40
+            ? 'Pulau Ziarah & Romawi'
+            : activeCity.name;
 
     this.callbacks.onSnapshot({
       phase: this.phase,
@@ -7046,7 +7242,7 @@ export class UrbanWorldEngine {
       weather: this.weather,
       timeLabel: formatTimeWeatherLabel(this.timeOfDay, this.weather),
       cityId: activeCity.id,
-      cityName: activeCity.name,
+      cityName: activeCityName,
       district: district.id,
       districtName: this.activeBlueprint ? this.activeBlueprint.name : district.name,
       activeFlight: this.flightSequence
@@ -8313,6 +8509,10 @@ export class UrbanWorldEngine {
           this.solomonTempleRig.update(
             this.worldElapsed,
             this.currentRealm === 'solomon_temple',
+          );
+          this.bibleArchiveRig.update(
+            this.worldElapsed,
+            this.currentRealm === 'bible_archive',
           );
           this.spaceCityRig.update(
             this.worldElapsed,

@@ -10,6 +10,8 @@ import { GarageModal } from './components/GarageModal';
 import { HistoricalExhibitModal } from './components/HistoricalExhibitModal';
 import { BibleStoryModal } from './components/BibleStoryModal';
 import type { BibleStorySpec } from './game/solomonTemple';
+import { BibleArchiveModal } from './components/BibleArchiveModal';
+import type { BibleArchiveExhibitSpec } from './game/bibleArchive';
 import { NpcChatModal } from './components/NpcChatModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PauseModal } from './components/PauseModal';
@@ -203,7 +205,8 @@ type ActiveModalKind =
   | 'billboard'
   | 'world_map'
   | 'historical_exhibit'
-  | 'bible_story';
+  | 'bible_story'
+  | 'bible_archive';
 
 const INITIAL_PHOTO_STATE: PhotoModeState = {
   active: false,
@@ -314,6 +317,8 @@ export default function App() {
     useState<HistoricalStationSpec | null>(null);
   const [activeBibleStory, setActiveBibleStory] =
     useState<BibleStorySpec | null>(null);
+  const [activeBibleArchive, setActiveBibleArchive] =
+    useState<BibleArchiveExhibitSpec | null>(null);
   const [visitedHistoricalIds, setVisitedHistoricalIds] = useState<string[]>([]);
   const [npcHistories, setNpcHistories] = useState<Record<string, NpcChatMessage[]>>({});
   const [npcPromptsByNpc, setNpcPromptsByNpc] = useState<Record<string, string[]>>({});
@@ -348,6 +353,9 @@ export default function App() {
     }
     if (next !== 'bible_story') {
       setActiveBibleStory(null);
+    }
+    if (next !== 'bible_archive') {
+      setActiveBibleArchive(null);
     }
     setActiveModal(next);
     if (next === 'photo') {
@@ -422,6 +430,10 @@ export default function App() {
           onOpenBibleStory: (story) => {
             setActiveBibleStory(story);
             setActiveModal('bible_story');
+          },
+          onOpenBibleArchive: (exhibit) => {
+            setActiveBibleArchive(exhibit);
+            setActiveModal('bible_archive');
           },
           onElevatorAction: (action) => {
             wsClientRef.current?.sendElevatorAction(action);
@@ -1909,6 +1921,14 @@ export default function App() {
         <BibleStoryModal
           story={activeBibleStory}
           onSelectStory={(nextStory) => setActiveBibleStory(nextStory)}
+          onClose={() => setModal('none')}
+        />
+      )}
+
+      {phase === 'playing' && activeModal === 'bible_archive' && activeBibleArchive && (
+        <BibleArchiveModal
+          exhibit={activeBibleArchive}
+          onSelectExhibit={(nextExhibit) => setActiveBibleArchive(nextExhibit)}
           onClose={() => setModal('none')}
         />
       )}

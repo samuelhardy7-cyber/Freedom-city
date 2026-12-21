@@ -109,6 +109,12 @@ import {
   isInsideSolomonTemple,
   resolveSolomonTempleCollision,
 } from './solomonTemple.ts';
+import {
+  getBibleArchiveDistrictLabelAt,
+  getBibleArchiveFloorHeightAt,
+  isInsideBibleArchive,
+  resolveBibleArchiveCollision,
+} from './bibleArchive.ts';
 
 export const DISTRICT_LABELS: Record<DistrictId, string> = {
   downtown: 'Downtown Core',
@@ -6534,6 +6540,9 @@ export function getGroundHeightAt(
 
   // Deep Realms (-168m Traditional Village, -232m Underwater Biodome, -340m Earth Core Nusantara / Solomon Temple, +440m Space Colony)
   // Evaluate BEFORE shallower (-11m) road/MRT/mall levels so deep intercity tunnels never snap up.
+  if (typeof currentY === 'number' && isInsideBibleArchive(x, currentY, z)) {
+    return getBibleArchiveFloorHeightAt(x, z);
+  }
   if (typeof currentY === 'number' && isInsideSolomonTemple(x, currentY, z)) {
     return getSolomonTempleFloorHeightAt(x, z);
   }
@@ -6648,6 +6657,9 @@ export function getDistrictAt(
   layout: CityLayout = CITY_LAYOUT,
   currentY = 0,
 ): { id: DistrictId; name: string } {
+  if (isInsideBibleArchive(x, currentY, z)) {
+    return { id: 'earth_core_nusantara', name: getBibleArchiveDistrictLabelAt(x, z) };
+  }
   if (isInsideSolomonTemple(x, currentY, z)) {
     return { id: 'earth_core_nusantara', name: getSolomonTempleDistrictLabelAt(x) };
   }
@@ -6764,6 +6776,8 @@ export function getDistrictAt(
       golgota: 'Stasiun 5 · Bukit Golgota & Jalan Salib',
       makam_kosong: 'Stasiun 6 · Makam Kosong & Kebangkitan',
       roman_tersorium: 'Stasiun 7 · Paviliun Roman Tersorium',
+      armor_of_god: 'Stasiun 8 · Perlengkapan Senjata Allah',
+      roman_amphitheater: 'Stasiun 9 · Pembangunan Amfiteater Romawi',
     };
     return {
       id: 'island_expansion',
@@ -6986,6 +7000,13 @@ export function resolveCircleAABBCollision(
     collided = true;
   }
 
+  const archivePush = resolveBibleArchiveCollision(nx, playerY, nz, radius);
+  if (archivePush.collided) {
+    nx = archivePush.x;
+    nz = archivePush.z;
+    collided = true;
+  }
+
   const solomonPush = resolveSolomonTempleCollision(nx, playerY, nz, radius);
   if (solomonPush.collided) {
     nx = solomonPush.x;
@@ -6993,7 +7014,7 @@ export function resolveCircleAABBCollision(
     collided = true;
   }
 
-  if (!isInsideSolomonTemple(nx, playerY, nz)) {
+  if (!isInsideBibleArchive(nx, playerY, nz) && !isInsideSolomonTemple(nx, playerY, nz)) {
     const earthCorePush = resolveEarthCoreCollision(nx, playerY, nz, radius);
     if (earthCorePush.collided) {
       nx = earthCorePush.x;

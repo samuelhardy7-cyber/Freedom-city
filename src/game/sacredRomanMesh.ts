@@ -1446,38 +1446,164 @@ export function buildSacredRomanIslandRig(
   }
   group.add(golgotaGrp);
 
-  // 7. STATION 6: Makam Kosong & Taman Kebangkitan (Pedimented Tomb + Golal Track + Pergola + Lilies)
+  // 7. STATION 6: Makam Kosong & Taman Kebangkitan (Walkable Hill Cave + Burial Ledge + Subterranean Stairs to Solomon's Temple)
   const mPos = isl.makamPos;
   const mY = getSacredRomanHeightAndZoneAt(mPos.x, mPos.z, undefined, false, false).y;
   const makamGrp = new THREE.Group();
   makamGrp.position.set(mPos.x, mY, mPos.z);
 
-  const tombFacade = buildRomanArch(7.6, 5.2, 2.2, warmStoneMat, limestoneMat, trackGeo);
+  // Natural un-tiled Judean cave rock materials so the tomb feels genuinely carved into a hillside
+  const naturalCaveRockMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x938269,
+      roughness: 0.95,
+      metalness: 0.0,
+      ...(limestoneBump ? { bumpMap: limestoneBump, bumpScale: 0.22 } : {}),
+    }),
+  );
+  const caveInteriorRockMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x675743,
+      roughness: 0.96,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+  );
+  const stairDarkVoidMat = trackMat(
+    new THREE.MeshBasicMaterial({ color: 0x160f08 }),
+  );
+
+  // Carved stone cave entrance arch facing EAST (+X) — wide open so player walks straight inside!
+  const tombFacade = buildRomanArch(7.6, 5.2, 1.35, naturalCaveRockMat, limestoneMat, trackGeo);
   tombFacade.rotation.y = Math.PI * 0.5;
-  tombFacade.position.set(-2.4, 0, 0);
+  tombFacade.position.set(-1.75, 0, 0);
   makamGrp.add(tombFacade);
 
-  const tombRockBack = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(4.3, 1)), warmStoneMat);
-  tombRockBack.position.set(-4.2, 2.4, 0);
-  tombRockBack.scale.set(0.88, 0.92, 1.26);
-  makamGrp.add(tombRockBack);
+  // Interior cave stone floor slab (flush at local y = 0 -> world y = 2.35!)
+  const caveFloor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.8, 0.24, 6.8)), travertineMat);
+  caveFloor.position.set(-4.45, -0.1, 0);
+  caveFloor.receiveShadow = true;
+  makamGrp.add(caveFloor);
 
-  const innerLight = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.6, 3.4)), warmGlowMat);
-  innerLight.rotation.y = Math.PI * 0.5;
-  innerLight.position.set(-2.25, 1.7, 0);
-  makamGrp.add(innerLight);
+  // Hollow carved limestone cave enclosure walls + arched rock ceiling (strictly open toward EAST doorway!)
+  const caveBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.1, 4.9, 7.8)), caveInteriorRockMat);
+  caveBack.position.set(-7.25, 2.45, 0);
+  const caveNorth = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.8, 4.6, 0.9)), caveInteriorRockMat);
+  caveNorth.position.set(-4.35, 2.3, -3.75);
+  const caveSouth = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.8, 4.6, 0.9)), caveInteriorRockMat);
+  caveSouth.position.set(-4.35, 2.3, 3.75);
+  const caveRoof = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(3.9, 3.9, 6.1, 14, 1, false, 0, Math.PI)), caveInteriorRockMat);
+  caveRoof.rotation.z = Math.PI * 0.5;
+  caveRoof.position.set(-4.4, 3.55, 0);
+  caveRoof.scale.set(0.95, 0.58, 1.05);
+  makamGrp.add(caveBack, caveNorth, caveSouth, caveRoof);
 
-  // Recessed stone groove rail cradling the rolled circular sealing stone (golal)
-  const railTrack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.95, 0.24, 5.6)), travertineMat);
-  railTrack.position.set(-1.05, 0.12, 1.0);
+  // Organic layered Judean limestone hillside mounds & grassy crest strictly OUTSIDE the cave walls (zero poking inside!)
+  const moundSpecs: Array<[number, number, number, number, number, number, number]> = [
+    [-10.4, 2.5, -3.2, 2.1, 2.8, 2.3, 0.3],
+    [-10.5, 2.6, 3.0, 2.2, 2.7, 2.2, 1.1],
+    [-5.9, 6.75, 0.0, 3.5, 1.25, 3.9, 0.6],
+    [-3.7, 6.65, -2.5, 1.9, 0.95, 1.9, 1.8],
+    [-3.8, 6.65, 2.6, 1.9, 0.95, 2.0, 2.4],
+    [-5.6, 2.2, -6.2, 2.0, 2.3, 1.7, 0.7],
+    [-5.6, 2.2, 6.2, 2.0, 2.3, 1.7, 1.5],
+    [-11.2, 4.1, 0.0, 2.2, 3.2, 4.2, 0.9],
+  ];
+  const moundGeo = trackGeo(new THREE.DodecahedronGeometry(1.0, 1));
+  for (let i = 0; i < moundSpecs.length; i++) {
+    const [bx, by, bz, sx, sy, sz, rot] = moundSpecs[i];
+    const bld = new THREE.Mesh(moundGeo, i >= 2 && i <= 4 ? oliveLeafB : naturalCaveRockMat);
+    bld.position.set(bx, by, bz);
+    bld.scale.set(sx, sy, sz);
+    bld.rotation.set(rot * 0.4, rot, rot * 0.2);
+    makamGrp.add(bld);
+  }
+
+  // Draped olive vines framing upper arch lintel
+  for (let i = 0; i < 6; i++) {
+    const vine = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.45, 0)), i % 2 === 0 ? oliveLeafA : oliveLeafB);
+    vine.position.set(-1.15, 4.95 - Math.abs(i - 2.5) * 0.14, -2.5 + i * 1.0);
+    vine.scale.set(0.8, 0.6, 1.1);
+    makamGrp.add(vine);
+  }
+
+  // Authentic 1st-Century Rock-Cut Burial Bench (Arcosolium / Kokh shelf) along north interior wall
+  const benchBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.3, 0.86, 1.32)), naturalCaveRockMat);
+  benchBase.position.set(-4.35, 0.43, -2.58);
+  const benchLip = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.42, 0.12, 1.42)), travertineMat);
+  benchLip.position.set(-4.35, 0.88, -2.55);
+  makamGrp.add(benchBase, benchLip);
+  // Carved recessed rock arch canopy above burial ledge
+  const alcoveArch = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.55, 0.22, 8, 18, Math.PI)), travertineMat);
+  alcoveArch.position.set(-4.35, 1.35, -3.12);
+  makamGrp.add(alcoveArch);
+
+  // Neatly folded white linen shroud + rolled head napkin (sudarium) + pillow ridge
+  const pillowLedge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.48, 0.14, 0.92)), travertineMat);
+  pillowLedge.position.set(-5.65, 1.0, -2.58);
+  const linenFold = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.18, 0.16, 0.68)), linenMat);
+  linenFold.position.set(-4.05, 1.02, -2.55);
+  linenFold.rotation.y = 0.08;
+  const linenTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.76, 0.12, 0.56)), linenMat);
+  linenTop.position.set(-4.1, 1.14, -2.55);
+  linenTop.rotation.y = -0.1;
+  const sudarium = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.48, 10)), linenMat);
+  sudarium.rotation.x = Math.PI * 0.5;
+  sudarium.position.set(-5.45, 1.16, -2.56);
+  // Small glowing clay oil lamp & alabaster spice jar
+  const lampDish = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.09, 0.1, 10)), amphoraMat);
+  lampDish.position.set(-3.1, 0.99, -2.25);
+  const lampFlame = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.085, 0)), warmGlowMat);
+  lampFlame.position.set(-3.1, 1.12, -2.25);
+  const spiceJar = buildTwinHandledAmphora(0.32, travertineMat, trackGeo);
+  spiceJar.position.set(-3.2, 0.94, -2.75);
+  makamGrp.add(pillowLedge, linenFold, linenTop, sudarium, lampDish, lampFlame, spiceJar);
+
+  // Subtle descending Stone Staircase Portal carved into South-West cave alcove -> Bait Allah Zaman Salomo
+  const stairX = -4.4;
+  const stairZ = 2.35;
+  const stairPortalArch = buildRomanArch(2.8, 3.05, 0.65, naturalCaveRockMat, goldMat, trackGeo);
+  stairPortalArch.position.set(stairX, 0.0, stairZ + 0.85);
+  makamGrp.add(stairPortalArch);
+  const stairDarkBack = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.95, 2.55)), stairDarkVoidMat);
+  stairDarkBack.rotation.y = Math.PI;
+  stairDarkBack.position.set(stairX, 1.2, stairZ + 1.05);
+  makamGrp.add(stairDarkBack);
+  for (let s = 0; s < 5; s++) {
+    const step = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.75, 0.18, 0.38)), s % 2 === 0 ? limestoneMat : naturalCaveRockMat);
+    step.position.set(stairX, 0.08 - s * 0.15, stairZ - 0.55 + s * 0.3);
+    makamGrp.add(step);
+  }
+  const stairDeepGlow = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.38, 1.48)), warmGlowMat);
+  stairDeepGlow.rotation.y = Math.PI;
+  stairDeepGlow.position.set(stairX, 1.02, stairZ + 0.98);
+  makamGrp.add(stairDeepGlow);
+  // Wall bronze torch lighting the descending stairs
+  const torchStand = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.05, 0.07, 1.25, 6)), bronzeMat);
+  torchStand.position.set(stairX - 1.25, 1.35, stairZ + 0.35);
+  const torchFlame = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.16, 0)), warmGlowMat);
+  torchFlame.position.set(stairX - 1.25, 2.08, stairZ + 0.35);
+  makamGrp.add(torchStand, torchFlame);
+
+  const stairGlowRing = new THREE.Mesh(
+    trackGeo(new THREE.RingGeometry(0.85, 1.15, 24)),
+    trackMat(new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })),
+  );
+  stairGlowRing.rotation.x = -Math.PI * 0.5;
+  stairGlowRing.position.set(stairX, 0.05, stairZ - 0.65);
+  makamGrp.add(stairGlowRing);
+
+  // Recessed stone groove rail cradling the rolled circular sealing stone (golal) parked clear on SOUTH side
+  const railTrack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.95, 0.24, 5.2)), travertineMat);
+  railTrack.position.set(-0.7, 0.12, 1.65);
   makamGrp.add(railTrack);
 
   const golalStone = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(1.56, 1.62, 0.54, 22)),
-    limestoneMat,
+    trackGeo(new THREE.CylinderGeometry(1.48, 1.54, 0.52, 22)),
+    naturalCaveRockMat,
   );
   golalStone.rotation.x = Math.PI * 0.5;
-  golalStone.position.set(-1.05, 1.56, 2.55);
+  golalStone.position.set(-0.7, 1.48, 2.95);
   golalStone.castShadow = true;
   makamGrp.add(golalStone);
 
@@ -2002,6 +2128,10 @@ export function buildSacredRomanIslandRig(
         const pulse = 1 + Math.sin(elapsed * 2.8 + i * 0.9) * 0.08;
         plaqueGlowRings[i].scale.set(pulse, pulse, 1);
       }
+      const stPulse = 1 + Math.sin(elapsed * 3.1) * 0.09;
+      stairGlowRing.scale.set(stPulse, stPulse, 1);
+      lampFlame.scale.setScalar(0.92 + Math.sin(elapsed * 9.0) * 0.14);
+      torchFlame.scale.setScalar(0.92 + Math.sin(elapsed * 8.2 + 1.2) * 0.16);
 
       for (const d of doves) {
         const ang = elapsed * 0.28 + d.phase;

@@ -107,7 +107,7 @@ export const CityMinimap: FC<CityMinimapProps> = ({
 
   const insideMall = isInsideUndergroundMall3D(playerX, playerY, playerZ);
   const mallFloor = insideMall ? getMallFloorIndexAtY(playerY) : null;
-  const activeRealm: 'surface' | 'underground' | 'underwater' | 'space' | 'earth_core' =
+  const activeRealm: 'surface' | 'underground' | 'underwater' | 'space' | 'earth_core' | 'solomon_temple' =
     worldRealm !== 'surface'
       ? worldRealm
       : playerY <= -290

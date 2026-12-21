@@ -23,6 +23,10 @@ import {
   clampEarthCoreCamera,
   isInsideEarthCore,
 } from './baliEarthCore.ts';
+import {
+  clampSolomonTempleCamera,
+  isInsideSolomonTemple,
+} from './solomonTemple.ts';
 
 export type RailMode = 'mrt' | 'lrt' | 'train';
 
@@ -1384,6 +1388,7 @@ export function getLrtStationPlatformGroundAt(
 
 export function isInsideDrySubterraneanSpace(x: number, y: number, z: number): boolean {
   if (y > 0.45) return false;
+  if (isInsideSolomonTemple(x, y, z)) return true;
   // 1. Inside any road tunnel ramp or covered expressway tube
   for (let i = 0; i < ROAD_TUNNELS.length; i++) {
     const t = ROAD_TUNNELS[i];
@@ -1587,6 +1592,11 @@ export function clampTunnelCamera(
         return { x, y, z, clamped };
       }
     }
+  }
+
+  // Clamp inside subterranean Bait Allah Zaman Salomo first when <= -290m
+  if (oy <= -290 && isInsideSolomonTemple(ox, oy, oz)) {
+    return clampSolomonTempleCamera(ox, oy, oz, tx, ty, tz);
   }
 
   // Clamp inside Goa Dasar Bumi Nusantara cavern first when <= -290m

@@ -103,6 +103,12 @@ import {
   isInsideEarthCore,
   resolveEarthCoreCollision,
 } from './baliEarthCore.ts';
+import {
+  getSolomonTempleDistrictLabelAt,
+  getSolomonTempleFloorHeightAt,
+  isInsideSolomonTemple,
+  resolveSolomonTempleCollision,
+} from './solomonTemple.ts';
 
 export const DISTRICT_LABELS: Record<DistrictId, string> = {
   downtown: 'Downtown Core',
@@ -6526,8 +6532,11 @@ export function getGroundHeightAt(
     }
   }
 
-  // Deep Realms (-168m Traditional Village, -232m Underwater Biodome, -340m Earth Core Nusantara, +440m Space Colony)
+  // Deep Realms (-168m Traditional Village, -232m Underwater Biodome, -340m Earth Core Nusantara / Solomon Temple, +440m Space Colony)
   // Evaluate BEFORE shallower (-11m) road/MRT/mall levels so deep intercity tunnels never snap up.
+  if (typeof currentY === 'number' && isInsideSolomonTemple(x, currentY, z)) {
+    return getSolomonTempleFloorHeightAt(x, z);
+  }
   const earthCoreGround = getEarthCoreGroundAt(x, z, currentY);
   if (earthCoreGround.onCoreGround) {
     return earthCoreGround.y;
@@ -6639,6 +6648,9 @@ export function getDistrictAt(
   layout: CityLayout = CITY_LAYOUT,
   currentY = 0,
 ): { id: DistrictId; name: string } {
+  if (isInsideSolomonTemple(x, currentY, z)) {
+    return { id: 'earth_core_nusantara', name: getSolomonTempleDistrictLabelAt(x) };
+  }
   if (isInsideEarthCore(x, currentY, z) || currentY <= -290) {
     return { id: 'earth_core_nusantara', name: getEarthCoreDistrictLabelAt(x, z) };
   }
@@ -6974,11 +6986,20 @@ export function resolveCircleAABBCollision(
     collided = true;
   }
 
-  const earthCorePush = resolveEarthCoreCollision(nx, playerY, nz, radius);
-  if (earthCorePush.collided) {
-    nx = earthCorePush.x;
-    nz = earthCorePush.z;
+  const solomonPush = resolveSolomonTempleCollision(nx, playerY, nz, radius);
+  if (solomonPush.collided) {
+    nx = solomonPush.x;
+    nz = solomonPush.z;
     collided = true;
+  }
+
+  if (!isInsideSolomonTemple(nx, playerY, nz)) {
+    const earthCorePush = resolveEarthCoreCollision(nx, playerY, nz, radius);
+    if (earthCorePush.collided) {
+      nx = earthCorePush.x;
+      nz = earthCorePush.z;
+      collided = true;
+    }
   }
 
   return { x: nx, z: nz, collided };

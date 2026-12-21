@@ -297,6 +297,9 @@ export function resolveEarthCoreCollision(
   const dx = x - b.cx;
   const dz = z - b.cz;
   const dist = Math.hypot(dx, dz);
+  if (dist > b.radius + 35) {
+    return { x, z, collided: false };
+  }
   const maxR = b.walkRadius - radius;
   if (dist > maxR && dist > 1e-5) {
     const ratio = maxR / dist;
